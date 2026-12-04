@@ -123,7 +123,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         final next = data.upcoming.isEmpty ? null : data.upcoming.first;
         final hero = next ?? (data.suggested.isEmpty ? null : data.suggested.first);
         final others = data.suggested.where((m) => m.id != hero?.id).take(4).toList();
-        void openMatch(MatchCard m) => showSoon(context, 'صفحة المباراة');
+        void openMatch(MatchCard m) => context.push('/match/${m.id}');
 
         children.addAll([
           Rise(
@@ -140,7 +140,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     ),
             ),
           ),
-          Rise(index: 2, child: _Shortcuts(onTap: (q) => q == 1 ? context.go('/matches') : showSoon(context, _quick[q].label))),
+          Rise(
+            index: 2,
+            child: _Shortcuts(
+              onTap: (q) => switch (q) {
+                1 => context.go('/matches'),
+                3 => context.go('/venues'),
+                _ => showSoon(context, _quick[q].label),
+              },
+            ),
+          ),
           if (data.invitations.isNotEmpty || data.pendingBookings > 0)
             _Section(
               index: 3,
@@ -250,7 +259,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   separatorBuilder: (_, _) => const SizedBox(width: 12),
                   itemBuilder: (_, i) => SizedBox(
                     width: 170,
-                    child: VenueTile(venue: data.venues[i], onTap: () => showSoon(context, 'صفحة الملعب')),
+                    child: VenueTile(venue: data.venues[i], onTap: () => context.push('/venue/${data.venues[i].id}')),
                   ),
                 ),
               ),

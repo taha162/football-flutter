@@ -6,10 +6,13 @@ import 'core/session.dart';
 import 'core/theme.dart';
 import 'features/auth/sign_in_screen.dart';
 import 'features/home/home_screen.dart';
+import 'features/match/match_screen.dart';
 import 'features/matches/matches_screen.dart';
 import 'features/messages/chat_screen.dart';
 import 'features/messages/messages_screen.dart';
 import 'features/profile/profile_screen.dart';
+import 'features/venues/venue_screen.dart';
+import 'features/venues/venues_screen.dart';
 import 'ui/glass_tab_bar.dart';
 import 'ui/icons.dart';
 
@@ -33,6 +36,14 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/chat/:id',
         builder: (_, s) => ChatScreen(conversationId: s.pathParameters['id']!, title: s.extra as String?),
       ),
+      GoRoute(
+        path: '/match/:id',
+        builder: (_, s) => MatchScreen(id: s.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/venue/:id',
+        builder: (_, s) => VenueScreen(id: s.pathParameters['id']!),
+      ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => _Tabs(shell: shell),
         branches: [
@@ -41,6 +52,9 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           StatefulShellBranch(
             routes: [GoRoute(path: '/matches', builder: (_, _) => const MatchesScreen())],
+          ),
+          StatefulShellBranch(
+            routes: [GoRoute(path: '/venues', builder: (_, _) => const VenuesScreen())],
           ),
           StatefulShellBranch(
             routes: [GoRoute(path: '/messages', builder: (_, _) => const MessagesScreen())],
@@ -62,6 +76,7 @@ class _Tabs extends StatelessWidget {
   static const _items = [
     TabItem(label: 'الرئيسية', icon: PhRegular.house, activeIcon: PhFill.house),
     TabItem(label: 'المباريات', icon: PhRegular.soccerBall, activeIcon: PhFill.soccerBall),
+    TabItem(label: 'الملاعب', icon: PhRegular.mapPinArea, activeIcon: PhFill.mapPinArea),
     TabItem(label: 'الرسائل', icon: PhRegular.chatsCircle, activeIcon: PhFill.chatsCircle),
     TabItem(label: 'حسابي', icon: PhRegular.userCircle, activeIcon: PhFill.userCircle),
   ];

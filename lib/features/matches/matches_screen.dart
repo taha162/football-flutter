@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/session.dart';
@@ -11,7 +12,6 @@ import '../../data/repository.dart';
 import '../../ui/glass_tab_bar.dart';
 import '../../ui/kit.dart';
 import '../../ui/match_card.dart';
-import '../../ui/soon.dart';
 import '../../ui/icons.dart';
 
 /// Upcoming matches (the site's search: its visibility rules apply), the
@@ -184,7 +184,7 @@ class _MatchesScreenState extends ConsumerState<MatchesScreen> {
                   itemBuilder: (_, i) => Rise(
                     key: ValueKey(items[i].id),
                     index: i % 8,
-                    child: MatchTicketCard(match: items[i], faces: _faces[items[i].id] ?? const [], onTap: () => showSoon(context, 'صفحة المباراة')),
+                    child: MatchTicketCard(match: items[i], faces: _faces[items[i].id] ?? const [], onTap: () => context.push('/match/${items[i].id}')),
                   ),
                 ),
               ),
