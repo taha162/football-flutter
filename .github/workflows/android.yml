@@ -29,6 +29,9 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+          # Keeps Gradle's downloads between runs: without it every run fetched
+          # everything again and Maven Central answered "429 Too Many Requests".
+          cache: gradle
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
