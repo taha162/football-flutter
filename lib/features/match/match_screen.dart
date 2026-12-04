@@ -1,0 +1,1278 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/errors.dart';
+import '../../core/format.dart';
+import '../../core/session.dart';
+import '../../core/texts.dart';
+import '../../core/theme.dart';
+import '../../data/match_detail.dart';
+import '../../data/repository.dart' show dbCode, publicUrl;
+import '../../ui/bits.dart';
+import '../../ui/icons.dart';
+import '../../ui/kit.dart';
+import '../../ui/match_card.dart' show night;
+import '../../ui/soon.dart';
+
+const positions = ['goalkeeper', 'defender', 'midfielder', 'forward'];
+
+IconData positionIcon(String? p) => switch (p) {
+  'goalkeeper' => PhFill.shield,
+  'defender' => PhFill.strategy,
+  'midfielder' => PhFill.personSimpleRun,
+  'forward' => PhFill.lightning,
+  _ => PhFill.usersThree,
+};
+
+/// What the member can do from the bar at the bottom, worked out from their
+/// place in the match (the same order as the site's page).
+sealed class MainAction {
+  const MainAction();
+}
+
+class ActionButton extends MainAction {
+  const ActionButton(this.kind, this.label, {this.ghost = false});
+
+  /// chat, withdraw, leaveWaitlist, accept, onboarding, join.
+  final String kind;
+  final String label;
+  final bool ghost;
+}
+
+class ActionNote extends MainAction {
+  const ActionNote(this.text);
+
+  final String text;
+}
+
+MainAction? mainActionFor(MatchPage page, {required String me, required bool onboarded, DateTime? now}) {
+  final m = page.match;
+  final joinable = m.joinableStatus && !m.started(now);
+  final isIn = page.myParticipant?.status == 'confirmed';
+  if (isIn) return page.conversationId != null ? ActionButton('chat', st('matchDetail.chat')) : null;
+  if (page.myParticipant?.status == 'pending') return ActionButton('withdraw', st('matchDetail.withdrawRequest'), ghost: true);
+  if (page.waitlistPosition != null) return ActionButton('leaveWaitlist', st('matchDetail.leaveWaitlist'), ghost: true);
+  if (page.invitationId != null && joinable) return ActionButton('accept', st('matchDetail.acceptInvitation'));
+  if (!joinable) {
+    return m.active || m.status == 'completed' ? ActionNote(st('matchDetail.notJoinable', {'status': st('matchDetail.statusLabel.${m.status}')})) : null;
+  }
+  if (!onboarded) return ActionButton('onboarding', st('matchDetail.completeProfile'));
+  if (m.joinPolicy == 'invite_only' && m.matchType != 'team_vs_team') return ActionNote(st('matchDetail.inviteOnly'));
+  if (!page.isOrganizer || !page.roster.any((r) => r.userId == me)) {
+    final label = m.openSlots > 0 ? (m.joinPolicy == 'approval' ? st('matchDetail.requestToJoin') : st('matchDetail.join')) : st('matchDetail.joinWaitlist');
+    return ActionButton('join', label);
+  }
+  return null;
+}
+
+final matchPageProvider = FutureProvider.autoDispose.family<MatchPage?, String>((ref, id) {
+  final me = ref.watch(authProvider.select((a) => a.userId));
+  if (me == null) throw StateError('signed out');
+  return loadMatchPage(id, me);
+});
+
+/// A match, everything the site's page has for a member: the board at the
+/// top, the facts, the member's place in it (join, a request, the waiting
+/// list, an invitation, leaving), the cost, the rules, the result and the
+/// scorers, the players, and the organizer's main tools. The main action
+/// stays at the bottom of the screen.
+class MatchScreen extends ConsumerStatefulWidget {
+  const MatchScreen({super.key, required this.id});
+
+  final String id;
+
+  @override
+  ConsumerState<MatchScreen> createState() => _MatchScreenState();
+}
+
+class _MatchScreenState extends ConsumerState<MatchScreen> {
+  String? _busy;
+  ({Tone tone, String text})? _notice;
+
+  Future<void> _reload() => ref.refresh(matchPageProvider(widget.id).future);
+
+  /// Runs an action, shows the site's message for it, and reloads the page.
+  Future<void> _act(String key, Future<dynamic> Function() run, [String? success]) async {
+    setState(() {
+      _busy = key;
+      _notice = null;
+    });
+    try {
+      final data = await run();
+      final result = data is Map ? data['result'] as String? : null;
+      final textKey = result != null ? 'success.match_$result' : (success != null ? 'success.$success' : null);
+      HapticFeedback.mediumImpact();
+      if (textKey != null && hasText(textKey)) _notice = (tone: Tone.success, text: st(textKey));
+      await _reload();
+    } catch (e) {
+      HapticFeedback.heavyImpact();
+      _notice = (tone: Tone.danger, text: errorText(dbCode(e)));
+    }
+    if (mounted) setState(() => _busy = null);
+  }
+
+  Future<void> _pickPosition(MatchPage page, String mode) async {
+    final m = page.match;
+    final current = page.myParticipant?.position ?? ref.read(authProvider).profile?.positions.firstOrNull;
+    final picked = await showSheet<({String? value})>(
+      context,
+      title: st('matchDetail.yourPosition'),
+      builder: (context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (mode != 'change' && m.pricePerPlayer > 0)
+            Padding(padding: const EdgeInsets.fromLTRB(24, 0, 24, 8), child: T(st('matchDetail.costReminder'), muted: true)),
+          if (mode == 'join' && m.openSlots == 0)
+            Padding(padding: const EdgeInsets.fromLTRB(24, 0, 24, 8), child: T(st('matchDetail.waitlistExplain'), muted: true)),
+          for (final p in [if (mode != 'change') null, ...positions])
+            SheetOption(
+              icon: positionIcon(p),
+              label: p == null ? st('matchDetail.anyPosition') : st('enums.position.$p'),
+              selected: current == p,
+              onTap: () => Navigator.of(context).pop((value: p)),
+            ),
+        ],
+      ),
+    );
+    if (picked == null) return;
+    final p = picked.value;
+    switch (mode) {
+      case 'join':
+        await _act('join', () => MatchActions.join(m.id, p, waitlist: m.openSlots == 0));
+      case 'accept':
+        await _act('join', () => MatchActions.answerInvite(page.invitationId!, true, p));
+      default:
+        await _act('position', () => MatchActions.position(m.id, p!), 'saved');
+    }
+  }
+
+  Future<void> _confirmLeave(MatchDetail m) async {
+    final late = DateTime.now().isAfter(m.leaveDeadline);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: T(st('matchDetail.leaveTitle'), size: 18, weight: FontWeight.w700),
+        content: T(late ? st('matchDetail.leaveLateWarning') : st('matchDetail.leaveDescription'), muted: true),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: T(st('messages.cancel'))),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: T(st('matchDetail.leaveConfirm'), color: context.colors.danger, weight: FontWeight.w700),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) await _act('leave', () => MatchActions.leave(m.id), 'match_left');
+  }
+
+  void _onMain(MatchPage page, ActionButton a) {
+    final m = page.match;
+    switch (a.kind) {
+      case 'chat':
+        context.push('/chat/${page.conversationId}', extra: m.title);
+      case 'withdraw':
+        _act('leave', () => MatchActions.leave(m.id), 'request_withdrawn');
+      case 'leaveWaitlist':
+        _act('leave', () => MatchActions.leave(m.id), 'match_left_waitlist');
+      case 'accept':
+        _pickPosition(page, 'accept');
+      case 'onboarding':
+        showSoon(context, 'إكمال الملف');
+      default:
+        _pickPosition(page, 'join');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final async = ref.watch(matchPageProvider(widget.id));
+    final page = async.value;
+    final top = MediaQuery.of(context).padding.top;
+
+    Widget body;
+    if (page == null && async.isLoading) {
+      body = ListView(
+        padding: EdgeInsets.fromLTRB(20, top + 60, 20, 20),
+        children: const [
+          Skeleton(height: 260, radius: 30),
+          SizedBox(height: 16),
+          Skeleton(height: 150, radius: 22),
+          SizedBox(height: 16),
+          Skeleton(height: 200, radius: 22),
+        ],
+      );
+    } else if (async.hasError && page == null) {
+      body = Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Notice(errorText(dbCode(async.error!))),
+              TextButton(
+                onPressed: _reload,
+                child: T('أعد المحاولة', color: c.accentText, weight: FontWeight.w700),
+              ),
+            ],
+          ),
+        ),
+      );
+    } else if (page == null) {
+      body = EmptyState(icon: PhFill.soccerBall, title: st('errors.match_not_found'));
+    } else {
+      body = _Page(
+        page: page,
+        busy: _busy,
+        notice: _notice,
+        onRefresh: _reload,
+        onAct: _act,
+        onPosition: () => _pickPosition(page, 'change'),
+        onLeave: () => _confirmLeave(page.match),
+      );
+    }
+
+    final me = ref.watch(authProvider.select((a) => a.userId)) ?? '';
+    final onboarded = ref.watch(authProvider.select((a) => a.profile?.onboarded ?? true));
+    final main = page == null ? null : mainActionFor(page, me: me, onboarded: onboarded);
+
+    return Scaffold(
+      extendBodyBehindAppBar: true,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        foregroundColor: Colors.white,
+        leading: GlassBack(onTap: () => Navigator.of(context).maybePop()),
+      ),
+      body: AnnotatedRegion<SystemUiOverlayStyle>(value: SystemUiOverlayStyle.light, child: body),
+      bottomNavigationBar: page == null || main == null
+          ? null
+          : _ActionBar(match: page.match, action: main, busy: _busy != null, onTap: (a) => _onMain(page, a)),
+    );
+  }
+}
+
+class _Page extends ConsumerWidget {
+  const _Page({
+    required this.page,
+    required this.busy,
+    required this.notice,
+    required this.onRefresh,
+    required this.onAct,
+    required this.onPosition,
+    required this.onLeave,
+  });
+
+  final MatchPage page;
+  final String? busy;
+  final ({Tone tone, String text})? notice;
+  final Future<void> Function() onRefresh;
+  final Future<void> Function(String key, Future<dynamic> Function() run, [String? success]) onAct;
+  final VoidCallback onPosition, onLeave;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    final m = page.match;
+    final me = ref.watch(authProvider.select((a) => a.userId)) ?? '';
+    final started = m.started();
+    final joinable = m.joinableStatus && !started;
+    final isIn = page.myParticipant?.status == 'confirmed';
+    final confirmed = page.roster.where((r) => r.status == 'confirmed').toList();
+    final pending = page.roster.where((r) => r.status == 'pending').toList();
+    final result = m.result;
+    final place = [m.area, m.city].whereType<String>().join('، ');
+    final homeLabel = m.homeTeamName ?? st('result.home');
+    final awayLabel = m.awayTeamName ?? st('result.away');
+    final canReview = m.status == 'completed' && (isIn || me == m.organizerId) && !page.reviewed;
+    final point = m.point;
+
+    ({IconData icon, String title, String body, Color tone})? myState;
+    if (isIn) {
+      final pos = page.myParticipant?.position;
+      myState = (
+        icon: PhBold.check,
+        title: st('matchDetail.youreIn'),
+        body: pos != null ? st('enums.position.$pos') : st('matchDetail.anyPosition'),
+        tone: c.success,
+      );
+    } else if (page.myParticipant?.status == 'pending') {
+      myState = (icon: PhBold.timer, title: st('matchDetail.pendingTitle'), body: st('matchDetail.pendingBody'), tone: c.info);
+    } else if (page.waitlistPosition != null) {
+      myState = (
+        icon: PhBold.usersThree,
+        title: st('matchDetail.waitlistTitle', {'position': page.waitlistPosition}),
+        body: st('matchDetail.waitlistBody'),
+        tone: c.warning,
+      );
+    } else if (page.invitationId != null && joinable) {
+      myState = (icon: PhBold.ticket, title: st('matchDetail.invitedTitle'), body: st('matchDetail.invitedBody'), tone: c.accentText);
+    }
+
+    final sections = <Widget>[
+      if (notice != null) Notice(notice!.text, tone: notice!.tone),
+      if (m.status == 'cancelled') Notice('${st('matchDetail.cancelledTitle')}: ${m.cancelledReason ?? st('matchDetail.cancelledNoReason')}'),
+      if (m.isHidden) Notice('${st('matchDetail.hiddenTitle')}: ${m.hiddenReason ?? ''}'),
+      if (m.status == 'draft') Notice('${st('matchDetail.draftTitle')}: ${st('matchDetail.draftBody')}', tone: Tone.info),
+
+      // Where the member stands.
+      if (myState != null)
+        Rise(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: c.surface,
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(color: myState.tone.withValues(alpha: 0.4), width: 1.5),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 46,
+                      height: 46,
+                      decoration: BoxDecoration(color: myState.tone.withValues(alpha: 0.13), shape: BoxShape.circle),
+                      child: Icon(myState.icon, size: 24, color: myState.tone),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          T(myState.title, size: 16, weight: FontWeight.w700),
+                          T(myState.body, muted: true),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (isIn && joinable) ...[
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    SmallButton(icon: PhBold.personSimpleRun, label: st('matchDetail.yourPosition'), busy: busy == 'position', onTap: onPosition),
+                    SmallButton(icon: PhBold.signOut, label: st('matchDetail.leave'), tone: ButtonTone.danger, busy: busy == 'leave', onTap: onLeave),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                T(st('matchDetail.leaveDeadlineInfo', {'time': formatDateTime(m.leaveDeadline.toUtc().toIso8601String())}), muted: true, size: 12),
+              ],
+              if (page.invitationId != null && joinable && !isIn) ...[
+                const SizedBox(height: 10),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: SmallButton(
+                    icon: PhBold.x,
+                    label: st('matchDetail.declineInvitation'),
+                    busy: busy == 'decline',
+                    onTap: () => onAct('decline', () => MatchActions.answerInvite(page.invitationId!, false, null), 'saved'),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      if (page.isOrganizer) T(st('matchDetail.youOrganize'), weight: FontWeight.w600, color: c.accentText),
+
+      // The facts.
+      Rise(
+        index: 1,
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final half = (box.maxWidth - 10) / 2;
+            return Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                SizedBox(
+                  width: half,
+                  child: _Fact(
+                    icon: PhFill.calendar,
+                    label: st('matchDetail.when'),
+                    value: formatDateTime(m.startsAt),
+                    sub: st('matchDetail.until', {'time': formatTime(m.endsAt)}),
+                  ),
+                ),
+                SizedBox(
+                  width: half,
+                  child: _Fact(icon: PhFill.timer, label: st('matchDetail.duration'), value: st('matchDetail.minutes', {'count': m.minutes})),
+                ),
+                _Fact(
+                  icon: PhFill.mapPin,
+                  label: st('matchDetail.where'),
+                  value: m.venueName ?? (place.isEmpty ? '—' : place),
+                  sub: [
+                    m.fieldName,
+                    if (m.venueName != null && place.isNotEmpty) place,
+                    m.locationNote,
+                  ].whereType<String>().where((s) => s.isNotEmpty).join(' · '),
+                  onTap: m.venueId == null ? null : () => context.push('/venue/${m.venueId}'),
+                ),
+                _Fact(
+                  icon: PhFill.calendarCheck,
+                  label: st('matchDetail.bookingStatus'),
+                  value: st('match.booking.${m.bookingStatus}'),
+                  sub: st('matchDetail.bookingExplain.${m.bookingStatus}'),
+                  tone: m.bookingStatus == 'confirmed' ? c.success : null,
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+      if (point != null && (isIn || page.isOrganizer))
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: SmallButton(icon: PhBold.navigationArrow, label: st('matchDetail.directions'), onTap: () => openDirections(point.lat, point.lng)),
+        ),
+
+      // The cost.
+      Section(
+        index: 2,
+        title: st('matchDetail.costTitle'),
+        children: [
+          Panel(
+            children: [
+              Row(
+                children: [
+                  Icon(PhFill.money, size: 24, color: c.accentText),
+                  const SizedBox(width: 10),
+                  Flexible(
+                    child: Text(
+                      m.pricePerPlayer > 0 ? formatPrice(m.pricePerPlayer, m.currency) : st('match.free'),
+                      style: TextStyle(fontFamily: Fonts.score, fontWeight: FontWeight.w700, fontSize: 30, color: c.ink, height: 1.2),
+                    ),
+                  ),
+                  if (m.pricePerPlayer > 0) ...[const SizedBox(width: 6), T(st('match.perPlayer'), muted: true)],
+                  const Spacer(),
+                  if (m.pricePerPlayer > 0)
+                    Tag(m.costIsEstimate ? st('matchDetail.estimate') : st('matchDetail.confirmedAmount'), tone: m.costIsEstimate ? c.warning : c.success),
+                ],
+              ),
+              if (m.totalCost != null)
+                Bullet(st('matchDetail.totalCost', {'amount': formatPrice(m.totalCost!, m.currency), 'players': m.payingPlayers ?? m.totalPlayers})),
+              Bullet(st('matchDetail.collector.${m.paymentCollector}')),
+              if (m.paymentNotes != null && m.paymentNotes!.isNotEmpty) Bullet(m.paymentNotes!),
+              Bullet(st('matchDetail.leavePolicy', {'hours': m.leaveDeadlineHours})),
+              Bullet(st('matchDetail.noOnlinePayment')),
+            ],
+          ),
+        ],
+      ),
+
+      if ((m.description ?? '').isNotEmpty || (m.rules ?? '').isNotEmpty)
+        Section(
+          index: 3,
+          title: st('matchDetail.about'),
+          children: [
+            Panel(
+              children: [
+                if ((m.description ?? '').isNotEmpty)
+                  SelectableText(
+                    m.description!,
+                    style: TextStyle(fontFamily: Fonts.text, fontSize: 15, color: c.ink, height: 1.5),
+                  ),
+                if ((m.rules ?? '').isNotEmpty) ...[
+                  T(st('matchDetail.rules'), weight: FontWeight.w700),
+                  SelectableText(
+                    m.rules!,
+                    style: TextStyle(fontFamily: Fonts.text, fontSize: 15, color: c.muted, height: 1.5),
+                  ),
+                ],
+              ],
+            ),
+          ],
+        ),
+
+      if (m.positionsNeeded.isNotEmpty)
+        Section(
+          index: 4,
+          title: st('matchDetail.positionsNeeded'),
+          children: [
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [for (final e in m.positionsNeeded.entries) Tag('${st('enums.position.${e.key}')} × ${e.value}', tone: c.info)],
+            ),
+          ],
+        ),
+
+      // The result.
+      if (started || result != null)
+        Section(
+          index: 5,
+          title: st('result.title'),
+          children: [
+            _ResultBoard(result: result, home: homeLabel, away: awayLabel, teamMatch: m.matchType == 'team_vs_team', scorers: scorers(page.events)),
+            if (m.matchType == 'team_vs_team' && result?.status == 'reported' && page.mySide != null && page.mySide != result?.reportedSide)
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  SmallButton(
+                    icon: PhBold.check,
+                    label: st('result.confirm'),
+                    tone: ButtonTone.accent,
+                    busy: busy == 'confirm-result',
+                    onTap: () => onAct('confirm-result', () => MatchActions.respondResult(m.id, true), 'saved'),
+                  ),
+                  SmallButton(
+                    icon: PhBold.warning,
+                    label: st('result.dispute'),
+                    tone: ButtonTone.danger,
+                    busy: busy == 'dispute',
+                    onTap: () async {
+                      final reason = await askText(
+                        context,
+                        title: st('result.dispute'),
+                        label: st('result.disputeReason'),
+                        saveLabel: st('result.dispute'),
+                        required: true,
+                      );
+                      if (reason != null && reason.isNotEmpty) await onAct('dispute', () => MatchActions.respondResult(m.id, false, reason), 'saved');
+                    },
+                  ),
+                ],
+              ),
+            if (page.isOrganizer && started && m.status != 'cancelled')
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: SmallButton(
+                  icon: PhBold.trophy,
+                  label: result != null ? st('result.correct') : st('result.report'),
+                  tone: ButtonTone.accent,
+                  busy: busy == 'score',
+                  onTap: () async {
+                    final score = await _askScore(context, homeLabel, awayLabel, result);
+                    if (score != null) await onAct('score', () => MatchActions.reportResult(m.id, score.$1, score.$2), 'result_reported');
+                  },
+                ),
+              ),
+          ],
+        ),
+
+      // The players.
+      Section(
+        index: 6,
+        title: st('matchDetail.roster', {'count': m.confirmedCount + m.reservedSpots, 'total': m.totalPlayers}),
+        children: [
+          if (m.reservedSpots > 0) T(st('matchDetail.reservedNote', {'count': m.reservedSpots}), muted: true, size: 13),
+          if (page.isOrganizer && pending.isNotEmpty) ...[
+            T(st('roster.pending', {'count': pending.length}), weight: FontWeight.w700),
+            for (final r in pending)
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(color: c.surface2, borderRadius: BorderRadius.circular(18)),
+                child: Row(
+                  children: [
+                    Avatar(name: r.person.name, url: publicUrl('avatars', r.person.avatarPath), size: 36),
+                    const SizedBox(width: 10),
+                    Expanded(child: T(r.person.name, weight: FontWeight.w600, maxLines: 1)),
+                    SmallButton(
+                      icon: PhBold.check,
+                      label: st('roster.approve'),
+                      tone: ButtonTone.accent,
+                      busy: busy == 'ok-${r.id}',
+                      onTap: () => onAct('ok-${r.id}', () => MatchActions.decide(r.id, true), 'match_confirmed'),
+                    ),
+                    const SizedBox(width: 6),
+                    SmallButton(
+                      icon: PhBold.x,
+                      label: st('roster.reject'),
+                      busy: busy == 'no-${r.id}',
+                      onTap: () => onAct('no-${r.id}', () => MatchActions.decide(r.id, false), 'match_rejected'),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+          _Roster(rows: confirmed, organizerId: m.organizerId, showPayment: page.isOrganizer),
+          if (page.isOrganizer && page.waitlist.isNotEmpty) ...[
+            T(st('roster.waitlist', {'count': page.waitlist.length}), weight: FontWeight.w700),
+            for (var i = 0; i < page.waitlist.length; i++)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(color: c.surface2, borderRadius: BorderRadius.circular(14)),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 22,
+                      child: Text(
+                        '${i + 1}',
+                        style: TextStyle(fontFamily: Fonts.score, fontWeight: FontWeight.w700, fontSize: 18, color: c.muted),
+                      ),
+                    ),
+                    Avatar(name: page.waitlist[i].person.name, url: publicUrl('avatars', page.waitlist[i].person.avatarPath), size: 30),
+                    const SizedBox(width: 10),
+                    Expanded(child: T(page.waitlist[i].person.name, maxLines: 1)),
+                  ],
+                ),
+              ),
+            T(st('roster.waitlistPolicy'), muted: true, size: 12),
+          ],
+        ],
+      ),
+
+      if (page.conversationId != null && !isIn)
+        WideButton(
+          icon: PhFill.chatsCircle,
+          label: st('matchDetail.chat'),
+          onTap: () => context.push('/chat/${page.conversationId}', extra: m.title),
+        ),
+      if (canReview) WideButton(icon: PhFill.star, label: st('matchDetail.review'), onTap: () => showSoon(context, 'التقييم')),
+
+      if (page.isOrganizer) _OrganizerTools(page: page, busy: busy, onAct: onAct),
+    ];
+
+    return RefreshIndicator(
+      color: c.accentText,
+      onRefresh: onRefresh,
+      child: ListView(
+        padding: EdgeInsets.zero,
+        children: [
+          _Hero(match: m),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var i = 0; i < sections.length; i++) ...[if (i > 0) const SizedBox(height: 22), sections[i]],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The board: the match on the pitch at night.
+class _Hero extends StatelessWidget {
+  const _Hero({required this.match});
+
+  final MatchDetail match;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final m = match;
+    final top = MediaQuery.of(context).padding.top;
+    final time = formatTime(m.startsAt).split(' ');
+    return Container(
+      padding: EdgeInsets.fromLTRB(20, top + 64, 20, 34),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: night),
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(34)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              Tag(st('matchStatus.${m.status}'), tone: m.status == 'cancelled' ? c.danger : c.accent),
+              Tag(formatLabel(m.format), onDark: true),
+              Tag(st('match.type.${m.matchType}'), onDark: true),
+              Tag(m.skillLevel != null ? st('enums.skill.${m.skillLevel}') : st('matchDetail.allLevels'), onDark: true),
+              if (m.joinPolicy != 'open') Tag(st('matchDetail.policy.${m.joinPolicy}'), tone: c.warning),
+            ],
+          ),
+          const SizedBox(height: 14),
+          T(m.title, size: 30, weight: FontWeight.w700, color: Colors.white, height: 1.45),
+          if (m.homeTeamName != null && m.awayTeamName != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Row(
+                children: [
+                  Flexible(
+                    child: T(m.homeTeamName!, size: 17, weight: FontWeight.w700, color: Colors.white, maxLines: 1),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    child: Text(
+                      'VS',
+                      style: TextStyle(fontFamily: Fonts.score, fontWeight: FontWeight.w700, fontSize: 20, color: c.accent),
+                    ),
+                  ),
+                  Flexible(
+                    child: T(m.awayTeamName!, size: 17, weight: FontWeight.w700, color: Colors.white, maxLines: 1),
+                  ),
+                ],
+              ),
+            ),
+          const SizedBox(height: 14),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Directionality(
+                textDirection: TextDirection.ltr,
+                child: Text(
+                  time.first,
+                  style: TextStyle(fontFamily: Fonts.score, fontWeight: FontWeight.w700, fontSize: 56, height: 1.05, color: c.accent),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      T(time.last == 'م' ? 'مساءً' : 'صباحاً', weight: FontWeight.w700, color: Colors.white, maxLines: 1),
+                      T(formatDay(m.startsAt), color: Colors.white.withValues(alpha: 0.75), maxLines: 2),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (m.organizer != null) ...[
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Avatar(name: m.organizer!.name, url: publicUrl('avatars', m.organizer!.avatarPath), size: 28),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text.rich(
+                    TextSpan(
+                      style: TextStyle(fontFamily: Fonts.text, color: Colors.white.withValues(alpha: 0.75), fontSize: 14),
+                      children: [
+                        TextSpan(text: '${st('matchDetail.organizedBy')} '),
+                        TextSpan(
+                          text: m.organizer!.name,
+                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+                        ),
+                        if (m.teamName != null) TextSpan(text: ' · ${m.teamName}'),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _Fact extends StatelessWidget {
+  const _Fact({required this.icon, required this.label, required this.value, this.sub, this.onTap, this.tone});
+
+  final IconData icon;
+  final String label, value;
+  final String? sub;
+  final VoidCallback? onTap;
+  final Color? tone;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Tap(
+      onTap: onTap,
+      depth: 0.98,
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: c.surface,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: c.line),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(icon, size: 18, color: c.accentText),
+                const SizedBox(width: 6),
+                Expanded(child: T(label, muted: true, size: 12)),
+                if (onTap != null) Icon(PhRegular.caretLeft, size: 14, color: c.faint),
+              ],
+            ),
+            const SizedBox(height: 6),
+            T(value, weight: FontWeight.w700, color: tone),
+            if (sub != null && sub!.isNotEmpty) T(sub!, muted: true, size: 12),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ResultBoard extends StatelessWidget {
+  const _ResultBoard({required this.result, required this.home, required this.away, required this.teamMatch, required this.scorers});
+
+  final MatchResult? result;
+  final String home, away;
+  final bool teamMatch;
+  final List<({String name, int goals})> scorers;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final r = result;
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF0F3A1F), Color(0xFF06120B)]),
+      ),
+      child: Column(
+        children: [
+          if (r == null)
+            T(st('result.none'), color: Colors.white.withValues(alpha: 0.75), align: TextAlign.center)
+          else ...[
+            Row(
+              children: [
+                Expanded(
+                  child: T(home, weight: FontWeight.w700, color: Colors.white70, align: TextAlign.center, maxLines: 2),
+                ),
+                Flexible(
+                  flex: 2,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Directionality(
+                      textDirection: TextDirection.ltr,
+                      child: Text(
+                        '${r.home} – ${r.away}',
+                        semanticsLabel: '$home ${r.home}، $away ${r.away}',
+                        style: const TextStyle(fontFamily: Fonts.score, fontWeight: FontWeight.w700, fontSize: 58, height: 1.1, color: Colors.white),
+                      ),
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: T(away, weight: FontWeight.w700, color: Colors.white70, align: TextAlign.center, maxLines: 2),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Tag(st('result.status.${r.status}'), tone: r.status == 'confirmed' ? c.accent : (r.status == 'disputed' ? c.danger : c.warning)),
+            if (r.status == 'reported')
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: T(
+                  teamMatch ? st('result.awaitingOpponent') : st('result.organizerReported'),
+                  size: 13,
+                  color: Colors.white.withValues(alpha: 0.65),
+                  align: TextAlign.center,
+                ),
+              ),
+            if (r.status == 'disputed' && r.disputeReason != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: T(r.disputeReason!, color: c.danger, align: TextAlign.center),
+              ),
+          ],
+          if (scorers.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Divider(color: Colors.white.withValues(alpha: 0.1), height: 1),
+            const SizedBox(height: 10),
+            for (final s in scorers)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: Row(
+                  children: [
+                    Icon(PhFill.soccerBall, size: 14, color: c.accent),
+                    const SizedBox(width: 6),
+                    T(s.goals > 1 ? '${s.name} × ${s.goals}' : s.name, color: Colors.white),
+                  ],
+                ),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _Roster extends StatelessWidget {
+  const _Roster({required this.rows, required this.organizerId, required this.showPayment});
+
+  final List<RosterRow> rows;
+  final String organizerId;
+  final bool showPayment;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: c.line),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          if (rows.isEmpty) Padding(padding: const EdgeInsets.all(16), child: T(st('roster.empty'), muted: true)),
+          for (var i = 0; i < rows.length; i++)
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                border: i == 0 ? null : Border(top: BorderSide(color: c.line)),
+              ),
+              child: Row(
+                children: [
+                  Avatar(name: rows[i].person.name, url: publicUrl('avatars', rows[i].person.avatarPath), size: 42),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        T(rows[i].person.name.isEmpty ? st('messages.deletedUser') : rows[i].person.name, weight: FontWeight.w600),
+                        const SizedBox(height: 4),
+                        Wrap(
+                          spacing: 4,
+                          runSpacing: 4,
+                          children: [
+                            if (rows[i].userId == organizerId) Tag(st('roster.organizer'), tone: c.accentText),
+                            if (rows[i].position != null) Tag(st('enums.position.${rows[i].position}')),
+                            if (rows[i].teamSide != null) Tag(st('roster.side.${rows[i].teamSide}'), tone: c.info),
+                            if (rows[i].promoted) Tag(st('roster.fromWaitlist'), tone: c.warning),
+                            if (showPayment && rows[i].paymentStatus != 'unpaid') Tag(st('roster.payment.${rows[i].paymentStatus}'), tone: c.success),
+                            if (rows[i].attendance != null)
+                              Tag(st('roster.attendance.${rows[i].attendance}'), tone: rows[i].attendance == 'no_show' ? c.danger : null),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The organizer's main tools: the match's life (publish, confirm, start,
+/// finish, cancel) and invitations. Editing, the venue booking, and each
+/// player's details stay on the site for now.
+class _OrganizerTools extends StatelessWidget {
+  const _OrganizerTools({required this.page, required this.busy, required this.onAct});
+
+  final MatchPage page;
+  final String? busy;
+  final Future<void> Function(String key, Future<dynamic> Function() run, [String? success]) onAct;
+
+  @override
+  Widget build(BuildContext context) {
+    final m = page.match;
+    final started = m.started();
+    final soon = DateTime.parse(m.startsAt).difference(DateTime.now()) < const Duration(minutes: 30);
+    Future<void> life(String op, [String? reason]) => onAct(op, () => MatchActions.lifecycle(m.id, op, reason), 'match_$op');
+    return Section(
+      index: 8,
+      title: st('organizer.title'),
+      children: [
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            if (m.active && !started) SmallButton(icon: PhBold.pencilSimple, label: st('organizer.edit'), onTap: () => showSoon(context, 'تعديل المباراة')),
+            if (m.status == 'draft')
+              SmallButton(
+                icon: PhBold.megaphone,
+                label: st('organizer.publish'),
+                tone: ButtonTone.accent,
+                busy: busy == 'publish_match',
+                onTap: () => life('publish_match'),
+              ),
+            if ((m.status == 'open' || m.status == 'full') && !started)
+              SmallButton(icon: PhBold.sealCheck, label: st('organizer.confirm'), busy: busy == 'confirm_match', onTap: () => life('confirm_match')),
+            if (['open', 'full', 'confirmed'].contains(m.status) && soon)
+              SmallButton(icon: PhBold.play, label: st('organizer.start'), busy: busy == 'start_match', onTap: () => life('start_match')),
+            if (m.active && started && m.status != 'draft')
+              SmallButton(icon: PhBold.flag, label: st('organizer.complete'), busy: busy == 'complete_match', onTap: () => life('complete_match')),
+            if (m.active)
+              SmallButton(
+                icon: PhBold.prohibit,
+                label: st('organizer.cancel'),
+                tone: ButtonTone.danger,
+                busy: busy == 'cancel_match',
+                onTap: () async {
+                  final reason = await askText(
+                    context,
+                    title: st('organizer.cancelTitle'),
+                    label: st('organizer.cancelReason'),
+                    hint: m.bookingStatus == 'confirmed' ? st('organizer.cancelWithBooking') : st('organizer.cancelDescription'),
+                    saveLabel: st('organizer.cancelConfirm'),
+                  );
+                  if (reason != null) await life('cancel_match', reason);
+                },
+              ),
+          ],
+        ),
+        if (m.active && !started)
+          _InviteBox(
+            exclude: {...page.roster.map((r) => r.userId), m.organizerId, ...page.invitations.map((i) => i.person.id)},
+            onInvite: (uid) => onAct('invite', () => MatchActions.invite(m.id, uid), 'invitation_sent'),
+          ),
+        if (m.active && page.invitations.isNotEmpty) ...[
+          T(st('organizer.pendingInvitations'), muted: true),
+          for (final i in page.invitations)
+            Row(
+              children: [
+                Avatar(name: i.person.name, url: publicUrl('avatars', i.person.avatarPath), size: 30),
+                const SizedBox(width: 10),
+                Expanded(child: T(i.person.name, maxLines: 1)),
+                SmallButton(
+                  icon: PhBold.x,
+                  label: st('organizer.revoke'),
+                  busy: busy == 'rv-${i.id}',
+                  onTap: () => onAct('rv-${i.id}', () => MatchActions.revoke(i.id), 'invitation_revoked'),
+                ),
+              ],
+            ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Inviting members by name (the site's organizer search).
+class _InviteBox extends StatefulWidget {
+  const _InviteBox({required this.exclude, required this.onInvite});
+
+  final Set<String> exclude;
+  final Future<void> Function(String userId) onInvite;
+
+  @override
+  State<_InviteBox> createState() => _InviteBoxState();
+}
+
+class _InviteBoxState extends State<_InviteBox> {
+  final _q = TextEditingController();
+  List<Person>? _found;
+  final _sent = <String>{};
+  bool _searching = false;
+
+  @override
+  void dispose() {
+    _q.dispose();
+    super.dispose();
+  }
+
+  Future<void> _search() async {
+    if (_q.text.trim().length < 2) return;
+    setState(() => _searching = true);
+    try {
+      final found = await searchInvitees(_q.text.trim(), widget.exclude);
+      if (mounted) setState(() => _found = found);
+    } catch (_) {
+      if (mounted) setState(() => _found = const []);
+    }
+    if (mounted) setState(() => _searching = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Panel(
+      children: [
+        T(st('organizer.invite'), weight: FontWeight.w700),
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _q,
+                textInputAction: TextInputAction.search,
+                onSubmitted: (_) => _search(),
+                decoration: InputDecoration(
+                  hintText: st('organizer.searchPlayers'),
+                  isDense: true,
+                  prefixIcon: Icon(PhRegular.magnifyingGlass, color: c.muted, size: 18),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            SmallButton(icon: PhBold.magnifyingGlass, label: st('organizer.search'), busy: _searching, onTap: _search),
+          ],
+        ),
+        if (_found != null && _found!.isEmpty) T(st('organizer.noPlayersFound'), muted: true),
+        for (final p in _found ?? const <Person>[])
+          Row(
+            children: [
+              Avatar(name: p.name, url: publicUrl('avatars', p.avatarPath), size: 34),
+              const SizedBox(width: 10),
+              Expanded(child: T(p.name, maxLines: 1)),
+              SmallButton(
+                icon: _sent.contains(p.id) ? PhBold.check : PhBold.paperPlaneRight,
+                label: _sent.contains(p.id) ? '✓' : st('organizer.sendInvite'),
+                tone: _sent.contains(p.id) ? ButtonTone.plain : ButtonTone.accent,
+                onTap: _sent.contains(p.id)
+                    ? null
+                    : () {
+                        setState(() => _sent.add(p.id));
+                        widget.onInvite(p.id);
+                      },
+              ),
+            ],
+          ),
+      ],
+    );
+  }
+}
+
+/// Recording or correcting the score: two counters on the night pitch.
+Future<(int, int)?> _askScore(BuildContext context, String home, String away, MatchResult? initial) {
+  var h = initial?.home ?? 0;
+  var a = initial?.away ?? 0;
+  return showSheet<(int, int)>(
+    context,
+    title: initial != null ? st('result.correct') : st('result.report'),
+    builder: (context) => StatefulBuilder(
+      builder: (context, set) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(24),
+                gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF0F3A1F), Color(0xFF06120B)]),
+              ),
+              child: Column(
+                children: [
+                  _ScoreRow(label: home, value: h, onChanged: (v) => set(() => h = v)),
+                  const SizedBox(height: 18),
+                  _ScoreRow(label: away, value: a, onChanged: (v) => set(() => a = v)),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            PrimaryButton(label: st('result.save'), onPressed: () => Navigator.of(context).pop((h, a))),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _ScoreRow extends StatelessWidget {
+  const _ScoreRow({required this.label, required this.value, required this.onChanged});
+
+  final String label;
+  final int value;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget step(String sign, int to, String hint) => Tap(
+      onTap: () {
+        HapticFeedback.selectionClick();
+        onChanged(to.clamp(0, 99));
+      },
+      label: '$label $hint',
+      child: Container(
+        width: 40,
+        height: 40,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.12), shape: BoxShape.circle),
+        child: Text(
+          sign,
+          style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w700, height: 1),
+        ),
+      ),
+    );
+    return Row(
+      children: [
+        Expanded(
+          child: T(label, weight: FontWeight.w700, color: Colors.white, maxLines: 1),
+        ),
+        step('−', value - 1, 'ناقص'),
+        SizedBox(
+          width: 64,
+          child: Text(
+            '$value',
+            textAlign: TextAlign.center,
+            semanticsLabel: '$label: $value',
+            style: const TextStyle(fontFamily: Fonts.score, fontWeight: FontWeight.w700, fontSize: 48, height: 1.1, color: Colors.white),
+          ),
+        ),
+        step('+', value + 1, 'زائد'),
+      ],
+    );
+  }
+}
+
+/// The main action, always at hand: the price and places on one side, the action on the other.
+class _ActionBar extends StatelessWidget {
+  const _ActionBar({required this.match, required this.action, required this.busy, required this.onTap});
+
+  final MatchDetail match;
+  final MainAction action;
+  final bool busy;
+  final ValueChanged<ActionButton> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final m = match;
+    final a = action;
+    return SafeArea(
+      top: false,
+      child: Container(
+        margin: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+        padding: const EdgeInsetsDirectional.fromSTEB(18, 10, 10, 10),
+        decoration: BoxDecoration(
+          color: c.surface,
+          borderRadius: BorderRadius.circular(28),
+          border: Border.all(color: c.line),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: c.dark ? 0.4 : 0.1),
+              blurRadius: 20,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    m.pricePerPlayer > 0 ? formatPrice(m.pricePerPlayer, m.currency) : st('match.free'),
+                    style: TextStyle(fontFamily: Fonts.score, fontWeight: FontWeight.w700, fontSize: 24, height: 1.15, color: c.ink),
+                  ),
+                  T(m.openSlots > 0 ? st('matchDetail.spotsOpen', {'count': m.openSlots}) : st('matchDetail.noSpots'), muted: true, size: 12),
+                ],
+              ),
+            ),
+            switch (a) {
+              ActionButton() => Tap(
+                onTap: busy ? null : () => onTap(a),
+                haptic: true,
+                label: a.label,
+                child: Container(
+                  height: 52,
+                  padding: const EdgeInsets.symmetric(horizontal: 22),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: a.ghost ? c.surface2 : c.accent, borderRadius: BorderRadius.circular(999)),
+                  child: busy
+                      ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5, color: a.ghost ? c.ink : c.accentInk))
+                      : T(a.label, size: 16, weight: FontWeight.w700, color: a.ghost ? c.ink : c.accentInk),
+                ),
+              ),
+              ActionNote() => Flexible(flex: 2, child: T(a.text, muted: true, size: 13)),
+            },
+          ],
+        ),
+      ),
+    );
+  }
+}

@@ -11,10 +11,16 @@ SupabaseClient get _db => Supabase.instance.client;
 /// The member's profile: what the screens show about them. Roles are not
 /// read here: every action is checked again by the database's rules.
 class Profile {
-  const Profile({required this.id, required this.displayName, this.avatarPath, this.cityId, this.username});
+  const Profile({required this.id, required this.displayName, this.avatarPath, this.cityId, this.username, this.onboarded = false, this.positions = const []});
 
   final String id, displayName;
   final String? avatarPath, cityId, username;
+
+  /// Finished the site's onboarding (needed before joining a match).
+  final bool onboarded;
+
+  /// Preferred positions, the first is the usual one.
+  final List<String> positions;
 
   String get firstName => displayName.trim().split(RegExp(r'\s+')).first;
 }
@@ -46,7 +52,7 @@ class AuthState extends ChangeNotifier {
     final id = userId;
     if (id == null) return;
     try {
-      final row = await _db.from('profiles').select('id, display_name, username, avatar_path, city_id').eq('id', id).maybeSingle();
+      final row = await _db.from('profiles').select('id, display_name, username, avatar_path, city_id, onboarded_at, positions').eq('id', id).maybeSingle();
       if (row != null) {
         profile = Profile(
           id: id,
@@ -54,6 +60,8 @@ class AuthState extends ChangeNotifier {
           avatarPath: row['avatar_path'] as String?,
           cityId: row['city_id'] as String?,
           username: row['username'] as String?,
+          onboarded: row['onboarded_at'] != null,
+          positions: ((row['positions'] as List?) ?? const []).whereType<String>().toList(),
         );
         notifyListeners();
       }

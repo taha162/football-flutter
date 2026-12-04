@@ -25,6 +25,7 @@ class Palette extends ThemeExtension<Palette> {
     required this.danger,
     required this.warning,
     required this.success,
+    required this.info,
     required this.mine,
   });
 
@@ -36,7 +37,7 @@ class Palette extends ThemeExtension<Palette> {
 
   /// Lime as text or an icon on the page: readable on both backgrounds.
   final Color accentText;
-  final Color pitch, pitchDeep, danger, warning, success;
+  final Color pitch, pitchDeep, danger, warning, success, info;
 
   /// My message's bubble.
   final Color mine;
@@ -62,6 +63,7 @@ class Palette extends ThemeExtension<Palette> {
     danger: Color(0xFFD64545),
     warning: Color(0xFFB86E00),
     success: Color(0xFF1F9D55),
+    info: Color(0xFF2B6CB0),
     mine: Color(0xFFDCF8B9),
   );
 
@@ -84,6 +86,7 @@ class Palette extends ThemeExtension<Palette> {
     danger: Color(0xFFFF6B6B),
     warning: Color(0xFFFFB547),
     success: Color(0xFF4ADE80),
+    info: Color(0xFF6CB8FF),
     mine: Color(0xFF1F4D2B),
   );
 
