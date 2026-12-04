@@ -83,8 +83,9 @@ jobs:
             adb logcat -c
             adb shell monkey -p com.almalab.flutter -c android.intent.category.LAUNCHER 1
             sleep 30
+            timeout 60 adb wait-for-device || true
             adb logcat -d -v time > launch.log || true
-            adb shell pidof com.almalab.flutter > pid.txt || true
+            for i in 1 2 3 4 5; do timeout 30 adb wait-for-device; adb shell pidof com.almalab.flutter > pid.txt 2>/dev/null && test -s pid.txt && break; echo "pidof attempt $i: no answer (the emulator can drop its connection for a moment)"; sleep 3; done
             grep -E "FATAL EXCEPTION|AndroidRuntime|E/flutter|libc  |DEBUG   :|Unhandled" launch.log | head -n 200 || true
             test -s pid.txt || { echo "::error::The app is not running 30 seconds after opening (see the log above and the launch-log artifact)."; exit 1; }
             ! grep -q "FATAL EXCEPTION" launch.log || { echo "::error::The app crashed after opening."; exit 1; }
