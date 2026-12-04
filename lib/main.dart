@@ -1,0 +1,28 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'app.dart';
+import 'core/config.dart';
+import 'core/texts.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  await Texts.load();
+  await _start();
+}
+
+/// Asks the site where the database is, then opens the app. The session is
+/// kept by supabase_flutter in the app's own storage (SharedPreferences), so
+/// it survives the app being re-signed or reinstalled over itself.
+Future<void> _start() async {
+  final config = await RemoteConfig.load();
+  if (config == null) {
+    runApp(OfflineApp(onRetry: _start));
+    return;
+  }
+  await Supabase.initialize(url: config.supabaseUrl, publishableKey: config.supabaseAnonKey);
+  runApp(const ProviderScope(child: MalaabApp()));
+}

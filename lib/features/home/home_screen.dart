@@ -1,0 +1,578 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/errors.dart';
+import '../../core/format.dart';
+import '../../core/session.dart';
+import '../../core/theme.dart';
+import '../../data/models.dart';
+import '../../data/repository.dart';
+import '../../ui/glass_tab_bar.dart';
+import '../../ui/kit.dart';
+import '../../ui/match_card.dart';
+import '../../ui/scoreboard.dart';
+import '../../ui/soon.dart';
+import '../../ui/venue_card.dart';
+import '../../ui/icons.dart';
+
+final homeProvider = FutureProvider.autoDispose<HomeData>((ref) {
+  final auth = ref.watch(authProvider);
+  final id = auth.userId;
+  if (id == null) throw StateError('signed out');
+  return loadHome(id, auth.profile?.cityId);
+});
+
+/// Good morning or evening, by Baghdad's clock.
+String greeting([DateTime? now]) {
+  final hour = ((now ?? DateTime.now()).toUtc().hour + 3) % 24;
+  return hour >= 4 && hour < 12 ? 'صباح الخير' : 'مساء الخير';
+}
+
+/// Home: a matchday board. The next match on a floodlit pitch counting down
+/// to kick-off; shortcuts; what waits for an answer; the member's coming
+/// matches; matches that suit them; venues in their city; their numbers.
+class HomeScreen extends ConsumerStatefulWidget {
+  const HomeScreen({super.key});
+
+  @override
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends ConsumerState<HomeScreen> {
+  String? _answering;
+  String? _error;
+
+  Future<void> _answer(Invitation inv, bool accept) async {
+    setState(() {
+      _answering = inv.id;
+      _error = null;
+    });
+    try {
+      await answerInvitation(inv, accept);
+      if (accept) HapticFeedback.mediumImpact();
+      ref.invalidate(homeProvider);
+    } catch (e) {
+      _error = errorText(dbCode(e));
+    }
+    if (mounted) setState(() => _answering = null);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final auth = ref.watch(authProvider);
+    final home = ref.watch(homeProvider);
+    final top = MediaQuery.of(context).padding.top;
+    final profile = auth.profile;
+
+    final children = <Widget>[
+      // Who.
+      Rise(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Row(
+            children: [
+              Tap(
+                onTap: () => context.go('/profile'),
+                label: 'حسابي',
+                child: Container(
+                  padding: const EdgeInsets.all(2),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: c.accent, width: 2),
+                  ),
+                  child: Avatar(name: profile?.displayName ?? '?', url: publicUrl('avatars', profile?.avatarPath), size: 44),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    T(greeting(), muted: true, weight: FontWeight.w600, size: 13),
+                    T(profile?.firstName ?? '', size: 22, weight: FontWeight.w700, maxLines: 1),
+                  ],
+                ),
+              ),
+              _RoundButton(icon: PhRegular.bell, label: 'الإشعارات', onTap: () => showSoon(context, 'الإشعارات')),
+            ],
+          ),
+        ),
+      ),
+    ];
+
+    home.when(
+      loading: () => children.add(const _Loading()),
+      error: (e, _) => children.add(
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Column(
+            children: [
+              Notice(errorText(dbCode(e))),
+              TextButton(
+                onPressed: () => ref.invalidate(homeProvider),
+                child: T('أعد المحاولة', color: c.accentText, weight: FontWeight.w700),
+              ),
+            ],
+          ),
+        ),
+      ),
+      data: (data) {
+        final next = data.upcoming.isEmpty ? null : data.upcoming.first;
+        final hero = next ?? (data.suggested.isEmpty ? null : data.suggested.first);
+        final others = data.suggested.where((m) => m.id != hero?.id).take(4).toList();
+        void openMatch(MatchCard m) => showSoon(context, 'صفحة المباراة');
+
+        children.addAll([
+          Rise(
+            index: 1,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: hero == null
+                  ? EmptyBoard(onCreate: () => context.go('/matches'))
+                  : Scoreboard(
+                      match: hero,
+                      faces: data.faces[hero.id] ?? const [],
+                      kicker: next != null ? 'مباراتك القادمة' : 'مباراة تناسبك',
+                      onTap: () => openMatch(hero),
+                    ),
+            ),
+          ),
+          Rise(index: 2, child: _Shortcuts(onTap: (q) => q == 1 ? context.go('/matches') : showSoon(context, _quick[q].label))),
+          if (data.invitations.isNotEmpty || data.pendingBookings > 0)
+            _Section(
+              index: 3,
+              title: 'ينتظر ردّك',
+              count: data.invitations.length + (data.pendingBookings > 0 ? 1 : 0),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Column(
+                  children: [
+                    if (_error != null) Padding(padding: const EdgeInsets.only(bottom: 10), child: Notice(_error!)),
+                    for (final inv in data.invitations)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: _InvitationCard(inv: inv, busy: _answering == inv.id, onAnswer: (a) => _answer(inv, a)),
+                      ),
+                    if (data.pendingBookings > 0)
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: c.surface,
+                          borderRadius: BorderRadius.circular(22),
+                          border: Border.all(color: c.warning.withValues(alpha: 0.33)),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(PhFill.calendarCheck, size: 26, color: c.warning),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: T(
+                                data.pendingBookings == 1 ? 'حجز واحد ينتظر موافقتك' : '${data.pendingBookings} حجوزات تنتظر موافقتك',
+                                weight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          if (data.upcoming.length > 1)
+            _Section(
+              index: 4,
+              title: 'مبارياتك القادمة',
+              count: data.upcoming.length,
+              child: SizedBox(
+                height: 212,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  itemCount: data.upcoming.length - 1,
+                  separatorBuilder: (_, _) => const SizedBox(width: 12),
+                  itemBuilder: (_, i) {
+                    final m = data.upcoming[i + 1];
+                    return SizedBox(
+                      width: 280,
+                      child: MatchTicketSmall(match: m, faces: data.faces[m.id] ?? const [], onTap: () => openMatch(m)),
+                    );
+                  },
+                ),
+              ),
+            ),
+          _Section(
+            index: 5,
+            title: next != null ? 'مباريات تناسبك' : 'مباريات قريبة منك',
+            action: ('تصفّح', () => context.go('/matches')),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Column(
+                children: [
+                  for (final m in others)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: MatchTicketCard(match: m, faces: data.faces[m.id] ?? const [], onTap: () => openMatch(m)),
+                    ),
+                  if (others.isEmpty)
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(18),
+                      decoration: BoxDecoration(
+                        color: c.surface,
+                        borderRadius: BorderRadius.circular(22),
+                        border: Border.all(color: c.line),
+                      ),
+                      child: const Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          T('لا مباريات مفتوحة الآن في مدينتك', weight: FontWeight.w700),
+                          T('كن أول من يبدأ: أنشئ مباراة وادعُ أصدقاءك.', muted: true),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          if (data.venues.isNotEmpty)
+            _Section(
+              index: 6,
+              title: 'ملاعب في مدينتك',
+              child: SizedBox(
+                height: 222,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  itemCount: data.venues.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 12),
+                  itemBuilder: (_, i) => SizedBox(
+                    width: 170,
+                    child: VenueTile(venue: data.venues[i], onTap: () => showSoon(context, 'صفحة الملعب')),
+                  ),
+                ),
+              ),
+            ),
+          Rise(
+            index: 7,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                decoration: BoxDecoration(
+                  color: c.surface,
+                  borderRadius: BorderRadius.circular(24),
+                  border: Border.all(color: c.line),
+                ),
+                child: IntrinsicHeight(
+                  child: Row(
+                    children: [
+                      _Stat(value: data.played, label: 'مباراة لعبتها'),
+                      VerticalDivider(width: 1, color: c.line),
+                      _Stat(value: data.friends, label: 'صديق'),
+                      VerticalDivider(width: 1, color: c.line),
+                      _Stat(value: data.teams, label: 'فريق'),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ]);
+      },
+    );
+
+    return Scaffold(
+      body: RefreshIndicator(
+        color: c.accentText,
+        edgeOffset: top,
+        onRefresh: () => ref
+            .refresh(homeProvider.future)
+            .catchError(
+              (_) => const HomeData(upcoming: [], suggested: [], faces: {}, invitations: [], pendingBookings: 0, venues: [], played: 0, friends: 0, teams: 0),
+            ),
+        child: ListView.separated(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: EdgeInsets.only(top: top + 8, bottom: GlassTabBar.spaceOf(context)),
+          itemCount: children.length,
+          separatorBuilder: (_, _) => const SizedBox(height: 18),
+          itemBuilder: (_, i) => children[i],
+        ),
+      ),
+    );
+  }
+}
+
+const _quick = [
+  (icon: PhFill.calendarPlus, label: 'أنشئ مباراة'),
+  (icon: PhFill.personSimpleRun, label: 'العب الآن'),
+  (icon: PhFill.sword, label: 'تحدَّ فريقاً'),
+  (icon: PhFill.mapPin, label: 'احجز ملعباً'),
+];
+
+class _Shortcuts extends StatelessWidget {
+  const _Shortcuts({required this.onTap});
+
+  final ValueChanged<int> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Row(
+        children: [
+          for (var i = 0; i < _quick.length; i++) ...[
+            if (i > 0) const SizedBox(width: 10),
+            Expanded(
+              child: Tap(
+                onTap: () => onTap(i),
+                depth: 0.94,
+                label: _quick[i].label,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 6),
+                  decoration: BoxDecoration(
+                    color: c.surface,
+                    borderRadius: BorderRadius.circular(22),
+                    border: Border.all(color: c.line),
+                  ),
+                  child: Column(
+                    children: [
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(color: c.accent.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(15)),
+                        child: Icon(_quick[i].icon, size: 24, color: c.accentText),
+                      ),
+                      const SizedBox(height: 6),
+                      T(_quick[i].label, size: 12, weight: FontWeight.w700, maxLines: 1, align: TextAlign.center),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _Section extends StatelessWidget {
+  const _Section({required this.title, required this.child, required this.index, this.count, this.action});
+
+  final String title;
+  final Widget child;
+  final int index;
+  final int? count;
+  final (String, VoidCallback)? action;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Rise(
+      index: index,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Row(
+              children: [
+                Semantics(header: true, child: T(title, size: 20, weight: FontWeight.w700)),
+                if (count != null && count! > 0) ...[
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    constraints: const BoxConstraints(minWidth: 24),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(color: c.surface3, borderRadius: BorderRadius.circular(999)),
+                    child: T('$count', size: 12, weight: FontWeight.w700, muted: true),
+                  ),
+                ],
+                const Spacer(),
+                if (action != null)
+                  Tap(
+                    onTap: action!.$2,
+                    child: Row(
+                      children: [
+                        T(action!.$1, weight: FontWeight.w600, color: c.accentText),
+                        Icon(PhBold.caretLeft, size: 14, color: c.accentText),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          child,
+        ],
+      ),
+    );
+  }
+}
+
+class _InvitationCard extends StatelessWidget {
+  const _InvitationCard({required this.inv, required this.busy, required this.onAnswer});
+
+  final Invitation inv;
+  final bool busy;
+  final ValueChanged<bool> onAnswer;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: c.accent.withValues(alpha: 0.4)),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(color: c.accent.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(16)),
+                child: Icon(inv.isMatch ? PhFill.ticket : PhFill.usersThree, size: 24, color: c.accentText),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    T(inv.isMatch ? 'دعوة إلى مباراة' : 'دعوة إلى فريق', muted: true, size: 12),
+                    T(inv.title, weight: FontWeight.w700, maxLines: 1),
+                    if (inv.startsAt != null) T(formatDateTime(inv.startsAt!), muted: true, size: 12),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: _Pill(label: 'قبول', bg: c.accent, fg: c.accentInk, onTap: busy ? null : () => onAnswer(true)),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _Pill(label: 'اعتذار', bg: c.surface2, fg: c.muted, onTap: busy ? null : () => onAnswer(false)),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Pill extends StatelessWidget {
+  const _Pill({required this.label, required this.bg, required this.fg, this.onTap});
+
+  final String label;
+  final Color bg, fg;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Tap(
+    onTap: onTap,
+    haptic: true,
+    child: Opacity(
+      opacity: onTap == null ? 0.5 : 1,
+      child: Container(
+        height: 42,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
+        child: T(label, weight: FontWeight.w700, color: fg),
+      ),
+    ),
+  );
+}
+
+class _Stat extends StatelessWidget {
+  const _Stat({required this.value, required this.label});
+
+  final int value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Expanded(
+      child: Semantics(
+        label: '$value $label',
+        excludeSemantics: true,
+        child: Column(
+          children: [
+            Text(
+              '$value',
+              style: TextStyle(fontFamily: Fonts.score, fontWeight: FontWeight.w700, fontSize: 34, height: 1.15, color: c.ink),
+            ),
+            T(label, muted: true, weight: FontWeight.w600, size: 12),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _RoundButton extends StatelessWidget {
+  const _RoundButton({required this.icon, required this.label, required this.onTap});
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Tap(
+      onTap: onTap,
+      label: label,
+      child: Container(
+        width: 44,
+        height: 44,
+        decoration: BoxDecoration(
+          color: c.surface,
+          shape: BoxShape.circle,
+          border: Border.all(color: c.line),
+        ),
+        child: Icon(icon, size: 22, color: c.ink),
+      ),
+    );
+  }
+}
+
+class _Loading extends StatelessWidget {
+  const _Loading();
+
+  @override
+  Widget build(BuildContext context) => const Padding(
+    padding: EdgeInsets.symmetric(horizontal: 20),
+    child: Column(
+      children: [
+        Skeleton(height: 330, radius: 30),
+        SizedBox(height: 16),
+        Row(
+          children: [
+            Expanded(child: Skeleton(height: 96, radius: 22)),
+            SizedBox(width: 10),
+            Expanded(child: Skeleton(height: 96, radius: 22)),
+            SizedBox(width: 10),
+            Expanded(child: Skeleton(height: 96, radius: 22)),
+            SizedBox(width: 10),
+            Expanded(child: Skeleton(height: 96, radius: 22)),
+          ],
+        ),
+        SizedBox(height: 16),
+        Skeleton(height: 150, radius: 22),
+      ],
+    ),
+  );
+}

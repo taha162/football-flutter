@@ -1,0 +1,57 @@
+# An UNSIGNED .ipa («al-malab-flutter-ipa» on the run). There is no Apple
+# Developer account yet: install it with a sideloading tool (it signs with
+# your own Apple ID). Same checks as Android first.
+name: iPhone
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      site_url:
+        description: "The site the app belongs to (empty: production)"
+        required: false
+        default: ""
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ipa:
+    name: iPhone (unsigned .ipa)
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Newest Xcode on the runner
+        run: |
+          XCODE=$(ls -d /Applications/Xcode*.app | sort -V | tail -n 1)
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.1
+          cache: true
+      - run: flutter pub get
+      - name: Build (unsigned)
+        env:
+          SITE_URL: ${{ inputs.site_url }}
+        run: |
+          if [ -n "$SITE_URL" ]; then DEFINE="--dart-define=SITE_URL=$SITE_URL"; fi
+          flutter build ios --release --no-codesign $DEFINE
+      - name: Package the .ipa
+        run: |
+          OUT="$RUNNER_TEMP/ipa"
+          mkdir -p "$OUT/Payload"
+          cp -R build/ios/iphoneos/Runner.app "$OUT/Payload/"
+          (cd "$OUT" && zip -qry al-malab-flutter.ipa Payload)
+          ls -lh "$OUT/al-malab-flutter.ipa"
+          echo "IPA=$OUT/al-malab-flutter.ipa" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: al-malab-flutter-ipa
+          path: ${{ env.IPA }}
+          retention-days: 14
