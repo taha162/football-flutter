@@ -106,9 +106,14 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                     _Label('رقم واتساب أو البريد الإلكتروني'),
                     TextField(
                       controller: _login,
-                      keyboardType: phone ? TextInputType.phone : TextInputType.emailAddress,
+                      // One keyboard for both: letters, digits and @, and it never changes
+                      // while typing (a number pad has no letters, so an e-mail could not be
+                      // written once the first character was a digit).
+                      keyboardType: TextInputType.emailAddress,
                       autofillHints: [phone ? AutofillHints.telephoneNumber : AutofillHints.email, AutofillHints.username],
                       autocorrect: false,
+                      enableSuggestions: false,
+                      textCapitalization: TextCapitalization.none,
                       textInputAction: TextInputAction.next,
                       textDirection: _login.text.isEmpty ? null : TextDirection.ltr,
                       onSubmitted: (_) => _passwordFocus.requestFocus(),
@@ -225,7 +230,7 @@ class _SecondStepScreenState extends ConsumerState<SecondStepScreen> {
                     autofillHints: const [AutofillHints.oneTimeCode],
                     maxLength: 8,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(fontFamily: Fonts.score, fontSize: 28, letterSpacing: 6),
+                    style: const TextStyle(fontFamily: Fonts.score, fontFamilyFallback: [Fonts.text], fontSize: 28, letterSpacing: 6),
                     onSubmitted: (_) => _submit(),
                     decoration: const InputDecoration(hintText: 'الرمز', counterText: ''),
                   ),

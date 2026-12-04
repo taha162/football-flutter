@@ -1,4 +1,4 @@
-import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPageTransitionsBuilder;
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPageTransitionsBuilder, CupertinoTextThemeData, NoDefaultCupertinoThemeData;
 import 'package:material_ui/material_ui.dart';
 
 /// The two palettes from the site's brand (the lime of the logo, the pitch's
@@ -115,6 +115,15 @@ ThemeData buildTheme(Palette p) {
   final base = ThemeData(useMaterial3: true, colorScheme: scheme, brightness: p.brightness, fontFamily: Fonts.text);
   return base.copyWith(
     scaffoldBackgroundColor: p.bg,
+    // Apple's own controls (alerts, pickers) in the app's font and colours.
+    cupertinoOverrideTheme: NoDefaultCupertinoThemeData(
+      brightness: p.brightness,
+      primaryColor: p.dark ? p.accent : p.pitch,
+      textTheme: CupertinoTextThemeData(
+        textStyle: TextStyle(fontFamily: Fonts.text, fontSize: 16, color: p.ink),
+        actionTextStyle: TextStyle(fontFamily: Fonts.text, fontSize: 16, color: p.info),
+      ),
+    ),
     extensions: [p],
     appBarTheme: AppBarTheme(
       backgroundColor: p.bg,

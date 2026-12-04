@@ -294,7 +294,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
 
     return Scaffold(
-      body: RefreshIndicator(
+      body: RefreshIndicator.adaptive(
         color: c.accentText,
         edgeOffset: top,
         onRefresh: () => ref
@@ -521,7 +521,14 @@ class _Stat extends StatelessWidget {
           children: [
             Text(
               '$value',
-              style: TextStyle(fontFamily: Fonts.score, fontWeight: FontWeight.w700, fontSize: 34, height: 1.15, color: c.ink),
+              style: TextStyle(
+                fontFamily: Fonts.score,
+                fontFamilyFallback: const [Fonts.text],
+                fontWeight: FontWeight.w700,
+                fontSize: 34,
+                height: 1.15,
+                color: c.ink,
+              ),
             ),
             T(label, muted: true, weight: FontWeight.w600, size: 12),
           ],

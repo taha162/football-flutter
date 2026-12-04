@@ -9,6 +9,7 @@ import '../../core/texts.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../data/repository.dart';
+import '../../ui/glass.dart';
 import '../../ui/glass_tab_bar.dart';
 import '../../ui/kit.dart';
 import '../../ui/match_card.dart';
@@ -105,17 +106,18 @@ class _MatchesScreenState extends ConsumerState<MatchesScreen> {
     final top = MediaQuery.of(context).padding.top;
     final items = _items;
     return Scaffold(
-      body: RefreshIndicator(
+      body: RefreshIndicator.adaptive(
         color: c.accentText,
-        edgeOffset: top + 120,
+        edgeOffset: top + 48,
         onRefresh: _reload,
         child: CustomScrollView(
           controller: _scroll,
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
+            SliverGlassBar(title: st('nav.matches')),
             SliverPadding(
-              padding: EdgeInsets.fromLTRB(20, top + 12, 20, 12),
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
               sliver: SliverToBoxAdapter(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

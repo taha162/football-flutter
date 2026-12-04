@@ -15,6 +15,7 @@ import 'features/venues/venue_screen.dart';
 import 'features/venues/venues_screen.dart';
 import 'ui/glass_tab_bar.dart';
 import 'ui/icons.dart';
+import 'ui/layout.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
   final auth = ref.read(authProvider);
@@ -34,15 +35,17 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/second-step', builder: (_, _) => const SecondStepScreen()),
       GoRoute(
         path: '/chat/:id',
-        builder: (_, s) => ChatScreen(conversationId: s.pathParameters['id']!, title: s.extra as String?),
+        builder: (_, s) => Readable(
+          child: ChatScreen(conversationId: s.pathParameters['id']!, title: s.extra as String?),
+        ),
       ),
       GoRoute(
         path: '/match/:id',
-        builder: (_, s) => MatchScreen(id: s.pathParameters['id']!),
+        builder: (_, s) => Readable(child: MatchScreen(id: s.pathParameters['id']!)),
       ),
       GoRoute(
         path: '/venue/:id',
-        builder: (_, s) => VenueScreen(id: s.pathParameters['id']!),
+        builder: (_, s) => Readable(child: VenueScreen(id: s.pathParameters['id']!)),
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => _Tabs(shell: shell),
@@ -83,13 +86,16 @@ class _Tabs extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      extendBody: true,
-      body: shell,
-      bottomNavigationBar: GlassTabBar(
-        items: _items,
-        index: shell.currentIndex,
-        onSelect: (i) => shell.goBranch(i, initialLocation: i == shell.currentIndex),
+    // One shared glass pass for the bar and whatever glass the page shows.
+    return BackdropGroup(
+      child: Scaffold(
+        extendBody: true,
+        body: Readable(child: shell),
+        bottomNavigationBar: GlassTabBar(
+          items: _items,
+          index: shell.currentIndex,
+          onSelect: (i) => shell.goBranch(i, initialLocation: i == shell.currentIndex),
+        ),
       ),
     );
   }
@@ -111,6 +117,8 @@ class MalaabApp extends ConsumerWidget {
       locale: const Locale('ar'),
       supportedLocales: const [Locale('ar')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      // Large system text is honoured, up to the point where pages would break.
+      builder: (context, child) => MediaQuery.withClampedTextScaling(maxScaleFactor: 1.35, child: child!),
     );
   }
 }

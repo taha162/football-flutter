@@ -7,6 +7,7 @@ import 'package:al_malab/data/match_detail.dart';
 import 'package:al_malab/data/venues.dart';
 import 'package:al_malab/features/match/match_screen.dart';
 import 'package:al_malab/features/venues/venue_screen.dart';
+import 'package:al_malab/ui/layout.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -24,30 +25,38 @@ void main() {
     await Supabase.initialize(url: 'http://localhost:1', publishableKey: 'test');
   });
 
+  /// On a small phone and an iPad, as iPhone and as Android, light and dark.
   Future<void> show(WidgetTester tester, Widget page, Override override) async {
-    tester.view.physicalSize = const Size(360 * 3, 740 * 3);
-    tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
-    for (final palette in [Palette.light, Palette.darkPalette]) {
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [override],
-          child: MaterialApp(
-            theme: buildTheme(palette),
-            locale: const Locale('ar'),
-            supportedLocales: const [Locale('ar')],
-            localizationsDelegates: GlobalMaterialLocalizations.delegates,
-            home: page,
-          ),
-        ),
-      );
-      await tester.pump();
-      await tester.pump(const Duration(seconds: 1));
-      expect(tester.takeException(), isNull);
-      await tester.drag(find.byType(Scrollable).first, const Offset(0, -2500));
-      await tester.pump(const Duration(seconds: 1));
-      expect(tester.takeException(), isNull);
+    for (final size in const [Size(360, 740), Size(1024, 1366)]) {
+      tester.view.physicalSize = size * 3;
+      tester.view.devicePixelRatio = 3;
+      for (final platform in const [TargetPlatform.iOS, TargetPlatform.android]) {
+        for (final palette in [Palette.light, Palette.darkPalette]) {
+          await tester.pumpWidget(
+            ProviderScope(
+              overrides: [override],
+              child: MaterialApp(
+                theme: buildTheme(palette).copyWith(platform: platform),
+                locale: const Locale('ar'),
+                supportedLocales: const [Locale('ar')],
+                localizationsDelegates: GlobalMaterialLocalizations.delegates,
+                home: Readable(child: page),
+              ),
+            ),
+          );
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 1));
+          expect(tester.takeException(), isNull, reason: '$size $platform ${palette.brightness}');
+          await tester.drag(find.byType(Scrollable).first, const Offset(0, -2500));
+          await tester.pump(const Duration(seconds: 1));
+          expect(tester.takeException(), isNull, reason: '$size $platform ${palette.brightness} (scrolled)');
+        }
+      }
     }
+    // Back to a phone for the checks after.
+    tester.view.physicalSize = const Size(360, 740) * 3;
+    await tester.pump(const Duration(seconds: 1));
   }
 
   testWidgets('the venue page', (tester) async {
@@ -172,7 +181,7 @@ void main() {
       'starts_at': start.toIso8601String(),
       'ends_at': start.add(const Duration(minutes: 60)).toIso8601String(),
       'format': '5v5',
-      'match_type': 'pickup',
+      'match_type': 'open',
       'join_policy': 'open',
       'total_players': 10,
       'reserved_spots': 0,

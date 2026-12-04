@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -233,17 +235,23 @@ class Rise extends StatefulWidget {
 
 class _RiseState extends State<Rise> with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 420));
+  Timer? _start;
 
   @override
   void initState() {
     super.initState();
-    Future.delayed(Duration(milliseconds: 40 * widget.index.clamp(0, 8)), () {
-      if (mounted) _c.forward();
-    });
+    final delay = 40 * widget.index.clamp(0, 8);
+    if (delay == 0) {
+      _c.forward();
+    } else {
+      // Cancelled when the item leaves the screen first (a fast scroll).
+      _start = Timer(Duration(milliseconds: delay), _c.forward);
+    }
   }
 
   @override
   void dispose() {
+    _start?.cancel();
     _c.dispose();
     super.dispose();
   }

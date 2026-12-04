@@ -10,6 +10,7 @@ import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../data/repository.dart' show dbCode;
 import '../../data/venues.dart';
+import '../../ui/glass.dart';
 import '../../ui/glass_tab_bar.dart';
 import '../../ui/icons.dart';
 import '../../ui/kit.dart';
@@ -112,13 +113,8 @@ class _VenuesScreenState extends ConsumerState<VenuesScreen> {
 
   Future<void> _pickCity() async {
     final c = context.colors;
-    final picked = await showModalBottomSheet<String>(
-      context: context,
-      useSafeArea: true,
-      showDragHandle: true,
-      isScrollControlled: true,
-      backgroundColor: c.surface,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+    final picked = await showGlassSheet<String>(
+      context,
       builder: (context) => ConstrainedBox(
         constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.7),
         child: ListView(
@@ -154,17 +150,18 @@ class _VenuesScreenState extends ConsumerState<VenuesScreen> {
     final columns = width >= 900 ? 4 : (width >= 600 ? 3 : 2);
 
     return Scaffold(
-      body: RefreshIndicator(
+      body: RefreshIndicator.adaptive(
         color: c.accentText,
-        edgeOffset: top + 170,
+        edgeOffset: top + 48,
         onRefresh: _reload,
         child: CustomScrollView(
           controller: _scroll,
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
+            SliverGlassBar(title: st('venues.title')),
             SliverPadding(
-              padding: EdgeInsets.fromLTRB(20, top + 12, 20, 14),
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
               sliver: SliverToBoxAdapter(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

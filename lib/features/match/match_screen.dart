@@ -11,6 +11,7 @@ import '../../core/theme.dart';
 import '../../data/match_detail.dart';
 import '../../data/repository.dart' show dbCode, publicUrl;
 import '../../ui/bits.dart';
+import '../../ui/glass.dart';
 import '../../ui/icons.dart';
 import '../../ui/kit.dart';
 import '../../ui/match_card.dart' show night;
@@ -150,21 +151,15 @@ class _MatchScreenState extends ConsumerState<MatchScreen> {
 
   Future<void> _confirmLeave(MatchDetail m) async {
     final late = DateTime.now().isAfter(m.leaveDeadline);
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: T(st('matchDetail.leaveTitle'), size: 18, weight: FontWeight.w700),
-        content: T(late ? st('matchDetail.leaveLateWarning') : st('matchDetail.leaveDescription'), muted: true),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: T(st('messages.cancel'))),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: T(st('matchDetail.leaveConfirm'), color: context.colors.danger, weight: FontWeight.w700),
-          ),
-        ],
-      ),
+    final ok = await confirmDialog(
+      context,
+      title: st('matchDetail.leaveTitle'),
+      body: late ? st('matchDetail.leaveLateWarning') : st('matchDetail.leaveDescription'),
+      confirm: st('matchDetail.leaveConfirm'),
+      cancel: st('messages.cancel'),
+      destructive: true,
     );
-    if (ok == true) await _act('leave', () => MatchActions.leave(m.id), 'match_left');
+    if (ok) await _act('leave', () => MatchActions.leave(m.id), 'match_left');
   }
 
   void _onMain(MatchPage page, ActionButton a) {
@@ -240,6 +235,8 @@ class _MatchScreenState extends ConsumerState<MatchScreen> {
 
     return Scaffold(
       extendBodyBehindAppBar: true,
+      // The page runs under the glass bar at the bottom.
+      extendBody: true,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         foregroundColor: Colors.white,
@@ -446,7 +443,14 @@ class _Page extends ConsumerWidget {
                   Flexible(
                     child: Text(
                       m.pricePerPlayer > 0 ? formatPrice(m.pricePerPlayer, m.currency) : st('match.free'),
-                      style: TextStyle(fontFamily: Fonts.score, fontWeight: FontWeight.w700, fontSize: 30, color: c.ink, height: 1.2),
+                      style: TextStyle(
+                        fontFamily: Fonts.score,
+                        fontFamilyFallback: const [Fonts.text],
+                        fontWeight: FontWeight.w700,
+                        fontSize: 30,
+                        color: c.ink,
+                        height: 1.2,
+                      ),
                     ),
                   ),
                   if (m.pricePerPlayer > 0) ...[const SizedBox(width: 6), T(st('match.perPlayer'), muted: true)],
@@ -605,7 +609,13 @@ class _Page extends ConsumerWidget {
                       width: 22,
                       child: Text(
                         '${i + 1}',
-                        style: TextStyle(fontFamily: Fonts.score, fontWeight: FontWeight.w700, fontSize: 18, color: c.muted),
+                        style: TextStyle(
+                          fontFamily: Fonts.score,
+                          fontFamilyFallback: const [Fonts.text],
+                          fontWeight: FontWeight.w700,
+                          fontSize: 18,
+                          color: c.muted,
+                        ),
                       ),
                     ),
                     Avatar(name: page.waitlist[i].person.name, url: publicUrl('avatars', page.waitlist[i].person.avatarPath), size: 30),
@@ -630,11 +640,11 @@ class _Page extends ConsumerWidget {
       if (page.isOrganizer) _OrganizerTools(page: page, busy: busy, onAct: onAct),
     ];
 
-    return RefreshIndicator(
+    return RefreshIndicator.adaptive(
       color: c.accentText,
       onRefresh: onRefresh,
       child: ListView(
-        padding: EdgeInsets.zero,
+        padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
         children: [
           _Hero(match: m),
           Padding(
@@ -679,7 +689,7 @@ class _Hero extends StatelessWidget {
             children: [
               Tag(st('matchStatus.${m.status}'), tone: m.status == 'cancelled' ? c.danger : c.accent),
               Tag(formatLabel(m.format), onDark: true),
-              Tag(st('match.type.${m.matchType}'), onDark: true),
+              if (hasText('match.type.${m.matchType}')) Tag(st('match.type.${m.matchType}'), onDark: true),
               Tag(m.skillLevel != null ? st('enums.skill.${m.skillLevel}') : st('matchDetail.allLevels'), onDark: true),
               if (m.joinPolicy != 'open') Tag(st('matchDetail.policy.${m.joinPolicy}'), tone: c.warning),
             ],
@@ -698,7 +708,13 @@ class _Hero extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 10),
                     child: Text(
                       'VS',
-                      style: TextStyle(fontFamily: Fonts.score, fontWeight: FontWeight.w700, fontSize: 20, color: c.accent),
+                      style: TextStyle(
+                        fontFamily: Fonts.score,
+                        fontFamilyFallback: const [Fonts.text],
+                        fontWeight: FontWeight.w700,
+                        fontSize: 20,
+                        color: c.accent,
+                      ),
                     ),
                   ),
                   Flexible(
@@ -715,7 +731,14 @@ class _Hero extends StatelessWidget {
                 textDirection: TextDirection.ltr,
                 child: Text(
                   time.first,
-                  style: TextStyle(fontFamily: Fonts.score, fontWeight: FontWeight.w700, fontSize: 56, height: 1.05, color: c.accent),
+                  style: TextStyle(
+                    fontFamily: Fonts.score,
+                    fontFamilyFallback: const [Fonts.text],
+                    fontWeight: FontWeight.w700,
+                    fontSize: 56,
+                    height: 1.05,
+                    color: c.accent,
+                  ),
                 ),
               ),
               const SizedBox(width: 14),
@@ -844,7 +867,14 @@ class _ResultBoard extends StatelessWidget {
                       child: Text(
                         '${r.home} – ${r.away}',
                         semanticsLabel: '$home ${r.home}، $away ${r.away}',
-                        style: const TextStyle(fontFamily: Fonts.score, fontWeight: FontWeight.w700, fontSize: 58, height: 1.1, color: Colors.white),
+                        style: const TextStyle(
+                          fontFamily: Fonts.score,
+                          fontFamilyFallback: [Fonts.text],
+                          fontWeight: FontWeight.w700,
+                          fontSize: 58,
+                          height: 1.1,
+                          color: Colors.white,
+                        ),
                       ),
                     ),
                   ),
@@ -1198,7 +1228,14 @@ class _ScoreRow extends StatelessWidget {
             '$value',
             textAlign: TextAlign.center,
             semanticsLabel: '$label: $value',
-            style: const TextStyle(fontFamily: Fonts.score, fontWeight: FontWeight.w700, fontSize: 48, height: 1.1, color: Colors.white),
+            style: const TextStyle(
+              fontFamily: Fonts.score,
+              fontFamilyFallback: [Fonts.text],
+              fontWeight: FontWeight.w700,
+              fontSize: 48,
+              height: 1.1,
+              color: Colors.white,
+            ),
           ),
         ),
         step('+', value + 1, 'زائد'),
@@ -1223,54 +1260,54 @@ class _ActionBar extends StatelessWidget {
     final a = action;
     return SafeArea(
       top: false,
-      child: Container(
-        margin: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-        padding: const EdgeInsetsDirectional.fromSTEB(18, 10, 10, 10),
-        decoration: BoxDecoration(
-          color: c.surface,
-          borderRadius: BorderRadius.circular(28),
-          border: Border.all(color: c.line),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: c.dark ? 0.4 : 0.1),
-              blurRadius: 20,
-              offset: const Offset(0, 6),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    m.pricePerPlayer > 0 ? formatPrice(m.pricePerPlayer, m.currency) : st('match.free'),
-                    style: TextStyle(fontFamily: Fonts.score, fontWeight: FontWeight.w700, fontSize: 24, height: 1.15, color: c.ink),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+        child: LiquidGlass(
+          radius: 30,
+          child: Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(18, 10, 10, 10),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        m.pricePerPlayer > 0 ? formatPrice(m.pricePerPlayer, m.currency) : st('match.free'),
+                        style: TextStyle(
+                          fontFamily: Fonts.score,
+                          fontFamilyFallback: const [Fonts.text],
+                          fontWeight: FontWeight.w700,
+                          fontSize: 24,
+                          height: 1.15,
+                          color: c.ink,
+                        ),
+                      ),
+                      T(m.openSlots > 0 ? st('matchDetail.spotsOpen', {'count': m.openSlots}) : st('matchDetail.noSpots'), muted: true, size: 12),
+                    ],
                   ),
-                  T(m.openSlots > 0 ? st('matchDetail.spotsOpen', {'count': m.openSlots}) : st('matchDetail.noSpots'), muted: true, size: 12),
-                ],
-              ),
-            ),
-            switch (a) {
-              ActionButton() => Tap(
-                onTap: busy ? null : () => onTap(a),
-                haptic: true,
-                label: a.label,
-                child: Container(
-                  height: 52,
-                  padding: const EdgeInsets.symmetric(horizontal: 22),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(color: a.ghost ? c.surface2 : c.accent, borderRadius: BorderRadius.circular(999)),
-                  child: busy
-                      ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5, color: a.ghost ? c.ink : c.accentInk))
-                      : T(a.label, size: 16, weight: FontWeight.w700, color: a.ghost ? c.ink : c.accentInk),
                 ),
-              ),
-              ActionNote() => Flexible(flex: 2, child: T(a.text, muted: true, size: 13)),
-            },
-          ],
+                switch (a) {
+                  ActionButton() => Tap(
+                    onTap: busy ? null : () => onTap(a),
+                    haptic: true,
+                    label: a.label,
+                    child: Container(
+                      height: 52,
+                      padding: const EdgeInsets.symmetric(horizontal: 22),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(color: a.ghost ? c.surface2 : c.accent, borderRadius: BorderRadius.circular(999)),
+                      child: busy
+                          ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5, color: a.ghost ? c.ink : c.accentInk))
+                          : T(a.label, size: 16, weight: FontWeight.w700, color: a.ghost ? c.ink : c.accentInk),
+                    ),
+                  ),
+                  ActionNote() => Flexible(flex: 2, child: T(a.text, muted: true, size: 13)),
+                },
+              ],
+            ),
+          ),
         ),
       ),
     );
