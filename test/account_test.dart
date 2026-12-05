@@ -1,0 +1,140 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:al_malab/core/links.dart';
+import 'package:al_malab/core/texts.dart';
+import 'package:al_malab/core/theme.dart';
+import 'package:al_malab/features/auth/account_flow.dart';
+import 'package:al_malab/ui/form.dart';
+import 'package:al_malab/ui/layout.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+const _id = '0b5c1e2a-1111-4222-8333-944455556666';
+
+/// A screen on a small phone and an iPad, as iPhone and as Android, light and dark: nothing may overflow.
+Future<void> _everywhere(WidgetTester tester, Widget Function() page) async {
+  addTearDown(tester.view.reset);
+  for (final size in const [Size(360, 740), Size(1024, 1366)]) {
+    tester.view.physicalSize = size * 3;
+    tester.view.devicePixelRatio = 3;
+    for (final platform in const [TargetPlatform.iOS, TargetPlatform.android]) {
+      for (final palette in [Palette.light, Palette.darkPalette]) {
+        await tester.pumpWidget(
+          ProviderScope(
+            child: MaterialApp(
+              theme: buildTheme(palette).copyWith(platform: platform),
+              locale: const Locale('ar'),
+              supportedLocales: const [Locale('ar')],
+              localizationsDelegates: GlobalMaterialLocalizations.delegates,
+              home: Readable(child: page()),
+            ),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 600));
+        expect(tester.takeException(), isNull, reason: '$size $platform ${palette.brightness}');
+      }
+    }
+  }
+  await tester.pumpWidget(const SizedBox());
+}
+
+void main() {
+  setUpAll(() {
+    Texts.useForTests(jsonDecode(File('assets/texts/ar.json').readAsStringSync()) as Map<String, dynamic>);
+  });
+
+  group('notification links', () {
+    test('each opens the same place as on the site', () {
+      expect(screenFor(notificationHref('match_reminder', {'match_id': _id})), '/match/$_id');
+      expect(screenFor(notificationHref('new_message', {'conversation_id': _id})), '/chat/$_id');
+      expect(screenFor(notificationHref('friend_request', {})), '/friends');
+      expect(screenFor(notificationHref('booking_confirmed', {'venue_id': _id})), '/bookings');
+      expect(screenFor(notificationHref('booking_requested', {'venue_id': _id})), '/manage/venue/$_id');
+      expect(screenFor(notificationHref('booking_cancelled', {'venue_id': _id, 'by': 'customer'})), '/manage/venue/$_id');
+      expect(screenFor(notificationHref('team_join_request', {'team_id': _id})), '/team-manage/$_id');
+      expect(screenFor(notificationHref('team_invitation', {'team_id': _id})), '/team/$_id');
+      expect(screenFor(notificationHref('email_changed', {})), '/settings');
+      expect(screenFor('/ar/venues/$_id?x=1'), '/venue/$_id');
+      expect(screenFor('/somewhere-else'), '/');
+    });
+
+    test('only built screens open; the rest are «soon»', () {
+      expect(screenBuilt('/match/$_id'), isTrue);
+      expect(screenBuilt('/settings'), isTrue);
+      expect(screenBuilt('/notifications'), isTrue);
+      expect(screenBuilt('/team/$_id'), isFalse);
+      expect(screenBuilt('/bookings'), isFalse);
+    });
+
+    test('words from the site\'s texts, with the payload filled in', () {
+      final text = notificationText('friend_request', {'from_name': 'علي'});
+      expect(text, isNot(contains('notifications.')));
+      expect(notificationText('something_new', {}), st('notifications.generic'));
+    });
+  });
+
+  testWidgets('sign-up: the button waits for every field; the method changes the keyboard', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(theme: buildTheme(Palette.light), home: const SignUpScreen()),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 600));
+    TextField login() => tester.widget<TextField>(find.byType(TextField).at(2));
+    expect(login().keyboardType, TextInputType.phone);
+    await tester.tap(find.text('بالبريد الإلكتروني'));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(login().keyboardType, TextInputType.emailAddress);
+    // The username keeps lower case and no leading @.
+    await tester.enterText(find.byType(TextField).at(1), '@Ali_10');
+    await tester.pump();
+    expect(tester.widget<TextField>(find.byType(TextField).at(1)).controller!.text, 'ali_10');
+  });
+
+  testWidgets('the segmented control reports the chosen side', (tester) async {
+    var value = 'a';
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(Palette.light),
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, set) => Segmented<String>(options: const [('a', 'أ'), ('b', 'ب')], value: value, onChanged: (v) => set(() => value = v)),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('ب'));
+    await tester.pumpAndSettle();
+    expect(value, 'b');
+  });
+
+  testWidgets('sign-up, forgot, new password and the policy pages fit every screen', (tester) async {
+    await _everywhere(tester, () => const SignUpScreen());
+    await _everywhere(tester, () => const ForgotScreen());
+    await _everywhere(tester, () => const NewPasswordScreen());
+    await _everywhere(tester, () => const VerifyEmailScreen(target: (email: 'name@example.com', purpose: 'signup')));
+    await _everywhere(tester, () => const LegalScreen(page: 'privacy'));
+    expect(find.byType(SizedBox), findsOneWidget);
+  });
+
+  testWidgets('a policy page shows its sections; an unknown one says so', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(Palette.light),
+        home: const LegalScreen(page: 'terms'),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text(Texts.instance.node('legal.terms.title')! as String), findsWidgets);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(Palette.light),
+        home: const LegalScreen(page: 'nope'),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('الصفحة غير موجودة'), findsWidgets);
+  });
+}

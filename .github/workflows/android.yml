@@ -28,7 +28,9 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          # The Android Gradle Plugin's lint uses Java 21 APIs (List.removeLast);
+          # on 17 it crashed while checking image_picker.
+          java-version: "21"
           # Keeps Gradle's downloads between runs: without it every run fetched
           # everything again and Maven Central answered "429 Too Many Requests".
           cache: gradle

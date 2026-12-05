@@ -1,0 +1,347 @@
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../core/theme.dart';
+import 'glass.dart';
+import 'icons.dart';
+import 'kit.dart';
+
+/// A labelled text field: the label above, a hint or the error below.
+class Field extends StatefulWidget {
+  const Field({
+    super.key,
+    required this.label,
+    required this.controller,
+    this.hint,
+    this.error,
+    this.placeholder,
+    this.keyboardType,
+    this.password = false,
+    this.autofill,
+    this.maxLength,
+    this.lines = 1,
+    this.ltr = false,
+    this.action,
+    this.onSubmitted,
+    this.onChanged,
+    this.formatters,
+    this.focusNode,
+    this.autofocus = false,
+    this.style,
+  });
+
+  final String label;
+  final TextEditingController controller;
+  final String? hint, error, placeholder;
+  final TextInputType? keyboardType;
+  final bool password, ltr, autofocus;
+  final Iterable<String>? autofill;
+  final int? maxLength;
+  final int lines;
+  final TextInputAction? action;
+  final ValueChanged<String>? onSubmitted, onChanged;
+  final List<TextInputFormatter>? formatters;
+  final FocusNode? focusNode;
+  final TextStyle? style;
+
+  @override
+  State<Field> createState() => _FieldState();
+}
+
+class _FieldState extends State<Field> {
+  bool _hidden = true;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsetsDirectional.only(start: 4, bottom: 6),
+          child: T(widget.label, weight: FontWeight.w600, size: 14),
+        ),
+        TextField(
+          controller: widget.controller,
+          focusNode: widget.focusNode,
+          autofocus: widget.autofocus,
+          keyboardType: widget.lines > 1 ? TextInputType.multiline : widget.keyboardType,
+          obscureText: widget.password && _hidden,
+          autocorrect: !widget.password && widget.keyboardType != TextInputType.emailAddress,
+          enableSuggestions: !widget.password,
+          autofillHints: widget.autofill,
+          maxLength: widget.maxLength,
+          minLines: widget.lines > 1 ? 2 : 1,
+          maxLines: widget.lines,
+          textInputAction: widget.action ?? (widget.lines > 1 ? TextInputAction.newline : TextInputAction.next),
+          textDirection: widget.ltr ? TextDirection.ltr : null,
+          onSubmitted: widget.onSubmitted,
+          onChanged: widget.onChanged,
+          inputFormatters: widget.formatters,
+          style: widget.style ?? TextStyle(fontFamily: Fonts.text, fontSize: 16, color: c.ink),
+          decoration: InputDecoration(
+            hintText: widget.placeholder,
+            errorText: widget.error,
+            errorMaxLines: 3,
+            counterText: '',
+            suffixIcon: widget.password
+                ? IconButton(
+                    tooltip: _hidden ? 'إظهار كلمة المرور' : 'إخفاء كلمة المرور',
+                    icon: Icon(_hidden ? PhRegular.eye : PhRegular.eyeSlash, color: c.muted),
+                    onPressed: () => setState(() => _hidden = !_hidden),
+                  )
+                : null,
+          ),
+        ),
+        if (widget.hint != null && widget.error == null)
+          Padding(padding: const EdgeInsetsDirectional.only(start: 4, top: 6), child: T(widget.hint!, muted: true, size: 13)),
+      ],
+    );
+  }
+}
+
+/// Two or three choices side by side, the chosen one raised on a sliding
+/// pill (as iOS's segmented control).
+class Segmented<V> extends StatelessWidget {
+  const Segmented({super.key, required this.options, required this.value, required this.onChanged});
+
+  final List<(V, String)> options;
+  final V value;
+  final ValueChanged<V> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final reduce = MediaQuery.of(context).disableAnimations;
+    final index = options.indexWhere((o) => o.$1 == value);
+    return Container(
+      height: 50,
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: c.surface2,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: c.line),
+      ),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final w = box.maxWidth / options.length;
+          return Stack(
+            children: [
+              AnimatedPositionedDirectional(
+                duration: reduce ? Duration.zero : const Duration(milliseconds: 260),
+                curve: Curves.easeOutCubic,
+                start: index * w,
+                top: 0,
+                bottom: 0,
+                width: w,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    // Raised: white in light mode, a lighter green-grey in dark.
+                    color: c.dark ? c.surface3 : c.surface,
+                    borderRadius: BorderRadius.circular(12),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: c.dark ? 0.3 : 0.08),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              Row(
+                children: [
+                  for (final (v, label) in options)
+                    Expanded(
+                      child: Semantics(
+                        selected: v == value,
+                        button: true,
+                        label: label,
+                        excludeSemantics: true,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () {
+                            if (v != value) HapticFeedback.selectionClick();
+                            onChanged(v);
+                          },
+                          child: Center(
+                            child: T(label, weight: v == value ? FontWeight.w700 : FontWeight.w600, color: v == value ? c.ink : c.muted, maxLines: 1),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Chips to pick from: one ([multiple] false) or several.
+class Choice<V> extends StatelessWidget {
+  const Choice({super.key, required this.options, required this.selected, required this.onChanged, this.multiple = false});
+
+  final List<(V, String)> options;
+  final Set<V> selected;
+  final ValueChanged<Set<V>> onChanged;
+  final bool multiple;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final (v, label) in options)
+          Builder(
+            builder: (context) {
+              final on = selected.contains(v);
+              return Semantics(
+                selected: on,
+                button: true,
+                label: label,
+                excludeSemantics: true,
+                child: Tap(
+                  depth: 0.94,
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    if (multiple) {
+                      onChanged(on ? ({...selected}..remove(v)) : {...selected, v});
+                    } else {
+                      onChanged({v});
+                    }
+                  },
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 160),
+                    constraints: const BoxConstraints(minHeight: 42),
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    decoration: BoxDecoration(
+                      color: on ? c.accent : c.surface,
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: on ? c.accent : c.lineStrong),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (on) ...[Icon(PhBold.check, size: 15, color: c.accentInk), const SizedBox(width: 6)],
+                        T(label, weight: FontWeight.w600, color: on ? c.accentInk : c.ink),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+      ],
+    );
+  }
+}
+
+/// A setting that is on or off: Apple's switch on iPhone, Material's elsewhere.
+class SwitchRow extends StatelessWidget {
+  const SwitchRow({super.key, required this.label, required this.value, required this.onChanged, this.sub, this.divider = false});
+
+  final String label;
+  final String? sub;
+  final bool value, divider;
+  final ValueChanged<bool>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return MergeSemantics(
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 52),
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        decoration: BoxDecoration(
+          border: divider ? Border(top: BorderSide(color: c.line)) : null,
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  T(label, weight: FontWeight.w600),
+                  if (sub != null) T(sub!, muted: true, size: 13),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Switch.adaptive(
+              value: value,
+              onChanged: onChanged == null
+                  ? null
+                  : (v) {
+                      HapticFeedback.selectionClick();
+                      onChanged!(v);
+                    },
+              activeTrackColor: isApple(context) ? c.success : c.pitch,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A page under the app's bar: a title in a glass bar that stays at the
+/// top, the back arrow, and the page's parts in a scrolling column.
+class FormPage extends StatelessWidget {
+  const FormPage({
+    super.key,
+    required this.title,
+    required this.children,
+    this.actions = const [],
+    this.gap = 16,
+    this.padding = const EdgeInsets.fromLTRB(20, 12, 20, 40),
+  });
+
+  final String title;
+  final List<Widget> children;
+  final List<Widget> actions;
+  final double gap;
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Scaffold(
+      extendBodyBehindAppBar: true,
+      appBar: AppBar(
+        title: Text(title),
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        actions: actions,
+        flexibleSpace: LiquidGlass(
+          radius: 0,
+          shadow: false,
+          rim: false,
+          opacity: isApple(context) ? null : 0.92,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: c.line.withValues(alpha: 0.8), width: 0.5)),
+            ),
+            child: const SizedBox.expand(),
+          ),
+        ),
+      ),
+      body: GestureDetector(
+        // A tap outside the fields puts the keyboard away.
+        onTap: () => FocusScope.of(context).unfocus(),
+        behavior: HitTestBehavior.translucent,
+        child: ListView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: padding.copyWith(top: padding.top + MediaQuery.paddingOf(context).top + kToolbarHeight),
+          children: [
+            for (var i = 0; i < children.length; i++) ...[if (i > 0) SizedBox(height: gap), children[i]],
+          ],
+        ),
+      ),
+    );
+  }
+}

@@ -1,10 +1,13 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/errors.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
+import '../../ui/bits.dart';
+import '../../ui/icons.dart';
 import '../../ui/kit.dart';
 
 /// Is this text an e-mail or a phone number? An "@", or a Latin letter at the
@@ -139,8 +142,13 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                     ),
                     const SizedBox(height: 22),
                     PrimaryButton(label: 'تسجيل الدخول', busy: _busy, onPressed: _login.text.trim().isEmpty || _password.text.isEmpty ? null : _submit),
-                    const SizedBox(height: 16),
-                    const T('إنشاء حساب جديد واستعادة كلمة المرور من الموقع حالياً.', muted: true, size: 13, align: TextAlign.center),
+                    const SizedBox(height: 6),
+                    TextButton(
+                      onPressed: () => context.push('/forgot'),
+                      child: T('نسيت كلمة المرور؟', color: c.accentText, weight: FontWeight.w600),
+                    ),
+                    const SizedBox(height: 8),
+                    WideButton(icon: PhFill.userPlus, label: 'إنشاء حساب جديد', onTap: () => context.push('/sign-up')),
                   ],
                 ),
               ),
