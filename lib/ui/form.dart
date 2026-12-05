@@ -1,3 +1,4 @@
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPicker;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -218,17 +219,20 @@ class Choice<V> extends StatelessWidget {
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 160),
                     constraints: const BoxConstraints(minHeight: 42),
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
                     decoration: BoxDecoration(
                       color: on ? c.accent : c.surface,
-                      borderRadius: BorderRadius.circular(999),
+                      // Rounded rather than a pill: a long label may take two lines on a small phone.
+                      borderRadius: BorderRadius.circular(21),
                       border: Border.all(color: on ? c.accent : c.lineStrong),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         if (on) ...[Icon(PhBold.check, size: 15, color: c.accentInk), const SizedBox(width: 6)],
-                        T(label, weight: FontWeight.w600, color: on ? c.accentInk : c.ink),
+                        Flexible(
+                          child: T(label, weight: FontWeight.w600, color: on ? c.accentInk : c.ink, maxLines: 2),
+                        ),
                       ],
                     ),
                   ),
@@ -342,6 +346,160 @@ class FormPage extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// A choice from a longer list: the chosen one shows in a field; a tap opens
+/// a sheet with the list, or Apple's wheel on iPhone when [wheel].
+class Select<V> extends StatelessWidget {
+  const Select({super.key, required this.label, required this.options, required this.value, required this.onChanged, this.hint, this.wheel = false});
+
+  final String label;
+  final String? hint;
+  final List<(V, String)> options;
+  final V? value;
+  final ValueChanged<V> onChanged;
+  final bool wheel;
+
+  String get _shown => options.where((o) => o.$1 == value).map((o) => o.$2).firstOrNull ?? 'اختر';
+
+  Future<void> _open(BuildContext context) async {
+    FocusScope.of(context).unfocus();
+    if (wheel && isApple(context)) {
+      var index = options.indexWhere((o) => o.$1 == value).clamp(0, options.length - 1);
+      final picked = await showGlassSheet<int>(
+        context,
+        builder: (context) => _Wheel(title: label, labels: [for (final o in options) o.$2], start: index, onDone: (i) => Navigator.pop(context, i)),
+      );
+      if (picked != null) onChanged(options[picked].$1);
+      return;
+    }
+    final picked = await showGlassSheet<V>(
+      context,
+      builder: (context) {
+        final c = context.colors;
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: T(label, size: 18, weight: FontWeight.w700),
+            ),
+            Flexible(
+              child: ListView(
+                shrinkWrap: true,
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+                children: [
+                  for (final (v, text) in options)
+                    ListTile(
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      selected: v == value,
+                      selectedTileColor: c.accent.withValues(alpha: 0.15),
+                      selectedColor: c.ink,
+                      title: T(text, size: 16, weight: FontWeight.w600),
+                      trailing: v == value ? Icon(PhBold.check, color: c.accentText) : null,
+                      onTap: () => Navigator.pop(context, v),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
+    );
+    if (picked != null) onChanged(picked);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsetsDirectional.only(start: 4, bottom: 6),
+          child: T(label, weight: FontWeight.w600, size: 14),
+        ),
+        Semantics(
+          button: true,
+          label: '$label: $_shown',
+          excludeSemantics: true,
+          child: Tap(
+            depth: 0.98,
+            onTap: () => _open(context),
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 52),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              decoration: BoxDecoration(
+                color: c.surface,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: c.lineStrong),
+              ),
+              child: Row(
+                children: [
+                  Expanded(child: T(_shown, size: 16, maxLines: 1)),
+                  Icon(PhRegular.caretDown, size: 16, color: c.muted),
+                ],
+              ),
+            ),
+          ),
+        ),
+        if (hint != null) Padding(padding: const EdgeInsetsDirectional.only(start: 4, top: 6), child: T(hint!, muted: true, size: 13)),
+      ],
+    );
+  }
+}
+
+class _Wheel extends StatefulWidget {
+  const _Wheel({required this.title, required this.labels, required this.start, required this.onDone});
+
+  final String title;
+  final List<String> labels;
+  final int start;
+  final ValueChanged<int> onDone;
+
+  @override
+  State<_Wheel> createState() => _WheelState();
+}
+
+class _WheelState extends State<_Wheel> {
+  late int _index = widget.start;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 8, 0),
+          child: Row(
+            children: [
+              Expanded(child: T(widget.title, size: 18, weight: FontWeight.w700)),
+              TextButton(
+                onPressed: () => widget.onDone(_index),
+                child: T('تم', size: 17, weight: FontWeight.w700, color: c.accentText),
+              ),
+            ],
+          ),
+        ),
+        SizedBox(
+          height: 216,
+          child: CupertinoPicker(
+            scrollController: FixedExtentScrollController(initialItem: widget.start),
+            itemExtent: 40,
+            onSelectedItemChanged: (i) {
+              HapticFeedback.selectionClick();
+              _index = i;
+            },
+            children: [for (final l in widget.labels) Center(child: T(l, size: 19))],
+          ),
+        ),
+        const SizedBox(height: 12),
+      ],
     );
   }
 }

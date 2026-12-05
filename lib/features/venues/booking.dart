@@ -1,0 +1,722 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../core/errors.dart';
+import '../../core/format.dart';
+import '../../core/session.dart';
+import '../../core/site_api.dart';
+import '../../core/texts.dart';
+import '../../core/theme.dart';
+import '../../data/repository.dart' show dbCode;
+import '../../ui/bits.dart';
+import '../../ui/form.dart';
+import '../../ui/glass.dart';
+import '../../ui/icons.dart';
+import '../../ui/kit.dart';
+
+SupabaseClient get _db => Supabase.instance.client;
+
+const bookingDurations = [60, 90, 120, 150, 180];
+
+String durationLabel(int m) => switch (m) {
+  60 => 'ساعة',
+  120 => 'ساعتان',
+  180 => '3 ساعات',
+  _ => '$m دقيقة',
+};
+
+/// What quote_booking answers for a time.
+class Quote {
+  Quote(Map<String, dynamic> j)
+    : priceTotal = (j['price_total'] as num?) ?? 0,
+      currency = j['currency'] as String? ?? 'IQD',
+      available = j['available'] == true,
+      conflict = j['conflict'] as String?,
+      heldUntil = j['held_until'] as String?,
+      gapMinutes = (j['gap_minutes'] as num?)?.toInt() ?? 0,
+      depositAmount = j['deposit_amount'] as num?,
+      depositHoldMinutes = (j['deposit_hold_minutes'] as num?)?.toInt() ?? 60;
+
+  final num priceTotal;
+  final String currency;
+  final bool available;
+  final String? conflict, heldUntil;
+  final int gapMinutes, depositHoldMinutes;
+  final num? depositAmount;
+
+  /// Why the time can't be booked, in the site's words.
+  String get conflictText => switch (conflict) {
+    'held' => heldUntil != null ? st('booking.conflict.held', {'time': formatDateTime(heldUntil!)}) : st('booking.conflict.heldReported'),
+    'gap' => st('booking.conflict.gap', {'minutes': gapMinutes}),
+    final c => st('booking.conflict.${c ?? 'booked'}'),
+  };
+}
+
+/// Booking a venue, as on the site's booking page: the court (when there are
+/// several), the day, how long, then only the times that are really free
+/// (free_start_times). Choosing one shows its price (quote_booking); booking
+/// sends the request through the site, which tells the venue at once. The
+/// database decides everything.
+class BookScreen extends ConsumerStatefulWidget {
+  const BookScreen({super.key, required this.venueId, this.matchId});
+
+  final String venueId;
+  final String? matchId;
+
+  @override
+  ConsumerState<BookScreen> createState() => _BookScreenState();
+}
+
+class _BookScreenState extends ConsumerState<BookScreen> {
+  final _days = comingDays(14);
+  final _scroll = ScrollController();
+  final _note = TextEditingController();
+  Map<String, dynamic>? _venue;
+  bool _loaded = false;
+  bool _depositsOn = false;
+  ({int count, int max}) _pending = (count: 0, max: 5);
+  String? _field;
+  late String _date = _days.first.date;
+  int _duration = 60;
+  List<String>? _free;
+  String? _time;
+  Quote? _quote;
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    _note.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final me = ref.read(authProvider).userId;
+    try {
+      final r = await Future.wait<dynamic>([
+        _db
+            .from('venues')
+            .select(
+              'id, name, booking_mode, verification_status, deposit_instructions, auto_confirm_bookings, cancellation_deadline_hours, fields:venue_fields(id, name, is_active), hours:venue_opening_hours(weekday)',
+            )
+            .eq('id', widget.venueId)
+            .maybeSingle(),
+        _db.from('platform_settings').select('key, value').eq('is_public', true).inFilter('key', ['booking.deposit_amount', 'booking.max_pending_per_user']),
+        if (me != null)
+          _db
+              .from('bookings')
+              .count(CountOption.exact)
+              .eq('requested_by', me)
+              .eq('status', 'requested')
+              .or('expires_at.is.null,expires_at.gt.${DateTime.now().toUtc().toIso8601String()}'),
+      ]);
+      num setting(String key, num fallback) {
+        for (final s in (r[1] as List).whereType<Map>()) {
+          if (s['key'] == key) return num.tryParse('${s['value']}') ?? fallback;
+        }
+        return fallback;
+      }
+
+      final v = r[0] as Map<String, dynamic>?;
+      final max = setting('booking.max_pending_per_user', 5).toInt();
+      if (!mounted) return;
+      setState(() {
+        _venue = v;
+        _loaded = true;
+        _depositsOn = setting('booking.deposit_amount', 5000) > 0;
+        _pending = (count: r.length > 2 ? r[2] as int : 0, max: max > 0 ? max : 5);
+        _field = _courts.firstOrNull?.id;
+      });
+      _loadFree();
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _loaded = true;
+          _error = errorText(dbCode(e));
+        });
+      }
+    }
+  }
+
+  List<({String id, String name})> get _courts => [
+    for (final f in (_venue?['fields'] as List? ?? const []))
+      if (f is Map && f['is_active'] == true) (id: f['id'] as String, name: f['name'] as String? ?? ''),
+  ];
+
+  // The free start times for this court, day and length.
+  Future<void> _loadFree() async {
+    final field = _field;
+    if (field == null) return;
+    final asked = (field, _date, _duration);
+    setState(() {
+      _free = null;
+      _time = null;
+      _quote = null;
+    });
+    try {
+      final data = await _db.rpc('free_start_times', params: {'p_field_id': field, 'p_local_date': _date, 'p_duration_minutes': _duration});
+      if (!mounted || asked != (_field, _date, _duration)) return;
+      setState(() => _free = [for (final r in (data as List? ?? const []).whereType<Map>()) (r['start_local'] as String).substring(0, 5)]);
+    } catch (e) {
+      if (mounted) setState(() => _free = const []);
+    }
+  }
+
+  Future<void> _choose(String start) async {
+    HapticFeedback.selectionClick();
+    setState(() {
+      _time = start;
+      _quote = null;
+      _error = null;
+    });
+    try {
+      final data = await _db.rpc('quote_booking', params: {'p_field_id': _field, 'p_start_local': '$_date $start', 'p_duration_minutes': _duration});
+      if (!mounted || _time != start) return;
+      setState(() => _quote = Quote((data as Map).cast<String, dynamic>()));
+      // The price and the button come under the times: bring them into view.
+      Future.delayed(const Duration(milliseconds: 150), () {
+        if (_scroll.hasClients) _scroll.animateTo(_scroll.position.maxScrollExtent, duration: const Duration(milliseconds: 400), curve: Curves.easeOutCubic);
+      });
+    } catch (e) {
+      if (mounted) setState(() => _error = errorText(dbCode(e)));
+    }
+  }
+
+  Future<void> _book() async {
+    if (_field == null || _time == null) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    // Through the site, which sends the venue its WhatsApp message at once (as when booking on the site).
+    final res = await siteApi('/api/app/booking', {
+      'op': 'request',
+      'field_id': _field,
+      'start': '$_date $_time',
+      'duration': _duration,
+      if (_note.text.trim().isNotEmpty) 'note': _note.text.trim(),
+      'match_id': ?widget.matchId,
+    }, withSession: true);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (!res.ok) return setState(() => _error = errorText(res.error));
+    HapticFeedback.heavyImpact();
+    context.pushReplacement('/bookings', extra: true);
+  }
+
+  Widget _chip({required bool on, required Widget child, required VoidCallback onTap, String? label, double? width}) {
+    final c = context.colors;
+    return Semantics(
+      selected: on,
+      button: true,
+      label: label,
+      child: Tap(
+        depth: 0.94,
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          width: width,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+          decoration: BoxDecoration(
+            color: on ? c.accent.withValues(alpha: 0.22) : c.surface,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: on ? c.accentText : c.line, width: on ? 1.5 : 1),
+          ),
+          child: child,
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final v = _venue;
+    final title = v == null ? 'حجز' : 'حجز ${v['name']}';
+    if (!_loaded) {
+      return FormPage(title: title, children: const [Skeleton(height: 90, radius: 18), Skeleton(height: 90, radius: 18), Skeleton(height: 160, radius: 18)]);
+    }
+    if (v == null) {
+      return FormPage(
+        title: title,
+        children: [
+          if (_error != null) Notice(_error!),
+          const EmptyState(icon: PhFill.mapPinArea, title: 'لم نجد هذا الملعب'),
+        ],
+      );
+    }
+    final bookable =
+        v['booking_mode'] == 'platform' &&
+        v['verification_status'] == 'verified' &&
+        (!_depositsOn || ((v['deposit_instructions'] as String?) ?? '').trim().isNotEmpty);
+    if (!bookable) {
+      return FormPage(
+        title: title,
+        children: [EmptyState(icon: PhFill.calendarX, title: st('booking.notBookableTitle'), body: st('booking.notBookableBody'))],
+      );
+    }
+    if ((v['hours'] as List? ?? const []).isEmpty) {
+      return FormPage(
+        title: title,
+        children: [EmptyState(icon: PhFill.clock, title: st('booking.noHoursTitle'), body: st('booking.noHoursBody'))],
+      );
+    }
+    final courts = _courts;
+    final atLimit = _pending.count >= _pending.max;
+    final q = _quote;
+    final deposit = q?.depositAmount;
+    final autoConfirm = v['auto_confirm_bookings'] == true;
+    final deadline = (v['cancellation_deadline_hours'] as num?)?.toInt() ?? 0;
+    final instructions = (v['deposit_instructions'] as String?)?.trim() ?? '';
+    return Scaffold(
+      appBar: AppBar(title: Text(title)),
+      body: ListView(
+        controller: _scroll,
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        padding: EdgeInsets.fromLTRB(16, 12, 16, 32 + MediaQuery.paddingOf(context).bottom),
+        children: [
+          if (atLimit) ...[
+            Notice('${st('booking.pendingLimitTitle', {'count': _pending.count})}. ${st('booking.pendingLimitBody')}', tone: Tone.info),
+            const SizedBox(height: 16),
+          ],
+          if (courts.length > 1) ...[
+            T(st('booking.field'), weight: FontWeight.w700),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final f in courts)
+                  _chip(
+                    on: _field == f.id,
+                    onTap: () {
+                      setState(() => _field = f.id);
+                      _loadFree();
+                    },
+                    child: T(f.name, weight: FontWeight.w600),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 16),
+          ],
+          T(st('booking.date'), weight: FontWeight.w700),
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 82,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: _days.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 8),
+              itemBuilder: (_, i) {
+                final d = _days[i];
+                final parts = d.label.split(' ');
+                return _chip(
+                  on: _date == d.date,
+                  width: 66,
+                  label: d.label,
+                  onTap: () {
+                    setState(() => _date = d.date);
+                    _loadFree();
+                  },
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      T(parts.first, muted: true, size: 12, maxLines: 1),
+                      Text(
+                        parts.length > 1 ? parts[1] : '',
+                        style: TextStyle(
+                          fontFamily: Fonts.score,
+                          fontFamilyFallback: const [Fonts.text],
+                          fontWeight: FontWeight.w700,
+                          fontSize: 22,
+                          height: 1.1,
+                          color: c.ink,
+                        ),
+                      ),
+                      T(parts.length > 2 ? parts[2] : '', muted: true, size: 11, maxLines: 1),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 16),
+          T(st('booking.duration'), weight: FontWeight.w700),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final m in bookingDurations)
+                _chip(
+                  on: _duration == m,
+                  onTap: () {
+                    setState(() => _duration = m);
+                    _loadFree();
+                  },
+                  child: T(durationLabel(m), weight: FontWeight.w600),
+                ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          const T('الأوقات المتاحة', weight: FontWeight.w700),
+          const SizedBox(height: 8),
+          if (_free == null)
+            const Center(
+              child: Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator.adaptive()),
+            )
+          else if (_free!.isEmpty)
+            T(st('booking.freeNone'), muted: true)
+          else
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final start in _free!)
+                  _chip(
+                    on: _time == start,
+                    width: 92,
+                    onTap: () => _choose(start),
+                    child: Center(child: T(clock(start), weight: FontWeight.w700)),
+                  ),
+              ],
+            ),
+          if (_error != null) ...[const SizedBox(height: 16), Notice(_error!)],
+          if (q != null) ...[
+            const SizedBox(height: 16),
+            if (!q.available)
+              Notice(q.conflictText, tone: Tone.info)
+            else
+              Rise(
+                child: LiquidGlass(
+                  radius: 24,
+                  tint: c.accent,
+                  opacity: c.dark ? 0.7 : 0.85,
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(child: T(st('booking.price'), weight: FontWeight.w700)),
+                            Text(
+                              formatPrice(q.priceTotal, q.currency),
+                              style: TextStyle(
+                                fontFamily: Fonts.score,
+                                fontFamilyFallback: const [Fonts.text],
+                                fontSize: 26,
+                                fontWeight: FontWeight.w700,
+                                color: c.ink,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        if (deposit != null && deposit > 0) ...[
+                          T('${st('booking.depositTitle')}: ${formatPrice(deposit, q.currency)}', weight: FontWeight.w700),
+                          T(st('booking.depositNote', {'minutes': q.depositHoldMinutes}), muted: true),
+                          if (instructions.isNotEmpty) ...[
+                            const SizedBox(height: 6),
+                            Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(color: c.surface2, borderRadius: BorderRadius.circular(12)),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  T(st('booking.howToPay'), weight: FontWeight.w600),
+                                  SelectableText(
+                                    instructions,
+                                    style: TextStyle(fontFamily: Fonts.text, color: c.ink),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 6),
+                          T(st('booking.cancellationRuleDeposit', {'hours': deadline}), muted: true, size: 13),
+                        ] else ...[
+                          T(autoConfirm ? st('booking.autoConfirmNote') : st('booking.requestNote'), muted: true),
+                          T(st('booking.paymentNote'), muted: true, size: 13),
+                          T(st('booking.cancellationRule', {'hours': deadline}), muted: true, size: 13),
+                        ],
+                        const SizedBox(height: 12),
+                        Field(label: st('booking.note'), controller: _note, lines: 3, maxLength: 500),
+                        const SizedBox(height: 12),
+                        PrimaryButton(
+                          label: deposit != null && deposit > 0 ? st('booking.holdAndPay') : (autoConfirm ? st('booking.bookNow') : st('booking.sendRequest')),
+                          busy: _busy,
+                          onPressed: atLimit ? null : _book,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+          ] else if (_time != null) ...[
+            const SizedBox(height: 16),
+            const Center(child: CircularProgressIndicator.adaptive()),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _Booking {
+  _Booking(Map<String, dynamic> j, {DateTime? now})
+    : id = j['id'] as String,
+      startsAt = j['starts_at'] as String,
+      endsAt = j['ends_at'] as String,
+      price = (j['price_total'] as num?) ?? 0,
+      currency = j['currency'] as String? ?? 'IQD',
+      depositAmount = j['deposit_amount'] as num?,
+      depositStatus = j['deposit_status'] as String?,
+      depositReference = j['deposit_reference'] as String?,
+      expiresAt = j['expires_at'] as String?,
+      field = (j['field'] as Map?)?['name'] as String?,
+      venueId = (j['venue'] as Map?)?['id'] as String?,
+      venueName = (j['venue'] as Map?)?['name'] as String? ?? '',
+      instructions = (j['venue'] as Map?)?['deposit_instructions'] as String?,
+      status = _status(j, now ?? DateTime.now());
+
+  // A hold past its time is released, as the database will say on its next check.
+  static String _status(Map<String, dynamic> j, DateTime now) {
+    final s = j['status'] as String? ?? '';
+    final exp = j['expires_at'] as String?;
+    if (s == 'requested' && j['deposit_status'] != null && exp != null && !DateTime.parse(exp).isAfter(now)) return 'expired';
+    return s;
+  }
+
+  final String id, startsAt, endsAt, currency, venueName, status;
+  final num price;
+  final num? depositAmount;
+  final String? depositStatus, depositReference, expiresAt, field, venueId, instructions;
+
+  bool get holding => status == 'requested' && (depositStatus == 'pending' || depositStatus == 'reported');
+}
+
+/// The member's bookings, as the site's «حجوزاتي»: those holding a time while
+/// the deposit is on its way first (with how to pay and «أرسلت العربون»),
+/// then the rest. Cancelling goes through the site (which tells the venue);
+/// reporting the deposit to the database (report_booking_deposit).
+class BookingsScreen extends ConsumerStatefulWidget {
+  const BookingsScreen({super.key, this.justBooked = false});
+
+  final bool justBooked;
+
+  @override
+  ConsumerState<BookingsScreen> createState() => _BookingsScreenState();
+}
+
+class _BookingsScreenState extends ConsumerState<BookingsScreen> {
+  List<_Booking>? _rows;
+  Map<String, String> _chats = const {};
+  final _refs = <String, TextEditingController>{};
+  ({Tone tone, String text})? _message;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.justBooked) _message = (tone: Tone.success, text: 'تم إرسال الحجز. ستجده هنا مع حالته.');
+    _load();
+  }
+
+  @override
+  void dispose() {
+    for (final c in _refs.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final me = ref.read(authProvider).userId;
+    if (me == null) return;
+    try {
+      final data = await _db
+          .from('bookings')
+          .select(
+            'id, status, starts_at, ends_at, price_total, currency, deposit_amount, deposit_status, deposit_reference, expires_at, field:venue_fields(name), venue:venues(id, name, deposit_instructions)',
+          )
+          .eq('requested_by', me)
+          .order('starts_at', ascending: false)
+          .limit(100);
+      final list = data.map(_Booking.new).toList();
+      final convs = list.isEmpty ? const [] : await _db.from('conversations').select('id, booking_id').inFilter('booking_id', list.map((b) => b.id).toList());
+      if (!mounted) return;
+      setState(() {
+        _rows = [...list.where((b) => b.holding), ...list.where((b) => !b.holding)];
+        _chats = {for (final c in convs) c['booking_id'] as String: c['id'] as String};
+      });
+    } catch (e) {
+      if (mounted) setState(() => _message = (tone: Tone.danger, text: errorText(dbCode(e))));
+    }
+  }
+
+  Future<void> _report(_Booking b) async {
+    setState(() => _message = null);
+    try {
+      await _db.rpc('report_booking_deposit', params: {'p_booking_id': b.id, 'p_reference': _refs[b.id]!.text.trim()});
+      HapticFeedback.mediumImpact();
+      if (mounted) setState(() => _message = (tone: Tone.success, text: 'أخبرنا الملعب أنك أرسلت العربون.'));
+      await _load();
+    } catch (e) {
+      if (mounted) setState(() => _message = (tone: Tone.danger, text: errorText(dbCode(e))));
+    }
+  }
+
+  Future<void> _cancel(_Booking b) async {
+    final ok = await confirmDialog(
+      context,
+      title: st('bookings.cancelTitle'),
+      body: st('bookings.cancelCustomerNote'),
+      confirm: st('bookings.cancel'),
+      cancel: 'تراجع',
+      destructive: true,
+    );
+    if (!ok || !mounted) return;
+    setState(() => _message = null);
+    // Through the site, which tells the venue on WhatsApp at once (as when cancelling on the site).
+    final res = await siteApi('/api/app/booking', {'op': 'cancel', 'booking_id': b.id}, withSession: true);
+    if (!mounted) return;
+    if (!res.ok) return setState(() => _message = (tone: Tone.danger, text: errorText(res.error)));
+    setState(() => _message = (tone: Tone.success, text: 'أُلغي الحجز.'));
+    await _load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final rows = _rows;
+    final now = DateTime.now();
+    return FormPage(
+      title: st('bookings.title'),
+      gap: 12,
+      children: [
+        if (_message != null) Notice(_message!.text, tone: _message!.tone),
+        if (rows == null)
+          for (var i = 0; i < 3; i++) const Skeleton(height: 140, radius: 22)
+        else if (rows.isEmpty) ...[
+          EmptyState(icon: PhFill.calendarBlank, title: st('bookings.noneMine')),
+          PrimaryButton(label: 'ابحث عن ملعب', onPressed: () => context.go('/venues')),
+        ] else
+          for (final b in rows)
+            Builder(
+              builder: (context) {
+                final awaiting = b.status == 'requested' && b.depositStatus == 'pending';
+                final reported = b.status == 'requested' && b.depositStatus == 'reported';
+                final active = (b.status == 'requested' || b.status == 'confirmed') && DateTime.parse(b.startsAt).isAfter(now);
+                final canReview = b.venueId != null && (b.status == 'completed' || (b.status == 'confirmed' && DateTime.parse(b.endsAt).isBefore(now)));
+                final chat = _chats[b.id];
+                final ref = _refs.putIfAbsent(b.id, TextEditingController.new);
+                return Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: c.surface,
+                    borderRadius: BorderRadius.circular(22),
+                    border: Border.all(color: awaiting ? c.warning : c.line, width: awaiting ? 1.5 : 1),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(child: T(b.venueName, size: 16, weight: FontWeight.w700, maxLines: 1)),
+                          Tag(
+                            st('bookings.status.${b.status}'),
+                            tone: switch (b.status) {
+                              'confirmed' => c.accentText,
+                              'requested' => c.warning,
+                              _ => null,
+                            },
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          Icon(PhRegular.clock, size: 16, color: c.muted),
+                          const SizedBox(width: 6),
+                          Expanded(child: T('${formatDateTime(b.startsAt)} – ${formatTime(b.endsAt)}${b.field != null ? ' · ${b.field}' : ''}', muted: true)),
+                        ],
+                      ),
+                      T(formatPrice(b.price, b.currency), muted: true),
+                      if (b.depositStatus != null) T(st('bookings.depositStatus.${b.depositStatus}'), muted: true, size: 13),
+                      if (awaiting && b.depositAmount != null) ...[
+                        const SizedBox(height: 8),
+                        T(
+                          '${st('bookings.awaitingTitle')} · ${st('bookings.depositAmount', {'amount': formatPrice(b.depositAmount!, b.currency)})}',
+                          weight: FontWeight.w700,
+                          color: c.warning,
+                        ),
+                        if (b.expiresAt != null) T(st('bookings.sendBy', {'time': formatDateTime(b.expiresAt!)}), muted: true),
+                        if ((b.instructions ?? '').trim().isNotEmpty)
+                          Container(
+                            margin: const EdgeInsets.only(top: 6),
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(color: c.surface2, borderRadius: BorderRadius.circular(12)),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                T(st('bookings.howToPay'), weight: FontWeight.w600),
+                                SelectableText(
+                                  b.instructions!.trim(),
+                                  style: TextStyle(fontFamily: Fonts.text, color: c.ink),
+                                ),
+                              ],
+                            ),
+                          ),
+                        const SizedBox(height: 8),
+                        Field(
+                          label: st('bookings.referenceLabel'),
+                          hint: st('bookings.referenceHint'),
+                          controller: ref,
+                          maxLength: 120,
+                          onChanged: (_) => setState(() {}),
+                        ),
+                        const SizedBox(height: 8),
+                        PrimaryButton(label: st('bookings.reportButton'), onPressed: ref.text.trim().isEmpty ? null : () => _report(b)),
+                      ],
+                      if (reported) T(st('bookings.reported', {'reference': b.depositReference ?? ''}), muted: true),
+                      if (canReview || chat != null || active) ...[
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            if (canReview)
+                              SmallButton(
+                                icon: PhBold.star,
+                                label: st('bookings.review'),
+                                onTap: () => context.push('/venue-review/${b.venueId}', extra: b.id),
+                              ),
+                            if (chat != null)
+                              SmallButton(
+                                icon: PhBold.chatsCircle,
+                                label: 'مراسلة الملعب',
+                                onTap: () => context.push('/chat/$chat', extra: b.venueName),
+                              ),
+                            if (active) SmallButton(icon: PhBold.x, label: st('bookings.cancel'), tone: ButtonTone.danger, onTap: () => _cancel(b)),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                );
+              },
+            ),
+      ],
+    );
+  }
+}

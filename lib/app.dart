@@ -8,12 +8,15 @@ import 'features/account/account_screens.dart';
 import 'features/auth/account_flow.dart';
 import 'features/auth/sign_in_screen.dart';
 import 'features/home/home_screen.dart';
+import 'features/match/match_form.dart';
 import 'features/match/match_screen.dart';
+import 'features/match/my_matches.dart';
 import 'features/matches/matches_screen.dart';
 import 'features/messages/chat_screen.dart';
 import 'features/messages/messages_screen.dart';
 import 'features/notifications/notifications_screen.dart';
 import 'features/profile/profile_screen.dart';
+import 'features/venues/booking.dart';
 import 'features/venues/venue_screen.dart';
 import 'features/venues/venues_screen.dart';
 import 'ui/glass_tab_bar.dart';
@@ -85,6 +88,38 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/notifications',
         builder: (_, _) => const Readable(child: NotificationsScreen()),
+      ),
+      GoRoute(
+        path: '/new-match',
+        builder: (_, s) => Readable(child: NewMatchScreen(teamId: s.extra as String?)),
+      ),
+      GoRoute(
+        path: '/match-edit/:id',
+        builder: (_, s) => Readable(child: EditMatchScreen(id: s.pathParameters['id']!)),
+      ),
+      GoRoute(
+        path: '/match-review/:id',
+        builder: (_, s) => Readable(child: ReviewMatchScreen(id: s.pathParameters['id']!)),
+      ),
+      GoRoute(
+        path: '/my-matches',
+        builder: (_, _) => const Readable(child: MyMatchesScreen()),
+      ),
+      GoRoute(
+        path: '/book/:venue',
+        builder: (_, s) => Readable(
+          child: BookScreen(venueId: s.pathParameters['venue']!, matchId: s.extra as String?),
+        ),
+      ),
+      GoRoute(
+        path: '/bookings',
+        builder: (_, s) => Readable(child: BookingsScreen(justBooked: s.extra == true)),
+      ),
+      GoRoute(
+        path: '/venue-review/:id',
+        builder: (_, s) => Readable(
+          child: VenueReviewScreen(venueId: s.pathParameters['id']!, bookingId: s.extra as String?),
+        ),
       ),
       GoRoute(
         path: '/chat/:id',

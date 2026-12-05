@@ -15,7 +15,6 @@ import '../../ui/glass.dart';
 import '../../ui/icons.dart';
 import '../../ui/kit.dart';
 import '../../ui/match_card.dart' show night;
-import '../../ui/soon.dart';
 
 const positions = ['goalkeeper', 'defender', 'midfielder', 'forward'];
 
@@ -174,7 +173,7 @@ class _MatchScreenState extends ConsumerState<MatchScreen> {
       case 'accept':
         _pickPosition(page, 'accept');
       case 'onboarding':
-        showSoon(context, 'إكمال الملف');
+        context.push('/onboarding').then((_) => _reload());
       default:
         _pickPosition(page, 'join');
     }
@@ -635,7 +634,15 @@ class _Page extends ConsumerWidget {
           label: st('matchDetail.chat'),
           onTap: () => context.push('/chat/${page.conversationId}', extra: m.title),
         ),
-      if (canReview) WideButton(icon: PhFill.star, label: st('matchDetail.review'), onTap: () => showSoon(context, 'التقييم')),
+      if (canReview)
+        WideButton(
+          icon: PhFill.star,
+          label: st('matchDetail.review'),
+          onTap: () {
+            final scope = ProviderScope.containerOf(context, listen: false);
+            context.push('/match-review/${m.id}').then((_) => scope.invalidate(matchPageProvider(m.id)));
+          },
+        ),
 
       if (page.isOrganizer) _OrganizerTools(page: page, busy: busy, onAct: onAct),
     ];
@@ -1009,7 +1016,15 @@ class _OrganizerTools extends StatelessWidget {
           spacing: 8,
           runSpacing: 8,
           children: [
-            if (m.active && !started) SmallButton(icon: PhBold.pencilSimple, label: st('organizer.edit'), onTap: () => showSoon(context, 'تعديل المباراة')),
+            if (m.active && !started)
+              SmallButton(
+                icon: PhBold.pencilSimple,
+                label: st('organizer.edit'),
+                onTap: () {
+                  final scope = ProviderScope.containerOf(context, listen: false);
+                  context.push('/match-edit/${m.id}').then((_) => scope.invalidate(matchPageProvider(m.id)));
+                },
+              ),
             if (m.status == 'draft')
               SmallButton(
                 icon: PhBold.megaphone,
