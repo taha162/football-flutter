@@ -195,7 +195,7 @@ class _ManageVenueScreenState extends ConsumerState<ManageVenueScreen> {
                 : null,
           ),
         if (_notice != null) Notice(_notice!.text, tone: _notice!.tone),
-        _TabStrip(
+        PillTabs<String>(
           tabs: [for (final t in tabs) (t, t == 'fields' && v.fields.length <= 1 ? st('venueDashboard.tabs.court') : st('venueDashboard.tabs.$t'))],
           value: tab,
           onChanged: (t) => setState(() => _tab = t),
@@ -245,53 +245,6 @@ class _Alert extends StatelessWidget {
           T(body, muted: true),
           if (action != null) ...[const SizedBox(height: 10), action!],
         ],
-      ),
-    );
-  }
-}
-
-/// The dashboard's sections: pills that scroll sideways on a small phone.
-class _TabStrip extends StatelessWidget {
-  const _TabStrip({required this.tabs, required this.value, required this.onChanged});
-
-  final List<(String, String)> tabs;
-  final String value;
-  final ValueChanged<String> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return SizedBox(
-      height: 42,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: tabs.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 8),
-        itemBuilder: (context, i) {
-          final (key, label) = tabs[i];
-          final on = key == value;
-          return Semantics(
-            selected: on,
-            button: true,
-            child: Tap(
-              onTap: () {
-                HapticFeedback.selectionClick();
-                onChanged(key);
-              },
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 160),
-                alignment: Alignment.center,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                decoration: BoxDecoration(
-                  color: on ? c.ink : c.surface,
-                  borderRadius: BorderRadius.circular(21),
-                  border: Border.all(color: on ? c.ink : c.line),
-                ),
-                child: T(label, weight: FontWeight.w700, color: on ? c.bg : c.ink),
-              ),
-            ),
-          );
-        },
       ),
     );
   }
