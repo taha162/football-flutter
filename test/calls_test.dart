@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:al_malab/core/calls.dart';
+import 'package:al_malab/core/system_call.dart';
 import 'package:al_malab/core/texts.dart';
 import 'package:al_malab/core/theme.dart';
 import 'package:al_malab/features/calls/call_overlay.dart';
@@ -32,6 +34,7 @@ Widget _app(CallEngine engine, {TargetPlatform platform = TargetPlatform.iOS}) =
 );
 
 void main() {
+  systemCallTests();
   setUpAll(() {
     Texts.useForTests(jsonDecode(File('assets/texts/ar.json').readAsStringSync()) as Map<String, dynamic>);
   });
@@ -86,5 +89,60 @@ void main() {
     expect(talking.minimized, isFalse);
     expect(find.text(st('calls.hangUp')), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
+  });
+}
+
+class _FakeSystem implements SystemCalls {
+  final _c = StreamController<SystemCallAction>.broadcast();
+  final log = <String>[];
+  void send(SystemCallAction a) => _c.add(a);
+  @override
+  Stream<SystemCallAction> get actions => _c.stream;
+  @override
+  Future<void> incoming(String id, {required String name, String? avatarUrl}) async => log.add('incoming $id');
+  @override
+  Future<void> ongoing(String id, {required String name, String? avatarUrl}) async => log.add('ongoing $id');
+  @override
+  Future<void> connected(String id) async => log.add('connected $id');
+  @override
+  Future<void> mute(String id, bool muted) async => log.add('mute $id $muted');
+  @override
+  Future<void> ended(String id) async => log.add('ended $id');
+}
+
+void systemCallTests() {
+  test("the phone's call screen: ending or muting there ends or mutes the call, once", () async {
+    final system = _FakeSystem();
+    final engine = CallEngine(system: system)
+      ..phase = CallPhase.active
+      ..peer = const CallPeer(id: 'u2', name: 'حسن')
+      ..connectedAt = DateTime.now()
+      ..debugSystemId = 'sys-1';
+    system.send(const SystemMute('sys-1', true));
+    await Future<void>.delayed(Duration.zero);
+    expect(engine.muted, isTrue);
+    // Another call's button changes nothing here.
+    system.send(const SystemEnd('sys-other'));
+    await Future<void>.delayed(Duration.zero);
+    expect(engine.phase, CallPhase.active);
+    system.send(const SystemEnd('sys-1'));
+    await Future<void>.delayed(Duration.zero);
+    expect(engine.phase, CallPhase.ended);
+    expect(engine.note, CallNote.ended);
+    // The phone already closed its screen: it isn't told again.
+    expect(system.log.where((l) => l.startsWith('ended')), isEmpty);
+    engine.dispose();
+  });
+
+  test('a call that ends in the app closes the phone\'s call screen', () async {
+    final system = _FakeSystem();
+    final engine = CallEngine(system: system)
+      ..phase = CallPhase.active
+      ..peer = const CallPeer(id: 'u2', name: 'حسن')
+      ..connectedAt = DateTime.now()
+      ..debugSystemId = 'sys-2';
+    engine.hangUp();
+    expect(system.log, ['ended sys-2']);
+    engine.dispose();
   });
 }

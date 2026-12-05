@@ -40,7 +40,10 @@ class GlassTabBar extends StatelessWidget {
             height: 66,
             child: LiquidGlass(
               radius: 33,
-              backdrop: true,
+              // On Android the bar is nearly solid instead of blurring the
+              // list under it on every frame of a scroll.
+              backdrop: isApple(context),
+              opacity: isApple(context) ? null : (c.dark ? 0.94 : 0.95),
               child: LayoutBuilder(
                 builder: (context, box) {
                   final w = box.maxWidth / items.length;

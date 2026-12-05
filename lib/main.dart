@@ -23,6 +23,13 @@ Future<void> _start() async {
     runApp(OfflineApp(onRetry: _start));
     return;
   }
-  await Supabase.initialize(url: config.supabaseUrl, publishableKey: config.supabaseAnonKey);
+  await Supabase.initialize(
+    url: config.supabaseUrl,
+    publishableKey: config.supabaseAnonKey,
+    // The live connection stays open when the member leaves the app (until
+    // the phone itself pauses the app): a call in progress keeps hearing
+    // its answers and its end, and a call can still ring.
+    realtimeLifecycleOptions: const RealtimeLifecycleOptions.manual(),
+  );
   runApp(const ProviderScope(child: MalaabApp()));
 }

@@ -275,7 +275,8 @@ class _GlassIconButtonState extends State<GlassIconButton> {
             child: LiquidGlass(
               radius: null,
               onDark: widget.onDark,
-              backdrop: true,
+              backdrop: isApple(context),
+              opacity: isApple(context) || widget.onDark ? null : 0.92,
               child: Center(
                 child: Icon(widget.icon, size: widget.size * 0.45, color: widget.onDark ? Colors.white : c.ink),
               ),
@@ -343,8 +344,8 @@ class _GlassBarDelegate extends SliverPersistentHeaderDelegate {
               radius: 0,
               shadow: false,
               rim: false,
-              backdrop: true,
-              opacity: isApple(context) ? null : 0.9,
+              backdrop: isApple(context),
+              opacity: isApple(context) ? null : 0.96,
               // A hairline under the bar, as iOS draws it.
               child: DecoratedBox(
                 decoration: BoxDecoration(
