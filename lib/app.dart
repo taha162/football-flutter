@@ -19,6 +19,8 @@ import 'features/notifications/notifications_screen.dart';
 import 'features/people/people.dart';
 import 'features/profile/profile_screen.dart';
 import 'features/teams/opponents.dart';
+import 'features/tournaments/tournament_manage.dart';
+import 'features/tournaments/tournaments.dart';
 import 'features/teams/recruitment.dart';
 import 'features/teams/teams.dart';
 import 'features/venues/booking.dart';
@@ -135,6 +137,22 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/recruitment',
         builder: (_, _) => const Readable(child: RecruitmentScreen()),
+      ),
+      GoRoute(
+        path: '/tournaments',
+        builder: (_, s) => Readable(child: TournamentsScreen(mine: s.extra == 'mine')),
+      ),
+      GoRoute(
+        path: '/tournament-new',
+        builder: (_, _) => const Readable(child: NewTournamentScreen()),
+      ),
+      GoRoute(
+        path: '/tournament/:id',
+        builder: (_, s) => Readable(child: TournamentScreen(id: s.pathParameters['id']!)),
+      ),
+      GoRoute(
+        path: '/tournament-manage/:id',
+        builder: (_, s) => Readable(child: ManageTournamentScreen(id: s.pathParameters['id']!)),
       ),
       GoRoute(
         path: '/opponents',

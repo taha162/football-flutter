@@ -93,6 +93,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   static const _builtHere = {'/onboarding', '/delete-account', '/legal/privacy', '/legal/terms'};
 
   void _go(String route) {
+    // The organizer's own tournaments: the list, on «mine».
+    if (route == '/tournaments?mine') {
+      context.push('/tournaments', extra: 'mine');
+      return;
+    }
     if (screenBuilt(route) || _builtHere.contains(route)) {
       context.push(route);
     } else {
@@ -133,7 +138,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           title: 'ملاعبي',
           items: [
             (icon: PhFill.mapPinArea, label: 'إدارة ملاعبي والحجوزات', route: '/manage', count: 0),
-            (icon: PhFill.trophy, label: 'البطولات التي أنظّمها', route: '/manage/tournaments', count: 0),
+            (icon: PhFill.trophy, label: 'البطولات التي أنظّمها', route: '/tournaments?mine', count: 0),
           ],
         )
       else

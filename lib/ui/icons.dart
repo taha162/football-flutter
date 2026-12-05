@@ -96,6 +96,7 @@ abstract final class PhFill {
 
 abstract final class PhBold {
   static const arrowLeft = IconData(0xe058, fontFamily: 'PhosphorBold');
+  static const calendar = IconData(0xe108, fontFamily: 'PhosphorBold');
   static const camera = IconData(0xe10e, fontFamily: 'PhosphorBold');
   static const caretDown = IconData(0xe136, fontFamily: 'PhosphorBold');
   static const caretLeft = IconData(0xe138, fontFamily: 'PhosphorBold');
@@ -106,7 +107,10 @@ abstract final class PhBold {
   static const flag = IconData(0xe244, fontFamily: 'PhosphorBold');
   static const image = IconData(0xe2ca, fontFamily: 'PhosphorBold');
   static const info = IconData(0xe2ce, fontFamily: 'PhosphorBold');
+  static const listNumbers = IconData(0xe2f6, fontFamily: 'PhosphorBold');
+  static const lock = IconData(0xe2fa, fontFamily: 'PhosphorBold');
   static const magnifyingGlass = IconData(0xe30c, fontFamily: 'PhosphorBold');
+  static const medal = IconData(0xe320, fontFamily: 'PhosphorBold');
   static const megaphone = IconData(0xe324, fontFamily: 'PhosphorBold');
   static const navigationArrow = IconData(0xeade, fontFamily: 'PhosphorBold');
   static const paperPlaneRight = IconData(0xe396, fontFamily: 'PhosphorBold');
@@ -123,6 +127,7 @@ abstract final class PhBold {
   static const ticket = IconData(0xe490, fontFamily: 'PhosphorBold');
   static const timer = IconData(0xe492, fontFamily: 'PhosphorBold');
   static const trash = IconData(0xe4a6, fontFamily: 'PhosphorBold');
+  static const treeStructure = IconData(0xe67c, fontFamily: 'PhosphorBold');
   static const trophy = IconData(0xe67e, fontFamily: 'PhosphorBold');
   static const userPlus = IconData(0xe4d0, fontFamily: 'PhosphorBold');
   static const users = IconData(0xe4d6, fontFamily: 'PhosphorBold');
