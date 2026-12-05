@@ -98,6 +98,7 @@ class _ToastState extends State<_Toast> with SingleTickerProviderStateMixin {
                 onTap: leave,
                 child: LiquidGlass(
                   radius: 26,
+                  backdrop: true,
                   opacity: 0.8,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),

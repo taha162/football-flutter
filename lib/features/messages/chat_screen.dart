@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:liquidum/liquidum.dart' as lq;
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -117,25 +116,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   Future<void> _attach(BuildContext source) async {
     FocusScope.of(context).unfocus();
-    final choices = [
-      (lq.GlassAlertAction(label: 'صورة من المعرض'), () => _sent(sendPicture(widget.conversationId, ImageSource.gallery))),
-      (lq.GlassAlertAction(label: 'التقاط صورة'), () => _sent(sendPicture(widget.conversationId, ImageSource.camera))),
-      (lq.GlassAlertAction(label: 'فيديو من المعرض'), () => _sendVideo(ImageSource.gallery)),
-      (lq.GlassAlertAction(label: 'تصوير فيديو'), () => _sendVideo(ImageSource.camera)),
-      (lq.GlassAlertAction(label: st('messages.shareLocation')), () => _sent(sendLocation(widget.conversationId))),
+    final choices = <(GlassAction, Future<void> Function())>[
+      (const GlassAction('صورة من المعرض', icon: PhFill.image), () => _sent(sendPicture(widget.conversationId, ImageSource.gallery))),
+      (const GlassAction('التقاط صورة', icon: PhFill.camera), () => _sent(sendPicture(widget.conversationId, ImageSource.camera))),
+      (const GlassAction('فيديو من المعرض', icon: PhFill.videoCamera), () => _sendVideo(ImageSource.gallery)),
+      (const GlassAction('تصوير فيديو', icon: PhFill.videoCamera), () => _sendVideo(ImageSource.camera)),
+      (GlassAction(st('messages.shareLocation'), icon: PhFill.mapPin), () => _sent(sendLocation(widget.conversationId))),
     ];
-    final chosen = await lq.showGlassActionSheet(
-      context: context,
-      title: st('messages.attach'),
-      actions: [
-        for (final c in choices) c.$1,
-        lq.GlassAlertAction(label: st('messages.cancel'), cancel: true),
-      ],
-      source: source,
-    );
-    for (final c in choices) {
-      if (identical(c.$1, chosen)) await c.$2();
-    }
+    final i = await showGlassOptions(context, title: st('messages.attach'), options: [for (final c in choices) c.$1]);
+    if (i != null) await choices[i].$2();
   }
 
   Future<void> _sendVideo(ImageSource source) async {
@@ -214,24 +203,21 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     if (m.deleted) return;
     HapticFeedback.mediumImpact();
     final mine = m.senderId == _me;
-    final copy = lq.GlassAlertAction(label: 'نسخ النص');
-    final edit = lq.GlassAlertAction(label: st('messages.edit'));
-    final delete = lq.GlassAlertAction(label: st('messages.delete'), destructive: true);
-    final report = lq.GlassAlertAction(label: st('report.open'), destructive: true);
-    final chosen = await lq.showGlassActionSheet(
-      context: context,
-      actions: [
-        if (m.body.isNotEmpty) copy,
-        if (mine && m.plain && m.body.isNotEmpty) edit,
-        if (mine) delete else report,
-        lq.GlassAlertAction(label: st('messages.cancel'), cancel: true),
-      ],
-    );
+    final options = <(String, GlassAction)>[
+      if (m.body.isNotEmpty) ('copy', const GlassAction('نسخ النص', icon: PhBold.copy)),
+      if (mine && m.plain && m.body.isNotEmpty) ('edit', GlassAction(st('messages.edit'), icon: PhBold.pencilSimple)),
+      if (mine)
+        ('delete', GlassAction(st('messages.delete'), destructive: true, icon: PhBold.trash))
+      else
+        ('report', GlassAction(st('report.open'), destructive: true, icon: PhBold.flag)),
+    ];
+    final picked = await showGlassOptions(context, options: [for (final o in options) o.$2]);
+    final chosen = picked == null ? null : options[picked].$1;
     if (!mounted) return;
-    if (identical(chosen, copy)) {
+    if (chosen == 'copy') {
       await Clipboard.setData(ClipboardData(text: m.body));
       if (mounted) showToast(context, 'نُسخ النص', tone: Tone.success);
-    } else if (identical(chosen, edit)) {
+    } else if (chosen == 'edit') {
       final text = await askInAlert(
         context,
         title: st('messages.edit'),
@@ -249,7 +235,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       } catch (e) {
         if (mounted) setState(() => _error = dbCode(e));
       }
-    } else if (identical(chosen, delete)) {
+    } else if (chosen == 'delete') {
       final ok = await confirmDialog(
         context,
         title: st('messages.deleteTitle'),
@@ -265,7 +251,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       } catch (e) {
         if (mounted) setState(() => _error = dbCode(e));
       }
-    } else if (identical(chosen, report)) {
+    } else if (chosen == 'report') {
       await openReport(context, 'message', '${m.id}');
     }
   }

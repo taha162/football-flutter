@@ -1,8 +1,10 @@
+import 'dart:ui';
+
 import 'package:flutter/services.dart';
-import 'package:liquidum/liquidum.dart' as lq;
 import 'package:material_ui/material_ui.dart';
 
 import '../core/theme.dart';
+import 'icons.dart';
 
 /// iPhone and iPad (and the Mac): the places that get Apple's look.
 bool isApple(BuildContext context) => switch (Theme.of(context).platform) {
@@ -10,13 +12,36 @@ bool isApple(BuildContext context) => switch (Theme.of(context).platform) {
   _ => false,
 };
 
-/// A surface of Liquid Glass (liquidum's, measured against iOS 26): what is
-/// behind it bends at the edges, frosts and brightens, and its rim catches
-/// the light; on iPhone and Android alike. [radius] null makes a capsule (a
-/// circle when the box is square).
+/// A colour matrix that makes what is behind the glass more vivid, as
+/// Apple's Liquid Glass does (the blur alone turns colours grey).
+List<double> saturation(double s) {
+  const r = 0.2126, g = 0.7152, b = 0.0722;
+  final i = 1 - s;
+  return [
+    r * i + s, g * i, b * i, 0, 0, //
+    r * i, g * i + s, b * i, 0, 0, //
+    r * i, g * i, b * i + s, 0, 0, //
+    0, 0, 0, 1, 0, //
+  ];
+}
+
+/// The filter behind floating glass: blur and vivid colour on Apple devices,
+/// a lighter plain blur elsewhere.
+ImageFilter glassFilter({required bool apple, double blur = 18}) => apple
+    ? ImageFilter.compose(
+        outer: ImageFilter.blur(sigmaX: blur, sigmaY: blur, tileMode: TileMode.mirror),
+        inner: ColorFilter.matrix(saturation(1.8)),
+      )
+    : ImageFilter.blur(sigmaX: blur * 0.7, sigmaY: blur * 0.7, tileMode: TileMode.mirror);
+
+/// A surface of Liquid Glass, on iPhone and Android alike: a sheen on its
+/// upper half, a rim that catches the light at its edges, a soft shadow.
 ///
-/// liquidum reads what is behind the glass from the screen, so glass must
-/// not sit inside an `Opacity` (fade it with [visible] instead).
+/// Only glass that floats over moving content ([backdrop]: the bars, sheets,
+/// alerts, the call pill) blurs what is behind it; glass in a page (buttons,
+/// chips, fields) is drawn without reading the screen, so a list full of it
+/// scrolls as smoothly as a plain one, on any phone. It is always drawn where
+/// it is laid out, scrolling, sliding or fading.
 class LiquidGlass extends StatelessWidget {
   const LiquidGlass({
     super.key,
@@ -31,6 +56,7 @@ class LiquidGlass extends StatelessWidget {
     this.visible = true,
     this.interactive = false,
     this.tintStrength = 0.45,
+    this.backdrop = false,
   });
 
   final Widget child;
@@ -38,60 +64,152 @@ class LiquidGlass extends StatelessWidget {
   /// Corner radius; null for a capsule.
   final double? radius;
 
-  /// A colour mixed into the glass (the lime for a chosen thing).
+  /// A colour laid into the glass (the lime of a main button).
   final Color? tint;
 
-  /// How much of the page's surface colour lies over the glass, for text
-  /// that has to stay easy to read over busy content (0 none, 1 solid).
+  /// How much of the page's surface colour covers floating glass.
   final double? opacity;
-
-  /// Kept for older call sites; liquidum sets its own blur, shadow and rim
-  /// for the glass's size, as UIKit does.
   final double blur;
-  final bool shadow, rim;
+  final bool shadow;
 
   /// Glass laid over a photo or the night board: always the dark kind.
   final bool onDark;
 
-  /// The glass materializes and dematerializes as this changes.
+  /// The light-catching edge; off for glass that spans the screen (a top bar).
+  final bool rim;
+
+  /// Shown, or faded away.
   final bool visible;
 
-  /// Swells and glows under the finger.
+  /// Kept for older call sites (a press is answered by [Tap]).
   final bool interactive;
 
-  /// How strongly [tint] colours the glass (a prominent button: nearly solid).
+  /// How strongly [tint] colours the glass (a main button: nearly solid).
   final double tintStrength;
+
+  /// Blurs what is behind it: for glass that floats over moving content.
+  final bool backdrop;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final veil = opacity;
-    final shape = radius == null ? const StadiumBorder() : RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(radius!));
-    // The tint is painted here rather than handed to liquidum, which tints
-    // only where Impeller's shaders run: the lime of a main button stays the
-    // same on every phone.
-    final fill = tint != null
-        ? tint!.withValues(alpha: tintStrength)
-        : (veil != null && veil > 0 && !onDark ? c.surface.withValues(alpha: (veil * 0.6).clamp(0.0, 0.6)) : null);
-    return lq.Glass(
-      radius: radius,
-      brightness: onDark ? Brightness.dark : null,
-      style: onDark ? lq.GlassStyle.clear : lq.GlassStyle.regular,
-      visible: visible,
-      interactive: interactive,
-      child: fill == null
-          ? child
-          : DecoratedBox(
-              decoration: ShapeDecoration(shape: shape, color: fill),
-              child: child,
-            ),
+    final apple = isApple(context);
+    final dark = onDark || c.dark;
+    final ShapeBorder shape = radius == null ? const StadiumBorder() : RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(radius!));
+    final base = onDark ? Colors.black : (dark ? const Color(0xFF141B16) : Colors.white);
+    // Floating glass lets more through; glass in a page is nearly the page's
+    // surface, so it reads as a raised piece of the same material.
+    final cover = opacity ?? (onDark ? 0.3 : (backdrop ? (apple ? (dark ? 0.5 : 0.55) : (dark ? 0.8 : 0.84)) : (dark ? 0.55 : 0.72)));
+    final fill = tint != null ? Color.alphaBlend(tint!.withValues(alpha: tintStrength), base.withValues(alpha: cover)) : base.withValues(alpha: cover);
+
+    Widget glass = DecoratedBox(
+      decoration: ShapeDecoration(shape: shape, color: fill),
+      child: DecoratedBox(
+        // The sheen: light falling on the upper half.
+        decoration: ShapeDecoration(
+          shape: shape,
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            stops: const [0, 0.55],
+            colors: [
+              Colors.white.withValues(alpha: dark ? 0.08 : (tint != null ? 0.22 : 0.4)),
+              Colors.white.withValues(alpha: 0),
+            ],
+          ),
+        ),
+        child: rim
+            ? CustomPaint(
+                foregroundPainter: _Rim(shape: shape, dark: dark),
+                child: child,
+              )
+            : child,
+      ),
     );
+    if (backdrop) {
+      glass = ClipPath(
+        clipper: ShapeBorderClipper(shape: shape),
+        child: BackdropFilter(
+          filter: glassFilter(apple: apple, blur: blur),
+          child: glass,
+        ),
+      );
+    } else {
+      glass = ClipPath(
+        clipper: ShapeBorderClipper(shape: shape),
+        child: glass,
+      );
+    }
+    if (shadow && !onDark) {
+      glass = DecoratedBox(
+        decoration: ShapeDecoration(
+          shape: shape,
+          shadows: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: dark ? 0.3 : (backdrop ? 0.08 : 0.06)),
+              blurRadius: backdrop ? 30 : 14,
+              spreadRadius: backdrop ? -6 : -4,
+              offset: Offset(0, backdrop ? 10 : 4),
+            ),
+          ],
+        ),
+        child: glass,
+      );
+    }
+    if (!visible) return const SizedBox.shrink();
+    return glass;
   }
 }
 
-/// A round glass button with an icon (back, share, close): it swells and
-/// glows under the finger, as iOS 26's do.
-class GlassIconButton extends StatelessWidget {
+/// The rim: bright where the light comes in (top and the leading corner),
+/// faint along the sides, catching again at the bottom, as glass bends light.
+class _Rim extends CustomPainter {
+  _Rim({required this.shape, required this.dark});
+
+  final ShapeBorder shape;
+  final bool dark;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final path = shape.getInnerPath(rect.deflate(0.5));
+    final strong = dark ? 0.3 : 0.9;
+    canvas.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..shader = LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          stops: const [0, 0.35, 0.7, 1],
+          colors: [
+            Colors.white.withValues(alpha: strong),
+            Colors.white.withValues(alpha: strong * 0.15),
+            Colors.white.withValues(alpha: strong * 0.08),
+            Colors.white.withValues(alpha: strong * 0.55),
+          ],
+        ).createShader(rect),
+    );
+    if (!dark) {
+      // A hairline outside the rim so white glass still has an edge on white.
+      canvas.drawPath(
+        shape.getOuterPath(rect),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 0.6
+          ..color = Colors.black.withValues(alpha: 0.08),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Rim old) => old.dark != dark || old.shape != shape;
+}
+
+/// A round glass button with an icon (back, share, close): it swells a
+/// little under the finger, as Liquid Glass controls do.
+class GlassIconButton extends StatefulWidget {
   const GlassIconButton({super.key, required this.icon, required this.label, required this.onTap, this.size = 44, this.onDark = false});
 
   final IconData icon;
@@ -101,19 +219,44 @@ class GlassIconButton extends StatelessWidget {
   final bool onDark;
 
   @override
+  State<GlassIconButton> createState() => _GlassIconButtonState();
+}
+
+class _GlassIconButtonState extends State<GlassIconButton> {
+  bool _down = false;
+
+  @override
   Widget build(BuildContext context) {
+    final c = context.colors;
+    final reduce = MediaQuery.of(context).disableAnimations;
     return Semantics(
       button: true,
-      label: label,
+      label: widget.label,
       excludeSemantics: true,
-      child: lq.GlassButton(
-        icon: icon,
-        style: onDark ? lq.GlassStyle.clear : lq.GlassStyle.regular,
-        size: size >= 48 ? lq.GlassButtonSize.large : lq.GlassButtonSize.medium,
-        onPressed: () {
+      child: GestureDetector(
+        onTapDown: (_) => setState(() => _down = true),
+        onTapUp: (_) => setState(() => _down = false),
+        onTapCancel: () => setState(() => _down = false),
+        onTap: () {
           HapticFeedback.selectionClick();
-          onTap();
+          widget.onTap();
         },
+        child: AnimatedScale(
+          scale: _down && !reduce ? 1.12 : 1,
+          duration: Duration(milliseconds: _down ? 120 : 320),
+          curve: _down ? Curves.easeOut : Curves.elasticOut,
+          child: SizedBox.square(
+            dimension: widget.size,
+            child: LiquidGlass(
+              radius: null,
+              onDark: widget.onDark,
+              backdrop: true,
+              child: Center(
+                child: Icon(widget.icon, size: widget.size * 0.45, color: widget.onDark ? Colors.white : c.ink),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -168,9 +311,24 @@ class _GlassBarDelegate extends SliverPersistentHeaderDelegate {
     return Stack(
       fit: StackFit.expand,
       children: [
-        // The glass materializes once the page passes under the bar (it
-        // can't be faded with an Opacity: it reads the screen behind it).
-        LiquidGlass(radius: 0, visible: t > 0.5, child: const SizedBox.expand()),
+        if (t > 0)
+          Opacity(
+            opacity: t,
+            child: LiquidGlass(
+              radius: 0,
+              shadow: false,
+              rim: false,
+              backdrop: true,
+              opacity: isApple(context) ? null : 0.9,
+              // A hairline under the bar, as iOS draws it.
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  border: Border(bottom: BorderSide(color: c.line.withValues(alpha: 0.8), width: 0.5)),
+                ),
+                child: const SizedBox.expand(),
+              ),
+            ),
+          ),
         Positioned(
           left: 12,
           right: 12,
@@ -207,17 +365,19 @@ class _GlassBarDelegate extends SliverPersistentHeaderDelegate {
 }
 
 /// A sheet from the bottom of the screen, of Liquid Glass on both systems:
-/// it floats a little above the screen's edges, as iOS 26's do, and keeps
-/// its content above the keyboard.
+/// it floats a little above the screen's edges and over the tab bar, as
+/// iOS 26's do, and keeps its content above the keyboard.
 Future<R?> showGlassSheet<R>(BuildContext context, {required Widget Function(BuildContext) builder, bool scrollControlled = true}) {
   return showModalBottomSheet<R>(
     context: context,
+    // Over everything, the tab bar included.
+    useRootNavigator: true,
     isScrollControlled: scrollControlled,
     useSafeArea: true,
     showDragHandle: false,
     backgroundColor: Colors.transparent,
     elevation: 0,
-    barrierColor: Colors.black.withValues(alpha: context.colors.dark ? 0.48 : 0.2),
+    barrierColor: Colors.black.withValues(alpha: context.colors.dark ? 0.48 : 0.22),
     builder: (context) {
       final body = Column(
         mainAxisSize: MainAxisSize.min,
@@ -236,14 +396,189 @@ Future<R?> showGlassSheet<R>(BuildContext context, {required Widget Function(Bui
       );
       return Padding(
         padding: EdgeInsets.fromLTRB(8, 0, 8, MediaQuery.paddingOf(context).bottom > 0 ? 6 : 8),
-        child: LiquidGlass(radius: 34, opacity: 0.75, child: body),
+        child: LiquidGlass(radius: 34, backdrop: true, blur: 30, opacity: context.colors.dark ? 0.72 : 0.78, child: body),
       );
     },
   );
 }
 
-/// Asks to confirm something: iOS 26's alert of Liquid Glass, on both
-/// systems. True when the member confirmed.
+/// One choice of a glass alert or options list.
+class GlassAction {
+  const GlassAction(this.label, {this.destructive = false, this.icon});
+
+  final String label;
+  final bool destructive;
+  final IconData? icon;
+}
+
+/// An alert of Liquid Glass in the middle of the screen (iOS 26's, on both
+/// systems): its title, its message, a text field when asked, and its
+/// buttons, the first one the way out. It doesn't move under the finger;
+/// each button does what it says, right to left as left to right. The index
+/// of the button pressed, or null when dismissed.
+Future<int?> showGlassAlert(
+  BuildContext context, {
+  required String title,
+  String? message,
+  required List<GlassAction> actions,
+  TextEditingController? field,
+  String? placeholder,
+}) {
+  HapticFeedback.lightImpact();
+  return showGeneralDialog<int>(
+    context: context,
+    useRootNavigator: true,
+    barrierDismissible: true,
+    barrierLabel: 'إغلاق',
+    barrierColor: Colors.black.withValues(alpha: context.colors.dark ? 0.48 : 0.25),
+    transitionDuration: const Duration(milliseconds: 260),
+    pageBuilder: (context, _, _) => _GlassAlert(title: title, message: message, actions: actions, field: field, placeholder: placeholder),
+    transitionBuilder: (context, anim, _, child) {
+      final curve = CurvedAnimation(parent: anim, curve: Curves.easeOutBack, reverseCurve: Curves.easeIn);
+      return FadeTransition(
+        opacity: CurvedAnimation(parent: anim, curve: Curves.easeOut),
+        child: ScaleTransition(scale: Tween(begin: 1.12, end: 1.0).animate(curve), child: child),
+      );
+    },
+  );
+}
+
+class _GlassAlert extends StatelessWidget {
+  const _GlassAlert({required this.title, this.message, required this.actions, this.field, this.placeholder});
+
+  final String title;
+  final String? message;
+  final List<GlassAction> actions;
+  final TextEditingController? field;
+  final String? placeholder;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    Widget button(int i) {
+      final a = actions[i];
+      final main = i == actions.length - 1 && actions.length > 1;
+      return Semantics(
+        button: true,
+        label: a.label,
+        excludeSemantics: true,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () {
+            HapticFeedback.selectionClick();
+            Navigator.of(context).pop(i);
+          },
+          child: Container(
+            height: 48,
+            alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: BoxDecoration(
+              color: c.ink.withValues(alpha: c.dark ? 0.1 : 0.06),
+              borderRadius: BorderRadius.circular(24),
+            ),
+            child: Text(
+              a.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontFamily: Fonts.text,
+                fontSize: 16,
+                fontWeight: main ? FontWeight.w700 : FontWeight.w600,
+                color: a.destructive ? c.danger : c.ink,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    final side = actions.length == 2;
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 320),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Material(
+              type: MaterialType.transparency,
+              child: LiquidGlass(
+                radius: 32,
+                backdrop: true,
+                blur: 26,
+                opacity: c.dark ? 0.74 : 0.8,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 20, 18, 16),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        title,
+                        style: TextStyle(fontFamily: Fonts.text, fontSize: 17, fontWeight: FontWeight.w700, color: c.ink),
+                      ),
+                      if (message != null && message!.isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          message!,
+                          style: TextStyle(fontFamily: Fonts.text, fontSize: 14, color: c.muted, height: 1.4),
+                        ),
+                      ],
+                      if (field != null) ...[
+                        const SizedBox(height: 14),
+                        TextField(
+                          controller: field,
+                          autofocus: true,
+                          minLines: 1,
+                          maxLines: 4,
+                          style: TextStyle(fontFamily: Fonts.text, fontSize: 15, color: c.ink),
+                          decoration: InputDecoration(
+                            hintText: placeholder,
+                            isDense: true,
+                            filled: true,
+                            fillColor: c.surface.withValues(alpha: 0.8),
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              borderSide: BorderSide(color: c.line),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              borderSide: BorderSide(color: c.line),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              borderSide: BorderSide(color: c.pitch, width: 1.5),
+                            ),
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 18),
+                      if (side)
+                        // The way out first: on the right in Arabic, as iOS lays them out.
+                        Row(
+                          children: [
+                            Expanded(child: button(0)),
+                            const SizedBox(width: 10),
+                            Expanded(child: button(1)),
+                          ],
+                        )
+                      else
+                        for (var i = 0; i < actions.length; i++) ...[if (i > 0) const SizedBox(height: 8), button(i)],
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Asks to confirm something in an alert of glass, on both systems. True
+/// when the member confirmed.
 Future<bool> confirmDialog(
   BuildContext context, {
   required String title,
@@ -252,17 +587,16 @@ Future<bool> confirmDialog(
   String cancel = 'إلغاء',
   bool destructive = false,
 }) async {
-  final yes = lq.GlassAlertAction(label: confirm, destructive: destructive);
-  final chosen = await lq.showGlassAlert(
-    context: context,
+  final chosen = await showGlassAlert(
+    context,
     title: title,
     message: body,
     actions: [
-      lq.GlassAlertAction(label: cancel, cancel: true),
-      yes,
+      GlassAction(cancel),
+      GlassAction(confirm, destructive: destructive),
     ],
   );
-  return identical(chosen, yes);
+  return chosen == 1;
 }
 
 /// Asks for one piece of text in an alert of glass (a reason, a note). The
@@ -283,18 +617,18 @@ Future<String?> askInAlert(
   final controller = TextEditingController(text: initial);
   try {
     while (true) {
-      final save = lq.GlassAlertAction(label: saveLabel, destructive: destructive);
-      final chosen = await lq.showGlassAlert(
-        context: context,
+      final chosen = await showGlassAlert(
+        context,
         title: title,
         message: message,
-        textFields: [lq.GlassAlertTextField(controller: controller, placeholder: placeholder)],
+        field: controller,
+        placeholder: placeholder,
         actions: [
-          lq.GlassAlertAction(label: cancel, cancel: true),
-          save,
+          GlassAction(cancel),
+          GlassAction(saveLabel, destructive: destructive),
         ],
       );
-      if (!identical(chosen, save)) return null;
+      if (chosen != 1) return null;
       var text = controller.text.trim();
       if (text.length > maxLength) text = text.substring(0, maxLength);
       if (text.isNotEmpty || !required) return text;
@@ -303,4 +637,70 @@ Future<String?> askInAlert(
   } finally {
     controller.dispose();
   }
+}
+
+/// A list of choices in a glass sheet (attach, a message's menu, a short
+/// dropdown): the index chosen, or null. [checked] marks the current one.
+Future<int?> showGlassOptions(BuildContext context, {String? title, required List<GlassAction> options, int? checked}) {
+  return showGlassSheet<int>(
+    context,
+    builder: (context) {
+      final c = context.colors;
+      return SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (title != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 0, 8, 10),
+                child: Text(
+                  title,
+                  style: TextStyle(fontFamily: Fonts.text, fontSize: 18, fontWeight: FontWeight.w700, color: c.ink),
+                ),
+              ),
+            for (var i = 0; i < options.length; i++)
+              Semantics(
+                button: true,
+                selected: i == checked,
+                label: options[i].label,
+                excludeSemantics: true,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    Navigator.of(context).pop(i);
+                  },
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: 52),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    decoration: BoxDecoration(color: i == checked ? c.accent.withValues(alpha: 0.22) : null, borderRadius: BorderRadius.circular(16)),
+                    child: Row(
+                      children: [
+                        if (options[i].icon != null) ...[
+                          Icon(options[i].icon, size: 22, color: options[i].destructive ? c.danger : c.accentText),
+                          const SizedBox(width: 12),
+                        ],
+                        Expanded(
+                          child: Text(
+                            options[i].label,
+                            style: TextStyle(
+                              fontFamily: Fonts.text,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                              color: options[i].destructive ? c.danger : c.ink,
+                            ),
+                          ),
+                        ),
+                        if (i == checked) Icon(PhBold.check, size: 18, color: c.accentText),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      );
+    },
+  );
 }
