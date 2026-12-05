@@ -52,6 +52,7 @@ abstract final class PhFill {
   static const clock = IconData(0xe19a, fontFamily: 'PhosphorFill');
   static const crown = IconData(0xe614, fontFamily: 'PhosphorFill');
   static const deviceMobile = IconData(0xe1e0, fontFamily: 'PhosphorFill');
+  static const ear = IconData(0xe70c, fontFamily: 'PhosphorFill');
   static const fileText = IconData(0xe23a, fontFamily: 'PhosphorFill');
   static const fileX = IconData(0xe23c, fontFamily: 'PhosphorFill');
   static const flag = IconData(0xe244, fontFamily: 'PhosphorFill');
@@ -67,6 +68,7 @@ abstract final class PhFill {
   static const mapPinArea = IconData(0xee3a, fontFamily: 'PhosphorFill');
   static const megaphone = IconData(0xe324, fontFamily: 'PhosphorFill');
   static const microphone = IconData(0xe326, fontFamily: 'PhosphorFill');
+  static const microphoneSlash = IconData(0xe328, fontFamily: 'PhosphorFill');
   static const money = IconData(0xe588, fontFamily: 'PhosphorFill');
   static const moon = IconData(0xe330, fontFamily: 'PhosphorFill');
   static const navigationArrow = IconData(0xeade, fontFamily: 'PhosphorFill');
@@ -74,6 +76,7 @@ abstract final class PhFill {
   static const pause = IconData(0xe39e, fontFamily: 'PhosphorFill');
   static const personSimpleRun = IconData(0xe730, fontFamily: 'PhosphorFill');
   static const phone = IconData(0xe3b8, fontFamily: 'PhosphorFill');
+  static const phoneX = IconData(0xe3c4, fontFamily: 'PhosphorFill');
   static const play = IconData(0xe3d0, fontFamily: 'PhosphorFill');
   static const plusCircle = IconData(0xe3d6, fontFamily: 'PhosphorFill');
   static const pushPin = IconData(0xe3e2, fontFamily: 'PhosphorFill');
@@ -81,6 +84,7 @@ abstract final class PhFill {
   static const shield = IconData(0xe40a, fontFamily: 'PhosphorFill');
   static const shieldCheck = IconData(0xe40c, fontFamily: 'PhosphorFill');
   static const soccerBall = IconData(0xe716, fontFamily: 'PhosphorFill');
+  static const speakerHigh = IconData(0xe44a, fontFamily: 'PhosphorFill');
   static const star = IconData(0xe46a, fontFamily: 'PhosphorFill');
   static const strategy = IconData(0xea3a, fontFamily: 'PhosphorFill');
   static const sun = IconData(0xe472, fontFamily: 'PhosphorFill');

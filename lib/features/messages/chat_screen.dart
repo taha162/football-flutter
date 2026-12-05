@@ -9,6 +9,7 @@ import 'package:liquidum/liquidum.dart' as lq;
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/calls.dart';
 import '../../core/errors.dart';
 import '../../core/format.dart';
 import '../../core/media.dart';
@@ -49,6 +50,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   bool _sending = false;
   String? _error;
   RealtimeChannel? _channel;
+  CallPeer? _peer;
 
   String? get _me => ref.read(authProvider).userId;
 
@@ -281,6 +283,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         _locked = r.locked;
       });
       _fetchNames(r.messages);
+      // A direct conversation: a voice call with the other member from its header (as on the site).
+      if (r.kind == 'direct' && !r.locked) {
+        final other = await otherMember(widget.conversationId, me);
+        if (mounted && other != null) setState(() => _peer = CallPeer(id: other.id, name: other.name, avatarUrl: publicUrl('avatars', other.avatar)));
+      }
     } catch (e) {
       if (mounted) setState(() => _error = dbCode(e));
     }
@@ -353,6 +360,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         leading: IconButton(tooltip: 'رجوع', icon: const Icon(PhBold.caretRight), onPressed: () => Navigator.of(context).maybePop()),
         // A group's information (members, name, photo) from its header.
         actions: [
+          if (_peer != null && !_locked)
+            IconButton(tooltip: st('calls.call'), icon: const Icon(PhFill.phone), onPressed: () => ref.read(callProvider).start(widget.conversationId, _peer!)),
           if (_kind == 'group')
             IconButton(tooltip: st('messages.groupInfo'), icon: const Icon(PhBold.info), onPressed: () => context.push('/group/${widget.conversationId}')),
         ],

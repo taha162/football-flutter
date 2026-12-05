@@ -10,6 +10,7 @@ import 'core/theme.dart';
 import 'features/account/account_screens.dart';
 import 'features/admin/admin_screen.dart';
 import 'features/auth/account_flow.dart';
+import 'features/calls/call_overlay.dart';
 import 'features/auth/sign_in_screen.dart';
 import 'features/groups/groups.dart';
 import 'features/home/home_screen.dart';
@@ -335,7 +336,10 @@ class _MalaabAppState extends ConsumerState<MalaabApp> {
             data: MediaQuery.of(context).copyWith(platformBrightness: dark ? Brightness.dark : Brightness.light),
             child: DefaultTextStyle.merge(
               style: const TextStyle(fontFamily: Fonts.text),
-              child: KeyboardHelper(child: child!),
+              // The call screen over every page (a call carries on as the member moves).
+              child: KeyboardHelper(
+                child: Stack(fit: StackFit.expand, children: [child!, const CallOverlay()]),
+              ),
             ),
           ),
         );

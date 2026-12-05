@@ -248,6 +248,23 @@ Future<({List<ChatMessage> messages, bool group, bool locked, String kind})> loa
 
 Future<List<ChatMessage>> signOne(ChatMessage m) => _signFiles([m]);
 
+/// The other member of a direct conversation (to call them from its header).
+Future<({String id, String name, String? avatar})?> otherMember(String conversationId, String me) async {
+  try {
+    final r = await _db
+        .from('conversation_members')
+        .select('user_id, profile:profiles(display_name, avatar_path)')
+        .eq('conversation_id', conversationId)
+        .neq('user_id', me)
+        .maybeSingle();
+    if (r == null) return null;
+    final p = r['profile'] as Map?;
+    return (id: r['user_id'] as String, name: p?['display_name'] as String? ?? '', avatar: p?['avatar_path'] as String?);
+  } catch (_) {
+    return null;
+  }
+}
+
 Future<void> markRead(String conversationId) async {
   try {
     await _db.rpc('mark_conversation_read', params: {'p_conversation_id': conversationId});

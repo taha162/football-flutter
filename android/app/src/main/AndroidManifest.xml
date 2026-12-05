@@ -6,6 +6,10 @@
     <!-- Sending where one stands in a chat, asked for when the member does. -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <!-- Voice calls: the earpiece or the loudspeaker, and a Bluetooth headset. -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30"/>
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
     <application
         android:enableOnBackInvokedCallback="true"
         android:label="الملعب"
