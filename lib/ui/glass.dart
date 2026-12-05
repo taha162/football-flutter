@@ -141,17 +141,15 @@ class LiquidGlass extends StatelessWidget {
       );
     }
     if (shadow && !onDark) {
-      glass = DecoratedBox(
-        decoration: ShapeDecoration(
+      // Painted outside the shape only: under see-through glass a shadow
+      // would show as a grey box inside it.
+      glass = CustomPaint(
+        painter: _OuterShadow(
           shape: shape,
-          shadows: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: dark ? 0.3 : (backdrop ? 0.08 : 0.06)),
-              blurRadius: backdrop ? 30 : 14,
-              spreadRadius: backdrop ? -6 : -4,
-              offset: Offset(0, backdrop ? 10 : 4),
-            ),
-          ],
+          color: Colors.black.withValues(alpha: dark ? 0.3 : (backdrop ? 0.1 : 0.07)),
+          blur: backdrop ? 30 : 14,
+          spread: backdrop ? -6 : -4,
+          offset: Offset(0, backdrop ? 10 : 4),
         ),
         child: glass,
       );
@@ -159,6 +157,33 @@ class LiquidGlass extends StatelessWidget {
     if (!visible) return const SizedBox.shrink();
     return glass;
   }
+}
+
+class _OuterShadow extends CustomPainter {
+  _OuterShadow({required this.shape, required this.color, required this.blur, required this.spread, required this.offset});
+
+  final ShapeBorder shape;
+  final Color color;
+  final double blur, spread;
+  final Offset offset;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final outline = shape.getOuterPath(rect);
+    canvas.save();
+    canvas.clipPath(Path.combine(PathOperation.difference, Path()..addRect(rect.inflate(blur * 3 + offset.distance)), outline));
+    canvas.drawPath(
+      shape.getOuterPath(rect.inflate(spread).shift(offset)),
+      Paint()
+        ..color = color
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, blur / 2),
+    );
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_OuterShadow old) => old.color != color || old.shape != shape || old.blur != blur || old.spread != spread || old.offset != offset;
 }
 
 /// The rim: bright where the light comes in (top and the leading corner),
