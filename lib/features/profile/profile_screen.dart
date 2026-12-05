@@ -117,7 +117,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         items: [
           (icon: PhFill.soccerBall, label: st('myMatches.title'), route: '/my-matches', count: 0),
           (icon: PhFill.usersThree, label: 'فرقي', route: '/teams', count: 0),
-          (icon: PhFill.calendarCheck, label: st('bookings.title'), route: '/bookings', count: 0),
+          (icon: PhFill.calendarCheck, label: st('bookings.mineTitle'), route: '/bookings', count: 0),
           (icon: PhFill.trophy, label: 'البطولات', route: '/tournaments', count: 0),
           (icon: PhFill.sword, label: 'التحديات بين الفرق', route: '/opponents', count: 0),
           (icon: PhFill.megaphone, label: 'فرق تبحث عن لاعبين', route: '/recruitment', count: 0),

@@ -132,24 +132,18 @@ class _MyMatchesScreenState extends ConsumerState<MyMatchesScreen> {
             Rise(
               key: ValueKey(x.match.id),
               index: i % 10,
-              child: Stack(
-                children: [
-                  MatchTicketCard(match: x.match, faces: _faces[x.match.id] ?? const [], onTap: () => context.push('/match/${x.match.id}')),
-                  PositionedDirectional(
-                    top: 10,
-                    end: 12,
-                    child: IgnorePointer(
-                      child: Tag(
-                        st('match.role.${x.role}'),
-                        tone: switch (x.role) {
-                          'organizer' => c.accentText,
-                          'participant' => c.success,
-                          _ => c.warning,
-                        },
-                      ),
-                    ),
-                  ),
-                ],
+              child: MatchTicketCard(
+                match: x.match,
+                faces: _faces[x.match.id] ?? const [],
+                onTap: () => context.push('/match/${x.match.id}'),
+                tag: Tag(
+                  st('match.role.${x.role}'),
+                  tone: switch (x.role) {
+                    'organizer' => c.accentText,
+                    'participant' => c.success,
+                    _ => c.warning,
+                  },
+                ),
               ),
             ),
       ],
