@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'core/home_widget_sync.dart';
 import 'core/push.dart';
 import 'core/session.dart';
+import 'core/unread.dart';
 import 'core/theme.dart';
 import 'features/account/account_screens.dart';
 import 'features/admin/admin_screen.dart';
@@ -258,7 +259,7 @@ final routerProvider = Provider<GoRouter>((ref) {
   );
 });
 
-class _Tabs extends StatelessWidget {
+class _Tabs extends ConsumerWidget {
   const _Tabs({required this.shell});
 
   final StatefulNavigationShell shell;
@@ -272,14 +273,16 @@ class _Tabs extends StatelessWidget {
   ];
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final messages = ref.watch(unreadProvider.select((u) => u.messages));
+    final items = [for (final (i, t) in _items.indexed) i == 3 ? TabItem(label: t.label, icon: t.icon, activeIcon: t.activeIcon, badge: messages) : t];
     // One shared glass pass for the bar and whatever glass the page shows.
     return BackdropGroup(
       child: Scaffold(
         extendBody: true,
         body: Readable(child: shell),
         bottomNavigationBar: GlassTabBar(
-          items: _items,
+          items: items,
           index: shell.currentIndex,
           onSelect: (i) => shell.goBranch(i, initialLocation: i == shell.currentIndex),
         ),

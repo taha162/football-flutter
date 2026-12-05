@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/format.dart';
 import '../../core/links.dart';
 import '../../core/session.dart';
+import '../../core/unread.dart';
 import '../../core/texts.dart';
 import '../../core/theme.dart';
 import '../../ui/glass.dart';
@@ -43,14 +44,6 @@ IconData notificationIcon(String type) {
   if (type.startsWith('group')) return PhFill.users;
   return PhFill.soccerBall;
 }
-
-/// How many notifications the member has not seen (not counting messages:
-/// the messages tab counts those).
-final unreadNotificationsProvider = FutureProvider.autoDispose<int>((ref) async {
-  final me = ref.watch(authProvider.select((a) => a.userId));
-  if (me == null) return 0;
-  return _db.from('notifications').count(CountOption.exact).eq('user_id', me).isFilter('read_at', null).neq('type', 'new_message');
-});
 
 /// The bell (the site's /notifications): newest first, unread ones lit, each
 /// opening its screen. Opening the list marks them read, as on the site.
@@ -124,7 +117,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     _markRead = Timer(const Duration(milliseconds: 1500), () async {
       try {
         await _db.rpc('mark_notifications_read', params: {'p_ids': unread});
-        ref.invalidate(unreadNotificationsProvider);
+        if (mounted) refreshUnread(ref);
       } catch (_) {}
     });
   }

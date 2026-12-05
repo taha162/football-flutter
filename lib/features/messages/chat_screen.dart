@@ -16,6 +16,7 @@ import '../../core/session.dart';
 import '../../core/site_api.dart';
 import '../../core/texts.dart';
 import '../../core/theme.dart';
+import '../../core/unread.dart';
 import '../../data/models.dart';
 import '../../data/repository.dart';
 import '../../ui/kit.dart';
@@ -53,10 +54,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   String? get _me => ref.read(authProvider).userId;
 
+  late final UnreadCounts _unread;
+
   @override
   void initState() {
     super.initState();
     _input.addListener(() => setState(() {}));
+    _unread = ref.read(unreadProvider);
     _load();
     _channel = Supabase.instance.client
         .channel('chat:${widget.conversationId}')
@@ -72,6 +76,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   @override
   void dispose() {
+    // What was read here no longer counts on the Messages tab.
+    _unread.refresh();
     _input.dispose();
     _recTick?.cancel();
     _recorder?.stop(keep: false);

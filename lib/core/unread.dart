@@ -1,0 +1,87 @@
+import 'dart:async';
+
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'session.dart';
+
+/// How many messages and notifications wait unread (the site's
+/// `unread_counts`, which stops at 100): one copy for the whole app. It is
+/// asked again the moment a message or notification reaches the member, when
+/// the app comes back to the front, every minute as a safety net, and when a
+/// screen says it changed ([refresh]).
+class UnreadCounts extends ChangeNotifier {
+  UnreadCounts(this._userId) {
+    if (_userId == null) return;
+    refresh();
+    _timer = Timer.periodic(const Duration(minutes: 1), (_) => refresh());
+    _life = AppLifecycleListener(onResume: refresh);
+    final db = Supabase.instance.client;
+    _channel = db
+        .channel('unread-$_userId')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.insert,
+          schema: 'public',
+          table: 'notifications',
+          filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'user_id', value: _userId),
+          callback: (_) => _soon(),
+        )
+        .onPostgresChanges(
+          // The database's rules decide which messages reach the member.
+          event: PostgresChangeEvent.insert,
+          schema: 'public',
+          table: 'messages',
+          callback: (row) {
+            if (row.newRecord['sender_id'] != _userId) _soon();
+          },
+        )
+        .subscribe();
+  }
+
+  final String? _userId;
+  Timer? _timer, _debounce;
+  AppLifecycleListener? _life;
+  RealtimeChannel? _channel;
+  bool _disposed = false;
+
+  int messages = 0, notifications = 0;
+
+  /// A burst of messages is counted once.
+  void _soon() {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 700), refresh);
+  }
+
+  Future<void> refresh() async {
+    if (_userId == null) return;
+    try {
+      final data = await Supabase.instance.client.rpc('unread_counts');
+      if (_disposed || data is! Map) return;
+      final m = (data['messages'] as num?)?.toInt() ?? 0, n = (data['notifications'] as num?)?.toInt() ?? 0;
+      if (m == messages && n == notifications) return;
+      messages = m;
+      notifications = n;
+      notifyListeners();
+    } catch (_) {
+      // Offline: the last counts stay until the next try.
+    }
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _timer?.cancel();
+    _debounce?.cancel();
+    _life?.dispose();
+    final ch = _channel;
+    if (ch != null) Supabase.instance.client.removeChannel(ch);
+    super.dispose();
+  }
+}
+
+final unreadProvider = ChangeNotifierProvider<UnreadCounts>((ref) => UnreadCounts(ref.watch(authProvider.select((a) => a.userId))));
+
+/// Tells the badges to count again (a chat or the bell was just read).
+void refreshUnread(WidgetRef ref) => ref.read(unreadProvider).refresh();

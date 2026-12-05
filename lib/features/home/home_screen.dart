@@ -9,6 +9,7 @@ import '../../core/errors.dart';
 import '../../core/format.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
+import '../../core/unread.dart';
 import '../../data/models.dart';
 import '../../data/repository.dart';
 import '../../ui/glass_tab_bar.dart';
@@ -103,7 +104,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   ],
                 ),
               ),
-              _RoundButton(icon: PhRegular.bell, label: 'الإشعارات', onTap: () => context.push('/notifications')),
+              _RoundButton(
+                icon: PhRegular.bell,
+                label: 'الإشعارات',
+                count: ref.watch(unreadProvider.select((u) => u.notifications)),
+                onTap: () => context.push('/notifications'),
+              ),
             ],
           ),
         ),
@@ -549,27 +555,54 @@ class _Stat extends StatelessWidget {
 }
 
 class _RoundButton extends StatelessWidget {
-  const _RoundButton({required this.icon, required this.label, required this.onTap});
+  const _RoundButton({required this.icon, required this.label, required this.onTap, this.count = 0});
 
   final IconData icon;
   final String label;
   final VoidCallback onTap;
+
+  /// Unread: a red badge on the corner.
+  final int count;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     return Tap(
       onTap: onTap,
-      label: label,
-      child: Container(
-        width: 44,
-        height: 44,
-        decoration: BoxDecoration(
-          color: c.surface,
-          shape: BoxShape.circle,
-          border: Border.all(color: c.line),
-        ),
-        child: Icon(icon, size: 22, color: c.ink),
+      label: count > 0 ? '$label، $count جديدة' : label,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: c.surface,
+              shape: BoxShape.circle,
+              border: Border.all(color: c.line),
+            ),
+            child: Icon(count > 0 ? PhFill.bell : icon, size: 22, color: c.ink),
+          ),
+          if (count > 0)
+            PositionedDirectional(
+              top: -3,
+              end: -3,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 5),
+                constraints: const BoxConstraints(minWidth: 19, minHeight: 19),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: c.danger,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: c.bg, width: 1.5),
+                ),
+                child: Text(
+                  count > 99 ? '99+' : '$count',
+                  style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700, height: 1.2),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
