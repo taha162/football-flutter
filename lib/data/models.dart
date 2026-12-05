@@ -123,6 +123,8 @@ class Conversation {
     this.lastKind,
     this.unread = 0,
     this.pinned = false,
+    this.muted = false,
+    this.favorite = false,
     this.nickname,
     this.locked = false,
   });
@@ -136,6 +138,8 @@ class Conversation {
     lastKind: j['last_kind'] as String?,
     unread: _num(j['unread_count']).toInt(),
     pinned: j['pinned'] == true,
+    muted: j['muted'] == true,
+    favorite: j['favorite'] == true,
     nickname: j['nickname'] as String?,
     locked: j['is_locked'] == true,
   );
@@ -143,7 +147,7 @@ class Conversation {
   final String id, kind;
   final String? title, lastMessageAt, lastMessage, lastKind, nickname;
   final int unread;
-  final bool pinned, locked;
+  final bool pinned, muted, favorite, locked;
 }
 
 const messageColumns = 'id, sender_id, body, image_path, voice_path, video_path, location_lat, location_lng, call_outcome, deleted_at, created_at';

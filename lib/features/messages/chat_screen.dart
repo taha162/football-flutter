@@ -17,6 +17,7 @@ import '../../core/site_api.dart';
 import '../../core/texts.dart';
 import '../../core/theme.dart';
 import '../../core/unread.dart';
+import 'conversation_options.dart';
 import '../../data/models.dart';
 import '../../data/repository.dart';
 import '../../ui/kit.dart';
@@ -276,13 +277,31 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       });
       _fetchNames(r.messages);
       // A direct conversation: a voice call with the other member from its header (as on the site).
-      if (r.kind == 'direct' && !r.locked) {
+      if (r.kind == 'direct') {
         final other = await otherMember(widget.conversationId, me);
         if (mounted && other != null) setState(() => _peer = CallPeer(id: other.id, name: other.name, avatarUrl: publicUrl('avatars', other.avatar)));
       }
     } catch (e) {
       if (mounted) setState(() => _error = dbCode(e));
     }
+  }
+
+  /// The conversation's options (pin, mute, nickname, block, delete for me).
+  Future<void> _options() async {
+    final me = _me;
+    if (me == null) return;
+    final prefs = await loadConversationPrefs(widget.conversationId, me);
+    if (!mounted) return;
+    final change = await showConversationOptions(
+      context,
+      conversationId: widget.conversationId,
+      kind: _kind,
+      title: widget.title ?? st('messages.untitled'),
+      prefs: prefs,
+      other: _peer == null ? null : (id: _peer!.id, name: _peer!.name),
+      inChat: true,
+    );
+    if (change == ConversationChange.cleared && mounted) Navigator.of(context).maybePop();
   }
 
   Future<void> _fetchNames(List<ChatMessage> list) async {
@@ -356,6 +375,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             IconButton(tooltip: st('calls.call'), icon: const Icon(PhFill.phone), onPressed: () => ref.read(callProvider).start(widget.conversationId, _peer!)),
           if (_kind == 'group')
             IconButton(tooltip: st('messages.groupInfo'), icon: const Icon(PhBold.info), onPressed: () => context.push('/group/${widget.conversationId}')),
+          IconButton(tooltip: 'خيارات المحادثة', icon: const Icon(PhBold.dotsThreeVertical), onPressed: _kind.isEmpty ? null : _options),
         ],
       ),
       body: Column(

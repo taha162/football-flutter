@@ -10,8 +10,11 @@ import '../../core/format.dart';
 import '../../core/session.dart';
 import '../../core/texts.dart';
 import '../../core/theme.dart';
+import '../../core/unread.dart';
+import 'conversation_options.dart';
 import '../../data/models.dart';
 import '../../data/repository.dart';
+import '../../ui/bits.dart';
 import '../../ui/glass.dart';
 import '../../ui/glass_tab_bar.dart';
 import '../../ui/kit.dart';
@@ -54,6 +57,7 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
   ({List<Conversation> rows, Map<String, Face> others})? _data;
   String? _error;
   String _query = '';
+  String _filter = 'all';
   RealtimeChannel? _channel;
   Timer? _debounce;
 
@@ -107,7 +111,17 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
     final top = MediaQuery.of(context).padding.top;
     final data = _data;
     final q = _query.trim();
-    final rows = data?.rows.where((r) => q.isEmpty || conversationTitle(r, data.others[r.id]).contains(q)).toList();
+    final rows = data?.rows
+        .where((r) => q.isEmpty || conversationTitle(r, data.others[r.id]).contains(q))
+        .where(
+          (r) => switch (_filter) {
+            'unread' => r.unread > 0,
+            'favorites' => r.favorite,
+            'groups' => r.kind != 'direct',
+            _ => true,
+          },
+        )
+        .toList();
 
     return Scaffold(
       body: RefreshIndicator.adaptive(
@@ -153,6 +167,14 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
                         ),
                       ),
                     ),
+                    const SizedBox(height: 10),
+                    PillTabs<String>(
+                      tabs: [
+                        for (final f in const ['all', 'unread', 'favorites', 'groups']) (f, st('messages.filter.$f')),
+                      ],
+                      value: _filter,
+                      onChanged: (v) => setState(() => _filter = v),
+                    ),
                   ],
                 ),
               ),
@@ -183,7 +205,9 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
               )
             else if (rows.isEmpty)
               SliverToBoxAdapter(
-                child: EmptyState(icon: PhFill.chatsCircle, title: st('messages.empty'), body: q.isEmpty ? st('messages.emptyBody') : null),
+                child: _filter == 'favorites' && q.isEmpty
+                    ? EmptyState(icon: PhFill.star, title: st('messages.emptyFavorites'))
+                    : EmptyState(icon: PhFill.chatsCircle, title: st('messages.empty'), body: q.isEmpty && _filter == 'all' ? st('messages.emptyBody') : null),
               )
             else
               SliverList.builder(
@@ -201,6 +225,20 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
                       await context.push('/chat/${r.id}', extra: title);
                       _load();
                     },
+                    onLongPress: () async {
+                      final change = await showConversationOptions(
+                        context,
+                        conversationId: r.id,
+                        kind: r.kind,
+                        title: title,
+                        prefs: ConversationPrefs(pinned: r.pinned, muted: r.muted, favorite: r.favorite, nickname: r.nickname),
+                        other: other == null ? null : (id: other.id, name: other.name),
+                      );
+                      if (change != ConversationChange.none) {
+                        _load();
+                        if (mounted) refreshUnread(ref);
+                      }
+                    },
                   );
                 },
               ),
@@ -213,81 +251,86 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
 }
 
 class _Row extends StatelessWidget {
-  const _Row({super.key, required this.row, required this.title, required this.avatarUrl, required this.onTap});
+  const _Row({super.key, required this.row, required this.title, required this.avatarUrl, required this.onTap, required this.onLongPress});
 
   final Conversation row;
   final String title;
   final String? avatarUrl;
-  final VoidCallback onTap;
+  final VoidCallback onTap, onLongPress;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final unread = row.unread > 0;
-    return Tap(
-      onTap: onTap,
-      depth: 0.98,
-      label: '$title${unread ? '، ${st('messages.unread', {'count': row.unread})}' : ''}',
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-        child: Row(
-          children: [
-            row.kind == 'direct'
-                ? Avatar(name: title, url: avatarUrl, size: 56)
-                : Container(
-                    width: 56,
-                    height: 56,
-                    decoration: BoxDecoration(color: c.accent.withValues(alpha: 0.2), shape: BoxShape.circle),
-                    child: Icon(
-                      row.kind == 'team'
-                          ? PhFill.usersThree
-                          : row.kind == 'match'
-                          ? PhFill.soccerBall
-                          : PhFill.chatsCircle,
-                      size: 26,
-                      color: c.accentText,
-                    ),
-                  ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      if (row.pinned) ...[Icon(PhFill.pushPin, size: 13, color: c.faint), const SizedBox(width: 4)],
-                      Expanded(child: T(title, size: 16, weight: unread ? FontWeight.w700 : FontWeight.w600, maxLines: 1)),
-                      if (row.lastMessageAt != null)
-                        T(
-                          formatListTime(row.lastMessageAt!),
-                          size: 12,
-                          color: unread ? c.accentText : c.faint,
-                          weight: unread ? FontWeight.w700 : FontWeight.w400,
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 2),
-                  Row(
-                    children: [
-                      if (row.locked) ...[Icon(PhRegular.lock, size: 13, color: c.faint), const SizedBox(width: 4)],
-                      Expanded(
-                        child: T(conversationPreview(row), size: 14, muted: !unread, weight: unread ? FontWeight.w600 : FontWeight.w400, maxLines: 1),
+    return GestureDetector(
+      onLongPress: onLongPress,
+      child: Tap(
+        onTap: onTap,
+        depth: 0.98,
+        label: '$title${unread ? '، ${st('messages.unread', {'count': row.unread})}' : ''}',
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+          child: Row(
+            children: [
+              row.kind == 'direct'
+                  ? Avatar(name: title, url: avatarUrl, size: 56)
+                  : Container(
+                      width: 56,
+                      height: 56,
+                      decoration: BoxDecoration(color: c.accent.withValues(alpha: 0.2), shape: BoxShape.circle),
+                      child: Icon(
+                        row.kind == 'team'
+                            ? PhFill.usersThree
+                            : row.kind == 'match'
+                            ? PhFill.soccerBall
+                            : PhFill.chatsCircle,
+                        size: 26,
+                        color: c.accentText,
                       ),
-                      if (unread)
-                        Container(
-                          margin: const EdgeInsetsDirectional.only(start: 8),
-                          padding: const EdgeInsets.symmetric(horizontal: 7),
-                          constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(color: c.accent, borderRadius: BorderRadius.circular(11)),
-                          child: T(row.unread > 99 ? '99+' : '${row.unread}', size: 12, weight: FontWeight.w700, color: c.accentInk),
+                    ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        if (row.pinned) ...[Icon(PhFill.pushPin, size: 13, color: c.faint), const SizedBox(width: 4)],
+                        if (row.favorite) ...[Icon(PhFill.star, size: 13, color: c.warning), const SizedBox(width: 4)],
+                        Expanded(child: T(title, size: 16, weight: unread ? FontWeight.w700 : FontWeight.w600, maxLines: 1)),
+                        if (row.lastMessageAt != null)
+                          T(
+                            formatListTime(row.lastMessageAt!),
+                            size: 12,
+                            color: unread ? c.accentText : c.faint,
+                            weight: unread ? FontWeight.w700 : FontWeight.w400,
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Row(
+                      children: [
+                        if (row.locked) ...[Icon(PhRegular.lock, size: 13, color: c.faint), const SizedBox(width: 4)],
+                        if (row.muted) ...[Icon(PhRegular.bellSlash, size: 14, color: c.faint), const SizedBox(width: 4)],
+                        Expanded(
+                          child: T(conversationPreview(row), size: 14, muted: !unread, weight: unread ? FontWeight.w600 : FontWeight.w400, maxLines: 1),
                         ),
-                    ],
-                  ),
-                ],
+                        if (unread)
+                          Container(
+                            margin: const EdgeInsetsDirectional.only(start: 8),
+                            padding: const EdgeInsets.symmetric(horizontal: 7),
+                            constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(color: row.muted ? c.surface2 : c.accent, borderRadius: BorderRadius.circular(11)),
+                            child: T(row.unread > 99 ? '99+' : '${row.unread}', size: 12, weight: FontWeight.w700, color: row.muted ? c.muted : c.accentInk),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
