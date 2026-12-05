@@ -1,0 +1,25 @@
+// Google's copy of Maven Central, asked first: Maven Central answers shared
+// CI machines with "429 Too Many Requests" when many builds share an address.
+def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+def addMirror = { RepositoryHandler repos ->
+    repos.maven { url = mirror; name = 'MavenCentralMirror' }
+}
+
+beforeSettings { settings ->
+    // Declaring any plugin repository drops Gradle's default one, so it is kept after the mirror.
+    addMirror(settings.pluginManagement.repositories)
+    settings.pluginManagement.repositories.gradlePluginPortal()
+    addMirror(settings.dependencyResolutionManagement.repositories)
+}
+
+// A build that lets its projects declare their own repositories (the app's)
+// gets the mirror there too; one that allows only the settings' (Flutter's
+// own Gradle plugin) already has it above.
+settingsEvaluated { settings ->
+    if (settings.dependencyResolutionManagement.repositoriesMode.get() == RepositoriesMode.PREFER_PROJECT) {
+        settings.gradle.allprojects { project ->
+            addMirror(project.buildscript.repositories)
+            addMirror(project.repositories)
+        }
+    }
+}
