@@ -162,10 +162,10 @@ void main() {
 
     test('a chat picture keeps its small copy and the whole picture apart', () {
       final m = ChatMessage.fromJson({'id': 7, 'sender_id': 'u', 'body': '', 'created_at': '2026-12-04T10:00:00Z', 'image_path': 'c/1.jpg'});
-      final signed = m.withImage('thumb-url', 'full-url');
+      final signed = m.withUrls(thumb: 'thumb-url', full: 'full-url');
       expect(signed.imageUrl, 'thumb-url');
       expect(signed.fullUrl, 'full-url');
-      expect(m.withImage(null, 'full-url').imageUrl, 'full-url');
+      expect(m.withUrls(full: 'full-url').imageUrl, 'full-url');
     });
   });
 

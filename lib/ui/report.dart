@@ -25,15 +25,18 @@ class ReportLink extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return TextButton.icon(
-      onPressed: () => showGlassSheet<void>(
-        context,
-        builder: (_) => _ReportSheet(target: target, id: id),
-      ),
+      onPressed: () => openReport(context, target, id),
       icon: Icon(PhRegular.flag, size: 16, color: c.faint),
       label: T(st('report.open'), color: c.faint),
     );
   }
 }
+
+/// Opens the report sheet for [target] [id] (a message from its menu, say).
+Future<void> openReport(BuildContext context, String target, String id) => showGlassSheet<void>(
+  context,
+  builder: (_) => _ReportSheet(target: target, id: id),
+);
 
 /// Reporting something to the moderators (create_report); the person
 /// reported is never told who.

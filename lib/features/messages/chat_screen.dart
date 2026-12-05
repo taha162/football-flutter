@@ -1,19 +1,29 @@
+import 'dart:async';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:liquidum/liquidum.dart' as lq;
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/errors.dart';
 import '../../core/format.dart';
+import '../../core/media.dart';
 import '../../core/session.dart';
+import '../../core/site_api.dart';
 import '../../core/texts.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../data/repository.dart';
 import '../../ui/kit.dart';
-import '../../ui/soon.dart';
+import '../../ui/bits.dart';
+import '../../ui/glass.dart';
+import '../../ui/media_player.dart';
+import '../../ui/report.dart';
+import '../../ui/toast.dart';
 import '../../ui/icons.dart';
 
 /// One conversation: its latest messages, live; text to send. Pictures show
@@ -62,9 +72,200 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   @override
   void dispose() {
     _input.dispose();
+    _recTick?.cancel();
+    _recorder?.stop(keep: false);
+    _upload?.cancel();
     final ch = _channel;
     if (ch != null) Supabase.instance.client.removeChannel(ch);
     super.dispose();
+  }
+
+  // Attachments: a picture, a video (with its progress), a voice note, a place.
+  VoiceRecorder? _recorder;
+  Timer? _recTick;
+  Duration _recElapsed = Duration.zero;
+  VideoUpload? _upload;
+  double? _progress;
+
+  /// Puts a problem into words: the site's codes, and the phone's own.
+  static String _problem(String code) => switch (code) {
+    'location_denied' => 'اسمح للتطبيق بمعرفة موقعك من إعدادات الهاتف لإرساله.',
+    'location_off' || 'location_failed' => st('messages.locationFailed'),
+    'mic_denied' => 'لم يُسمح باستخدام الميكروفون. فعّله من إعدادات هاتفك (الإعدادات ← الملعب ← الميكروفون) ثم حاول مجدداً.',
+    'record_failed' => st('messages.recordFailed'),
+    'record_limit' => st('messages.recordLimit'),
+    _ => errorText(code),
+  };
+
+  Future<void> _sent(Future<SiteResult> run) async {
+    setState(() {
+      _sending = true;
+      _error = null;
+    });
+    final res = await run;
+    if (!mounted) return;
+    setState(() => _sending = false);
+    if (res.data['cancelled'] == true) return;
+    if (!res.ok) {
+      setState(() => _error = res.error);
+      return;
+    }
+    HapticFeedback.lightImpact();
+  }
+
+  Future<void> _attach(BuildContext source) async {
+    FocusScope.of(context).unfocus();
+    final choices = [
+      (lq.GlassAlertAction(label: 'صورة من المعرض'), () => _sent(sendPicture(widget.conversationId, ImageSource.gallery))),
+      (lq.GlassAlertAction(label: 'التقاط صورة'), () => _sent(sendPicture(widget.conversationId, ImageSource.camera))),
+      (lq.GlassAlertAction(label: 'فيديو من المعرض'), () => _sendVideo(ImageSource.gallery)),
+      (lq.GlassAlertAction(label: 'تصوير فيديو'), () => _sendVideo(ImageSource.camera)),
+      (lq.GlassAlertAction(label: st('messages.shareLocation')), () => _sent(sendLocation(widget.conversationId))),
+    ];
+    final chosen = await lq.showGlassActionSheet(
+      context: context,
+      title: st('messages.attach'),
+      actions: [
+        for (final c in choices) c.$1,
+        lq.GlassAlertAction(label: st('messages.cancel'), cancel: true),
+      ],
+      source: source,
+    );
+    for (final c in choices) {
+      if (identical(c.$1, chosen)) await c.$2();
+    }
+  }
+
+  Future<void> _sendVideo(ImageSource source) async {
+    setState(() => _error = null);
+    final picked = await pickVideo(source);
+    if (!mounted) return;
+    if (picked.error != null) return setState(() => _error = picked.error);
+    final video = picked.video;
+    if (video == null) return;
+    final upload = _upload = VideoUpload();
+    final body = _input.text.trim();
+    setState(() {
+      _sending = true;
+      _progress = 0;
+    });
+    final res = await upload.send(widget.conversationId, video, body, (p) {
+      if (mounted) setState(() => _progress = p);
+    });
+    if (!mounted) return;
+    _upload = null;
+    setState(() {
+      _sending = false;
+      _progress = null;
+      if (!res.ok && res.error != 'upload_cancelled') _error = res.error;
+    });
+    if (res.ok) {
+      HapticFeedback.mediumImpact();
+      if (body.isNotEmpty) _input.clear();
+    }
+  }
+
+  Future<void> _startRecording() async {
+    FocusScope.of(context).unfocus();
+    setState(() => _error = null);
+    final recorder = VoiceRecorder();
+    try {
+      if (!await recorder.start()) {
+        await recorder.dispose();
+        if (mounted) setState(() => _error = 'mic_denied');
+        return;
+      }
+    } catch (_) {
+      await recorder.dispose();
+      if (mounted) setState(() => _error = 'record_failed');
+      return;
+    }
+    HapticFeedback.mediumImpact();
+    setState(() {
+      _recorder = recorder;
+      _recElapsed = Duration.zero;
+    });
+    _recTick = Timer.periodic(const Duration(milliseconds: 250), (_) {
+      if (!mounted) return;
+      setState(() => _recElapsed = recorder.elapsed);
+      // Two minutes at most, as on the site: what was said is sent.
+      if (recorder.elapsed.inSeconds >= maxVoiceSeconds) {
+        _error = 'record_limit';
+        _stopRecording(send: true);
+      }
+    });
+  }
+
+  Future<void> _stopRecording({required bool send}) async {
+    final recorder = _recorder;
+    if (recorder == null) return;
+    _recTick?.cancel();
+    setState(() => _recorder = null);
+    final note = await recorder.stop(keep: send);
+    await recorder.dispose();
+    if (note != null && mounted) await _sent(sendVoice(widget.conversationId, note));
+  }
+
+  /// A long press on a message: copy, edit or delete one's own, report
+  /// someone else's.
+  Future<void> _menu(ChatMessage m) async {
+    if (m.deleted) return;
+    HapticFeedback.mediumImpact();
+    final mine = m.senderId == _me;
+    final copy = lq.GlassAlertAction(label: 'نسخ النص');
+    final edit = lq.GlassAlertAction(label: st('messages.edit'));
+    final delete = lq.GlassAlertAction(label: st('messages.delete'), destructive: true);
+    final report = lq.GlassAlertAction(label: st('report.open'), destructive: true);
+    final chosen = await lq.showGlassActionSheet(
+      context: context,
+      actions: [
+        if (m.body.isNotEmpty) copy,
+        if (mine && m.plain && m.body.isNotEmpty) edit,
+        if (mine) delete else report,
+        lq.GlassAlertAction(label: st('messages.cancel'), cancel: true),
+      ],
+    );
+    if (!mounted) return;
+    if (identical(chosen, copy)) {
+      await Clipboard.setData(ClipboardData(text: m.body));
+      if (mounted) showToast(context, 'نُسخ النص', tone: Tone.success);
+    } else if (identical(chosen, edit)) {
+      final text = await askInAlert(
+        context,
+        title: st('messages.edit'),
+        placeholder: st('messages.placeholder'),
+        initial: m.body,
+        saveLabel: st('messages.save'),
+        cancel: st('messages.cancel'),
+        maxLength: 4000,
+        required: true,
+      );
+      if (text == null || text == m.body) return;
+      try {
+        await Supabase.instance.client.rpc('edit_message', params: {'p_message_id': m.id, 'p_body': text});
+        if (mounted) setState(() => _messages = [for (final x in _messages ?? const <ChatMessage>[]) x.id == m.id ? x.edited(text) : x]);
+      } catch (e) {
+        if (mounted) setState(() => _error = dbCode(e));
+      }
+    } else if (identical(chosen, delete)) {
+      final ok = await confirmDialog(
+        context,
+        title: st('messages.deleteTitle'),
+        body: st('messages.deleteBody'),
+        confirm: st('messages.delete'),
+        cancel: st('messages.cancel'),
+        destructive: true,
+      );
+      if (!ok) return;
+      try {
+        await Supabase.instance.client.rpc('delete_message', params: {'p_message_id': m.id});
+        if (mounted) setState(() => _messages = [for (final x in _messages ?? const <ChatMessage>[]) x.id == m.id ? x.removed() : x]);
+      } catch (e) {
+        if (mounted) setState(() => _error = dbCode(e));
+      }
+    } else if (identical(chosen, report)) {
+      await openReport(context, 'message', '${m.id}');
+    }
   }
 
   Future<void> _load() async {
@@ -98,7 +299,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   Future<void> _onChange(PostgresChangePayload p) async {
     if (p.newRecord.isEmpty || p.newRecord['id'] == null) return;
     var m = ChatMessage.fromJson(p.newRecord);
-    if (m.imagePath != null && !m.deleted) m = (await signOne(m)).first;
+    if (!m.deleted && (m.imagePath != null || m.voicePath != null || m.videoPath != null)) m = (await signOne(m)).first;
     if (!mounted) return;
     setState(() {
       final list = [...?_messages];
@@ -187,13 +388,16 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                               decoration: BoxDecoration(color: c.surface2, borderRadius: BorderRadius.circular(999)),
                               child: T(formatDay(m.createdAt), size: 12, weight: FontWeight.w600, muted: true),
                             ),
-                          _Bubble(message: m, mine: mine, name: showName ? (_names[m.senderId] ?? st('messages.deletedUser')) : null),
+                          GestureDetector(
+                            onLongPress: () => _menu(m),
+                            child: ChatBubble(message: m, mine: mine, name: showName ? (_names[m.senderId] ?? st('messages.deletedUser')) : null),
+                          ),
                         ],
                       );
                     },
                   ),
           ),
-          if (_error != null && list != null) Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 8), child: Notice(errorText(_error))),
+          if (_error != null && list != null) Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 8), child: Notice(_problem(_error!))),
           _locked
               ? SafeArea(
                   top: false,
@@ -210,104 +414,188 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                     ),
                   ),
                 )
-              : _Composer(controller: _input, sending: _sending, onSend: _send, onAttach: () => showSoon(context, 'إرسال الصور والصوت والفيديو')),
+              : ChatComposer(
+                  controller: _input,
+                  sending: _sending,
+                  onSend: _send,
+                  onAttach: _attach,
+                  onRecord: _startRecording,
+                  recording: _recorder != null,
+                  elapsed: _recElapsed,
+                  onStopRecording: (send) => _stopRecording(send: send),
+                  progress: _progress,
+                  onCancelUpload: () => _upload?.cancel(),
+                ),
         ],
       ),
     );
   }
 }
 
-class _Composer extends StatelessWidget {
-  const _Composer({required this.controller, required this.sending, required this.onSend, required this.onAttach});
+/// The bar to write in: attach, the text, and send (or the microphone when
+/// there is no text); recording, it becomes the note's bar; a video on its
+/// way shows its progress. Glass, over the conversation.
+class ChatComposer extends StatelessWidget {
+  const ChatComposer({
+    super.key,
+    required this.controller,
+    required this.sending,
+    required this.onSend,
+    required this.onAttach,
+    required this.onRecord,
+    required this.recording,
+    required this.elapsed,
+    required this.onStopRecording,
+    required this.progress,
+    required this.onCancelUpload,
+  });
 
   final TextEditingController controller;
-  final bool sending;
-  final VoidCallback onSend, onAttach;
+  final bool sending, recording;
+  final VoidCallback onSend, onRecord, onCancelUpload;
+  final ValueChanged<BuildContext> onAttach;
+  final ValueChanged<bool> onStopRecording;
+  final Duration elapsed;
+  final double? progress;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final can = controller.text.trim().isNotEmpty && !sending;
-    return Container(
-      decoration: BoxDecoration(
-        color: c.bg,
-        border: Border(top: BorderSide(color: c.line)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              IconButton(
-                tooltip: 'إرفاق',
-                onPressed: onAttach,
-                icon: Icon(PhRegular.plusCircle, color: c.muted, size: 26),
-              ),
-              Expanded(
-                child: TextField(
-                  controller: controller,
-                  minLines: 1,
-                  maxLines: 5,
-                  maxLength: 4000,
-                  textInputAction: TextInputAction.newline,
-                  keyboardType: TextInputType.multiline,
-                  decoration: InputDecoration(
-                    hintText: st('messages.placeholder'),
-                    counterText: '',
-                    isDense: true,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(22),
-                      borderSide: BorderSide(color: c.line),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(22),
-                      borderSide: BorderSide(color: c.line),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(22),
-                      borderSide: BorderSide(color: c.pitch, width: 1.5),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 6),
-              Semantics(
-                button: true,
-                label: st('messages.send'),
-                child: Tap(
-                  onTap: can ? onSend : null,
-                  haptic: true,
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 180),
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(color: can ? c.accent : c.surface3, shape: BoxShape.circle),
-                    child: sending
-                        ? Padding(
-                            padding: const EdgeInsets.all(12),
-                            child: CircularProgressIndicator(strokeWidth: 2, color: c.accentInk),
-                          )
-                        // The arrow points the way the text runs (leftward in Arabic).
-                        : Transform.flip(
-                            flipX: Directionality.of(context) == TextDirection.rtl,
-                            child: Icon(PhFill.paperPlaneRight, size: 20, color: can ? c.accentInk : c.faint),
-                          ),
-                  ),
-                ),
-              ),
-            ],
+    final hasText = controller.text.trim().isNotEmpty;
+    Widget round({required IconData icon, required String label, required VoidCallback? onTap, Color? tint, Color? ink}) => Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: Tap(
+        onTap: onTap,
+        haptic: true,
+        child: SizedBox.square(
+          dimension: 44,
+          child: LiquidGlass(
+            radius: null,
+            tint: onTap == null ? null : tint,
+            tintStrength: 0.92,
+            interactive: onTap != null,
+            child: Center(child: Icon(icon, size: 21, color: onTap == null ? c.faint : (ink ?? c.ink))),
           ),
         ),
       ),
     );
+
+    Widget bar;
+    if (progress != null) {
+      bar = Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                T(
+                  '${st('messages.uploadingVideo')} · ${st('messages.uploadPercent', {'percent': (progress! * 100).round()})}',
+                  size: 13,
+                  weight: FontWeight.w600,
+                ),
+                const SizedBox(height: 6),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(3),
+                  child: LinearProgressIndicator(value: progress, minHeight: 5, backgroundColor: c.line, color: c.accentText),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          round(icon: PhBold.x, label: st('messages.cancel'), onTap: onCancelUpload),
+        ],
+      );
+    } else if (recording) {
+      bar = Row(
+        children: [
+          round(icon: PhBold.trash, label: st('messages.discardRecording'), onTap: () => onStopRecording(false), ink: c.danger),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Semantics(
+              liveRegion: true,
+              child: Row(
+                children: [
+                  Container(
+                    width: 10,
+                    height: 10,
+                    decoration: BoxDecoration(color: c.danger, shape: BoxShape.circle),
+                  ),
+                  const SizedBox(width: 8),
+                  T(st('messages.recording'), weight: FontWeight.w700),
+                  const SizedBox(width: 8),
+                  T('${elapsed.inMinutes}:${(elapsed.inSeconds % 60).toString().padLeft(2, '0')} / 2:00', muted: true),
+                ],
+              ),
+            ),
+          ),
+          Transform.flip(
+            flipX: Directionality.of(context) == TextDirection.rtl,
+            child: round(icon: PhFill.paperPlaneRight, label: st('messages.sendVoice'), onTap: () => onStopRecording(true), tint: c.accent, ink: c.accentInk),
+          ),
+        ],
+      );
+    } else {
+      bar = Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Builder(
+            builder: (source) => round(icon: PhBold.plus, label: st('messages.attach'), onTap: sending ? null : () => onAttach(source)),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: LiquidGlass(
+              radius: 22,
+              child: TextField(
+                controller: controller,
+                minLines: 1,
+                maxLines: 5,
+                maxLength: 4000,
+                textInputAction: TextInputAction.newline,
+                keyboardType: TextInputType.multiline,
+                decoration: InputDecoration(
+                  hintText: st('messages.placeholder'),
+                  counterText: '',
+                  isDense: true,
+                  filled: false,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          if (sending)
+            SizedBox.square(
+              dimension: 44,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: CircularProgressIndicator(strokeWidth: 2, color: c.accentText),
+              ),
+            )
+          else if (hasText)
+            // The arrow points the way the text runs (leftward in Arabic).
+            Transform.flip(
+              flipX: Directionality.of(context) == TextDirection.rtl,
+              child: round(icon: PhFill.paperPlaneRight, label: st('messages.send'), onTap: onSend, tint: c.accent, ink: c.accentInk),
+            )
+          else
+            round(icon: PhFill.microphone, label: st('messages.record'), onTap: onRecord, tint: c.accent, ink: c.accentInk),
+        ],
+      );
+    }
+    return SafeArea(
+      top: false,
+      child: Padding(padding: const EdgeInsets.fromLTRB(10, 6, 10, 8), child: bar),
+    );
   }
 }
 
-class _Bubble extends StatelessWidget {
-  const _Bubble({required this.message, required this.mine, this.name});
+class ChatBubble extends StatelessWidget {
+  const ChatBubble({super.key, required this.message, required this.mine, this.name});
 
   final ChatMessage message;
   final bool mine;
@@ -355,21 +643,30 @@ class _Bubble extends StatelessWidget {
           if (m.body.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: T(m.body)),
         ],
       );
-    } else if (m.voicePath != null || m.videoPath != null || m.hasLocation || m.call) {
-      final (icon, label) = m.voicePath != null
-          ? (PhFill.microphone, st('messages.voice'))
-          : m.videoPath != null
-          ? (PhFill.videoCamera, st('messages.video'))
-          : m.hasLocation
-          ? (PhFill.mapPin, st('messages.location'))
-          : (PhFill.phone, st('messages.call'));
-      content = Row(
-        mainAxisSize: MainAxisSize.min,
+    } else if (m.voicePath != null) {
+      content = m.voiceUrl != null ? VoiceNote(url: m.voiceUrl!, mine: mine) : _Label(icon: PhFill.microphone, text: st('messages.voice'));
+    } else if (m.videoPath != null) {
+      content = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 18, color: c.accentText),
-          const SizedBox(width: 6),
-          Flexible(child: T(m.body.isNotEmpty && m.videoPath != null ? m.body : label, weight: FontWeight.w600)),
+          m.videoUrl != null ? VideoThumb(url: m.videoUrl!, poster: m.posterUrl) : _Label(icon: PhFill.videoCamera, text: st('messages.video')),
+          if (m.body.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: T(m.body)),
         ],
+      );
+    } else if (m.hasLocation) {
+      content = Tap(
+        onTap: () => openDirections(m.lat!, m.lng!),
+        label: 'فتح الموقع في الخرائط',
+        child: _Label(icon: PhFill.mapPin, text: '${st('messages.location')} · افتح في الخرائط'),
+      );
+    } else if (m.call) {
+      content = _Label(
+        icon: PhFill.phone,
+        text: m.callOutcome == 'missed'
+            ? st('messages.callMissed')
+            : m.callOutcome == 'no_answer'
+            ? st('messages.callNoAnswer')
+            : st('messages.call'),
       );
     } else {
       content = SelectableText(
@@ -449,5 +746,23 @@ void _openImage(BuildContext context, String url) {
       ),
       transitionsBuilder: (_, anim, _, child) => FadeTransition(opacity: anim, child: child),
     ),
+  );
+}
+
+/// An attachment that can't show itself (yet): its icon and name.
+class _Label extends StatelessWidget {
+  const _Label({required this.icon, required this.text});
+
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Icon(icon, size: 18, color: context.colors.accentText),
+      const SizedBox(width: 6),
+      Flexible(child: T(text, weight: FontWeight.w600)),
+    ],
   );
 }

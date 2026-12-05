@@ -278,8 +278,9 @@ Future<String?> askInAlert(
   int maxLength = 300,
   bool required = false,
   bool destructive = false,
+  String initial = '',
 }) async {
-  final controller = TextEditingController();
+  final controller = TextEditingController(text: initial);
   try {
     while (true) {
       final save = lq.GlassAlertAction(label: saveLabel, destructive: destructive);

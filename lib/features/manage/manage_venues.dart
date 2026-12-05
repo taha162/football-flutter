@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/errors.dart';
+import '../../core/media.dart' show currentPosition;
 import '../../core/session.dart';
 import '../../core/texts.dart';
 import '../../core/theme.dart';
@@ -288,6 +289,28 @@ class _VenueFormState extends State<VenueForm> {
     super.dispose();
   }
 
+  bool _locating = false;
+  String? _locationProblem;
+
+  /// Standing at the venue: the phone's position fills the coordinates.
+  Future<void> _here() async {
+    setState(() {
+      _locating = true;
+      _locationProblem = null;
+    });
+    final spot = await currentPosition();
+    if (!mounted) return;
+    setState(() {
+      _locating = false;
+      if (spot.error != null) {
+        _locationProblem = spot.error == 'location_denied' ? 'اسمح للتطبيق بمعرفة موقعك من إعدادات الهاتف.' : st('messages.locationFailed');
+      } else {
+        _lat.text = spot.lat!.toStringAsFixed(6);
+        _lng.text = spot.lng!.toStringAsFixed(6);
+      }
+    });
+  }
+
   bool get _valid => _name.text.trim().length >= 2 && _city.isNotEmpty && (!widget.creating || _several || (int.tryParse(_price.text) ?? 0) > 0);
 
   int _n(String k) => int.tryParse(_numbers[k]!.text) ?? 0;
@@ -389,6 +412,17 @@ class _VenueFormState extends State<VenueForm> {
         ),
         const SizedBox(height: 4),
         T(st('venueForm.coordsHint'), muted: true, size: 12),
+        const SizedBox(height: 8),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: SmallButton(
+            icon: PhFill.navigationArrow,
+            label: _locating ? st('messages.locating') : 'أنا في الملعب الآن: موقعي الحالي',
+            busy: _locating,
+            onTap: _here,
+          ),
+        ),
+        if (_locationProblem != null) ...[const SizedBox(height: 6), T(_locationProblem!, size: 12, color: context.colors.danger)],
         gap,
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,

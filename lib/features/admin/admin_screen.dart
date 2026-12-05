@@ -8,7 +8,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/errors.dart';
 import '../../core/format.dart';
@@ -23,6 +22,7 @@ import '../../ui/form.dart';
 import '../../ui/glass.dart' show confirmDialog, isApple;
 import '../../ui/icons.dart';
 import '../../ui/kit.dart';
+import '../../ui/media_player.dart';
 
 String _a(String key, [Map<String, Object?> args = const {}]) => st('admin.$key', args);
 
@@ -470,24 +470,9 @@ class ReportCardState extends State<ReportCard> {
               ),
             ),
           ),
-        if (m?.voice != null || m?.video != null)
-          Wrap(
-            spacing: 8,
-            children: [
-              if (m?.voice != null)
-                SmallButton(
-                  icon: PhFill.microphone,
-                  label: _a('reportedVoice'),
-                  onTap: () => launchUrl(Uri.parse(m!.voice!), mode: LaunchMode.externalApplication),
-                ),
-              if (m?.video != null)
-                SmallButton(
-                  icon: PhFill.videoCamera,
-                  label: _a('reportedVideo'),
-                  onTap: () => launchUrl(Uri.parse(m!.video!), mode: LaunchMode.externalApplication),
-                ),
-            ],
-          ),
+        // The reported voice note or video, played here.
+        if (m?.voice != null) VoiceNote(url: m!.voice!),
+        if (m?.video != null) VideoThumb(url: m!.video!),
         Wrap(
           spacing: 8,
           runSpacing: 8,

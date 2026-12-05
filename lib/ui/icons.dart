@@ -30,7 +30,6 @@ abstract final class PhRegular {
   static const mapTrifold = IconData(0xe31a, fontFamily: 'Phosphor');
   static const money = IconData(0xe588, fontFamily: 'Phosphor');
   static const pencilSimple = IconData(0xe3b4, fontFamily: 'Phosphor');
-  static const plusCircle = IconData(0xe3d6, fontFamily: 'Phosphor');
   static const prohibit = IconData(0xe3de, fontFamily: 'Phosphor');
   static const signOut = IconData(0xe42a, fontFamily: 'Phosphor');
   static const slidersHorizontal = IconData(0xe434, fontFamily: 'Phosphor');
@@ -72,8 +71,10 @@ abstract final class PhFill {
   static const moon = IconData(0xe330, fontFamily: 'PhosphorFill');
   static const navigationArrow = IconData(0xeade, fontFamily: 'PhosphorFill');
   static const paperPlaneRight = IconData(0xe396, fontFamily: 'PhosphorFill');
+  static const pause = IconData(0xe39e, fontFamily: 'PhosphorFill');
   static const personSimpleRun = IconData(0xe730, fontFamily: 'PhosphorFill');
   static const phone = IconData(0xe3b8, fontFamily: 'PhosphorFill');
+  static const play = IconData(0xe3d0, fontFamily: 'PhosphorFill');
   static const plusCircle = IconData(0xe3d6, fontFamily: 'PhosphorFill');
   static const pushPin = IconData(0xe3e2, fontFamily: 'PhosphorFill');
   static const sealCheck = IconData(0xe606, fontFamily: 'PhosphorFill');

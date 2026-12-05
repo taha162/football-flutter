@@ -2,6 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>لتسجيل الرسائل الصوتية في المحادثات، ولصوت الفيديو الذي تصوّره لإرساله.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>لإرسال موقعك في محادثة عندما تطلب ذلك، ولتحديد موقع ملعبك عند إضافته.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>لتختار صورة لملفك أو لترسلها في المحادثات.</string>
 	<key>NSCameraUsageDescription</key>

@@ -1,0 +1,293 @@
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:video_player/video_player.dart';
+
+import '../core/theme.dart';
+import 'glass.dart';
+import 'icons.dart';
+import 'kit.dart';
+
+String _clock(Duration d) => '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
+
+/// A voice note: play or pause, how far along, and its length. The player
+/// is made on the first tap (a long chat holds many notes).
+class VoiceNote extends StatefulWidget {
+  const VoiceNote({super.key, required this.url, this.mine = false});
+
+  final String url;
+  final bool mine;
+
+  @override
+  State<VoiceNote> createState() => _VoiceNoteState();
+}
+
+class _VoiceNoteState extends State<VoiceNote> {
+  VideoPlayerController? _player;
+  bool _loading = false, _failed = false;
+
+  @override
+  void dispose() {
+    _player?.dispose();
+    super.dispose();
+  }
+
+  Future<void> _toggle() async {
+    HapticFeedback.selectionClick();
+    var p = _player;
+    if (p == null) {
+      setState(() => _loading = true);
+      p = VideoPlayerController.networkUrl(Uri.parse(widget.url), videoPlayerOptions: VideoPlayerOptions(mixWithOthers: false));
+      try {
+        await p.initialize();
+      } catch (_) {
+        await p.dispose();
+        if (mounted) {
+          setState(() {
+            _loading = false;
+            _failed = true;
+          });
+        }
+        return;
+      }
+      if (!mounted) return p.dispose();
+      p.addListener(() => mounted ? setState(() {}) : null);
+      setState(() {
+        _player = p;
+        _loading = false;
+      });
+    }
+    final v = p.value;
+    if (v.isPlaying) return p.pause();
+    if (v.duration > Duration.zero && v.position >= v.duration - const Duration(milliseconds: 200)) await p.seekTo(Duration.zero);
+    await p.play();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final v = _player?.value;
+    final playing = v?.isPlaying ?? false;
+    final total = v?.duration ?? Duration.zero;
+    final at = v?.position ?? Duration.zero;
+    final share = total > Duration.zero ? (at.inMilliseconds / total.inMilliseconds).clamp(0.0, 1.0) : 0.0;
+    return SizedBox(
+      width: 210,
+      child: Row(
+        children: [
+          Semantics(
+            button: true,
+            label: playing ? 'إيقاف مؤقت' : 'تشغيل الرسالة الصوتية',
+            excludeSemantics: true,
+            child: Tap(
+              onTap: _loading ? null : _toggle,
+              child: SizedBox.square(
+                dimension: 40,
+                child: LiquidGlass(
+                  radius: null,
+                  tint: c.accent,
+                  tintStrength: 0.92,
+                  interactive: true,
+                  child: Center(
+                    child: _loading
+                        ? SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2, color: c.accentInk))
+                        : Icon(_failed ? PhFill.warning : (playing ? PhFill.pause : PhFill.play), size: 18, color: c.accentInk),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Semantics(
+                  label: 'موضع التشغيل',
+                  value: '${(share * 100).round()}٪',
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(2),
+                    child: LinearProgressIndicator(value: share, minHeight: 4, backgroundColor: c.line, color: c.accentText),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                T(
+                  _failed ? 'تعذّر التشغيل' : (total == Duration.zero ? 'رسالة صوتية' : _clock(playing || at > Duration.zero ? at : total)),
+                  size: 11,
+                  muted: true,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A video in a chat: its still with a play button of glass; a tap opens it
+/// full screen.
+class VideoThumb extends StatelessWidget {
+  const VideoThumb({super.key, required this.url, this.poster});
+
+  final String url;
+  final String? poster;
+
+  @override
+  Widget build(BuildContext context) {
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    return Semantics(
+      button: true,
+      label: 'تشغيل الفيديو',
+      excludeSemantics: true,
+      child: Tap(
+        onTap: () => openVideo(context, url),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(14),
+          child: SizedBox(
+            width: 220,
+            height: 220,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                const ColoredBox(color: Colors.black),
+                if (poster != null)
+                  CachedNetworkImage(imageUrl: poster!, fit: BoxFit.cover, memCacheWidth: (220 * dpr).round(), errorWidget: (_, _, _) => const SizedBox()),
+                Center(
+                  child: SizedBox.square(
+                    dimension: 56,
+                    child: LiquidGlass(
+                      radius: null,
+                      onDark: true,
+                      child: const Center(child: Icon(PhFill.play, size: 26, color: Colors.white)),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A video full screen: play, pause, the time and where it is; a tap shows
+/// or hides the controls; close with the glass button or a swipe down.
+void openVideo(BuildContext context, String url) {
+  Navigator.of(context, rootNavigator: true).push(
+    PageRouteBuilder<void>(
+      opaque: true,
+      pageBuilder: (_, _, _) => _VideoScreen(url: url),
+      transitionsBuilder: (_, anim, _, child) => SlideTransition(
+        position: Tween(begin: const Offset(0, 1), end: Offset.zero).animate(CurvedAnimation(parent: anim, curve: Curves.easeOutCubic)),
+        child: child,
+      ),
+    ),
+  );
+}
+
+class _VideoScreen extends StatefulWidget {
+  const _VideoScreen({required this.url});
+
+  final String url;
+
+  @override
+  State<_VideoScreen> createState() => _VideoScreenState();
+}
+
+class _VideoScreenState extends State<_VideoScreen> {
+  late final VideoPlayerController _player = VideoPlayerController.networkUrl(Uri.parse(widget.url));
+  bool _controls = true, _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _player.addListener(() => mounted ? setState(() {}) : null);
+    _player.initialize().then((_) => _player.play(), onError: (_) => mounted ? setState(() => _failed = true) : null);
+  }
+
+  @override
+  void dispose() {
+    _player.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final v = _player.value;
+    final total = v.duration;
+    final share = total > Duration.zero ? (v.position.inMilliseconds / total.inMilliseconds).clamp(0.0, 1.0) : 0.0;
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => setState(() => _controls = !_controls),
+        onVerticalDragEnd: (d) {
+          if ((d.primaryVelocity ?? 0) > 300) Navigator.of(context).pop();
+        },
+        child: Stack(
+          children: [
+            Center(
+              child: _failed
+                  ? const T('تعذّر تشغيل الفيديو', color: Colors.white)
+                  : v.isInitialized
+                  ? AspectRatio(aspectRatio: v.aspectRatio, child: VideoPlayer(_player))
+                  : const CircularProgressIndicator.adaptive(),
+            ),
+            if (_controls) ...[
+              SafeArea(
+                child: Align(
+                  alignment: AlignmentDirectional.topStart,
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: GlassIconButton(icon: PhBold.x, label: 'إغلاق', onDark: true, onTap: () => Navigator.of(context).pop()),
+                  ),
+                ),
+              ),
+              if (v.isInitialized)
+                SafeArea(
+                  child: Align(
+                    alignment: Alignment.bottomCenter,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                      child: LiquidGlass(
+                        radius: 28,
+                        onDark: true,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          child: Row(
+                            children: [
+                              IconButton(
+                                tooltip: v.isPlaying ? 'إيقاف مؤقت' : 'تشغيل',
+                                onPressed: () => v.isPlaying ? _player.pause() : _player.play(),
+                                icon: Icon(v.isPlaying ? PhFill.pause : PhFill.play, color: Colors.white),
+                              ),
+                              Expanded(
+                                child: Directionality(
+                                  // Time runs left to right, as on every player.
+                                  textDirection: TextDirection.ltr,
+                                  child: Slider(
+                                    value: share,
+                                    activeColor: Colors.white,
+                                    inactiveColor: Colors.white24,
+                                    onChanged: (x) => _player.seekTo(total * x),
+                                  ),
+                                ),
+                              ),
+                              T('${_clock(v.position)} / ${_clock(total)}', size: 12, color: Colors.white),
+                              const SizedBox(width: 6),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
