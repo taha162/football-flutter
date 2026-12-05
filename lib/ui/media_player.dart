@@ -253,6 +253,7 @@ class _VideoScreenState extends State<_VideoScreen> {
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                       child: LiquidGlass(
                         radius: 28,
+                        backdrop: true,
                         onDark: true,
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),

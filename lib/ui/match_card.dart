@@ -98,11 +98,15 @@ class _Pill extends StatelessWidget {
 /// under it), a perforated tear line, then where, who is coming, how full,
 /// and the price.
 class MatchTicketCard extends StatelessWidget {
-  const MatchTicketCard({super.key, required this.match, this.faces = const [], this.onTap});
+  const MatchTicketCard({super.key, required this.match, this.faces = const [], this.onTap, this.tag});
 
   final MatchCard match;
   final List<Face> faces;
   final VoidCallback? onTap;
+
+  /// A word about the member's place in it (organiser, player), shown in
+  /// the title row so it never sits on top of anything.
+  final Widget? tag;
 
   @override
   Widget build(BuildContext context) {
@@ -166,6 +170,7 @@ class MatchTicketCard extends StatelessWidget {
                           Expanded(child: T(match.title, size: 16, weight: FontWeight.w700, maxLines: 1)),
                           const SizedBox(width: 8),
                           _Pill(formatLabel(match.format), bg: c.surface2, fg: c.muted, icon: PhFill.soccerBall),
+                          if (tag != null) ...[const SizedBox(width: 6), tag!],
                         ],
                       ),
                       if (match.place.isNotEmpty)

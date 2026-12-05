@@ -2,7 +2,6 @@ import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart' show HapticFeedback;
-import 'package:liquidum/liquidum.dart' as lq;
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -308,38 +307,36 @@ class PillTabs<V> extends StatelessWidget {
     final c = context.colors;
     return SizedBox(
       height: 44,
-      child: lq.GlassGroup(
-        child: ListView.separated(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(vertical: 1),
-          itemCount: tabs.length,
-          separatorBuilder: (_, _) => const SizedBox(width: 8),
-          itemBuilder: (context, i) {
-            final (key, label) = tabs[i];
-            final on = key == value;
-            return Semantics(
-              selected: on,
-              button: true,
-              child: Tap(
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  onChanged(key);
-                },
-                child: LiquidGlass(
-                  radius: null,
-                  tint: on ? c.ink : null,
-                  tintStrength: 0.9,
-                  interactive: true,
-                  child: Container(
-                    alignment: Alignment.center,
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: T(label, weight: FontWeight.w700, color: on ? c.bg : c.ink),
-                  ),
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(vertical: 1),
+        itemCount: tabs.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
+        itemBuilder: (context, i) {
+          final (key, label) = tabs[i];
+          final on = key == value;
+          return Semantics(
+            selected: on,
+            button: true,
+            child: Tap(
+              onTap: () {
+                HapticFeedback.selectionClick();
+                onChanged(key);
+              },
+              child: LiquidGlass(
+                radius: null,
+                tint: on ? c.ink : null,
+                tintStrength: 0.9,
+                interactive: true,
+                child: Container(
+                  alignment: Alignment.center,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: T(label, weight: FontWeight.w700, color: on ? c.bg : c.ink),
                 ),
               ),
-            );
-          },
-        ),
+            ),
+          );
+        },
       ),
     );
   }

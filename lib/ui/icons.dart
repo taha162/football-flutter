@@ -7,6 +7,11 @@ abstract final class PhRegular {
   static const arrowClockwise = IconData(0xe036, fontFamily: 'Phosphor');
   static const arrowRight = IconData(0xe06c, fontFamily: 'Phosphor');
   static const bell = IconData(0xe0ce, fontFamily: 'Phosphor');
+  static const bellSlash = IconData(0xe0d4, fontFamily: 'Phosphor');
+  static const calendarBlank = IconData(0xe10a, fontFamily: 'Phosphor');
+  static const pushPin = IconData(0xe3e2, fontFamily: 'Phosphor');
+  static const trash = IconData(0xe4a6, fontFamily: 'Phosphor');
+  static const usersThree = IconData(0xe68e, fontFamily: 'Phosphor');
   static const calendar = IconData(0xe108, fontFamily: 'Phosphor');
   static const calendarCheck = IconData(0xe712, fontFamily: 'Phosphor');
   static const caretDown = IconData(0xe136, fontFamily: 'Phosphor');
@@ -104,6 +109,7 @@ abstract final class PhFill {
 }
 
 abstract final class PhBold {
+  static const dotsThreeVertical = IconData(0xe206, fontFamily: 'PhosphorBold');
   static const arrowLeft = IconData(0xe058, fontFamily: 'PhosphorBold');
   static const calendar = IconData(0xe108, fontFamily: 'PhosphorBold');
   static const camera = IconData(0xe10e, fontFamily: 'PhosphorBold');

@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:liquidum/liquidum.dart' as lq;
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -17,6 +16,8 @@ import '../../core/session.dart';
 import '../../core/site_api.dart';
 import '../../core/texts.dart';
 import '../../core/theme.dart';
+import '../../core/unread.dart';
+import 'conversation_options.dart';
 import '../../data/models.dart';
 import '../../data/repository.dart';
 import '../../ui/kit.dart';
@@ -54,10 +55,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   String? get _me => ref.read(authProvider).userId;
 
+  late final UnreadCounts _unread;
+
   @override
   void initState() {
     super.initState();
     _input.addListener(() => setState(() {}));
+    _unread = ref.read(unreadProvider);
     _load();
     _channel = Supabase.instance.client
         .channel('chat:${widget.conversationId}')
@@ -73,6 +77,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   @override
   void dispose() {
+    // What was read here no longer counts on the Messages tab.
+    _unread.refresh();
     _input.dispose();
     _recTick?.cancel();
     _recorder?.stop(keep: false);
@@ -117,25 +123,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   Future<void> _attach(BuildContext source) async {
     FocusScope.of(context).unfocus();
-    final choices = [
-      (lq.GlassAlertAction(label: 'صورة من المعرض'), () => _sent(sendPicture(widget.conversationId, ImageSource.gallery))),
-      (lq.GlassAlertAction(label: 'التقاط صورة'), () => _sent(sendPicture(widget.conversationId, ImageSource.camera))),
-      (lq.GlassAlertAction(label: 'فيديو من المعرض'), () => _sendVideo(ImageSource.gallery)),
-      (lq.GlassAlertAction(label: 'تصوير فيديو'), () => _sendVideo(ImageSource.camera)),
-      (lq.GlassAlertAction(label: st('messages.shareLocation')), () => _sent(sendLocation(widget.conversationId))),
+    final choices = <(GlassAction, Future<void> Function())>[
+      (const GlassAction('صورة من المعرض', icon: PhFill.image), () => _sent(sendPicture(widget.conversationId, ImageSource.gallery))),
+      (const GlassAction('التقاط صورة', icon: PhFill.camera), () => _sent(sendPicture(widget.conversationId, ImageSource.camera))),
+      (const GlassAction('فيديو من المعرض', icon: PhFill.videoCamera), () => _sendVideo(ImageSource.gallery)),
+      (const GlassAction('تصوير فيديو', icon: PhFill.videoCamera), () => _sendVideo(ImageSource.camera)),
+      (GlassAction(st('messages.shareLocation'), icon: PhFill.mapPin), () => _sent(sendLocation(widget.conversationId))),
     ];
-    final chosen = await lq.showGlassActionSheet(
-      context: context,
-      title: st('messages.attach'),
-      actions: [
-        for (final c in choices) c.$1,
-        lq.GlassAlertAction(label: st('messages.cancel'), cancel: true),
-      ],
-      source: source,
-    );
-    for (final c in choices) {
-      if (identical(c.$1, chosen)) await c.$2();
-    }
+    final i = await showGlassOptions(context, title: st('messages.attach'), options: [for (final c in choices) c.$1]);
+    if (i != null) await choices[i].$2();
   }
 
   Future<void> _sendVideo(ImageSource source) async {
@@ -214,24 +210,21 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     if (m.deleted) return;
     HapticFeedback.mediumImpact();
     final mine = m.senderId == _me;
-    final copy = lq.GlassAlertAction(label: 'نسخ النص');
-    final edit = lq.GlassAlertAction(label: st('messages.edit'));
-    final delete = lq.GlassAlertAction(label: st('messages.delete'), destructive: true);
-    final report = lq.GlassAlertAction(label: st('report.open'), destructive: true);
-    final chosen = await lq.showGlassActionSheet(
-      context: context,
-      actions: [
-        if (m.body.isNotEmpty) copy,
-        if (mine && m.plain && m.body.isNotEmpty) edit,
-        if (mine) delete else report,
-        lq.GlassAlertAction(label: st('messages.cancel'), cancel: true),
-      ],
-    );
+    final options = <(String, GlassAction)>[
+      if (m.body.isNotEmpty) ('copy', const GlassAction('نسخ النص', icon: PhBold.copy)),
+      if (mine && m.plain && m.body.isNotEmpty) ('edit', GlassAction(st('messages.edit'), icon: PhBold.pencilSimple)),
+      if (mine)
+        ('delete', GlassAction(st('messages.delete'), destructive: true, icon: PhBold.trash))
+      else
+        ('report', GlassAction(st('report.open'), destructive: true, icon: PhBold.flag)),
+    ];
+    final picked = await showGlassOptions(context, options: [for (final o in options) o.$2]);
+    final chosen = picked == null ? null : options[picked].$1;
     if (!mounted) return;
-    if (identical(chosen, copy)) {
+    if (chosen == 'copy') {
       await Clipboard.setData(ClipboardData(text: m.body));
       if (mounted) showToast(context, 'نُسخ النص', tone: Tone.success);
-    } else if (identical(chosen, edit)) {
+    } else if (chosen == 'edit') {
       final text = await askInAlert(
         context,
         title: st('messages.edit'),
@@ -249,7 +242,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       } catch (e) {
         if (mounted) setState(() => _error = dbCode(e));
       }
-    } else if (identical(chosen, delete)) {
+    } else if (chosen == 'delete') {
       final ok = await confirmDialog(
         context,
         title: st('messages.deleteTitle'),
@@ -265,7 +258,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       } catch (e) {
         if (mounted) setState(() => _error = dbCode(e));
       }
-    } else if (identical(chosen, report)) {
+    } else if (chosen == 'report') {
       await openReport(context, 'message', '${m.id}');
     }
   }
@@ -284,13 +277,31 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       });
       _fetchNames(r.messages);
       // A direct conversation: a voice call with the other member from its header (as on the site).
-      if (r.kind == 'direct' && !r.locked) {
+      if (r.kind == 'direct') {
         final other = await otherMember(widget.conversationId, me);
         if (mounted && other != null) setState(() => _peer = CallPeer(id: other.id, name: other.name, avatarUrl: publicUrl('avatars', other.avatar)));
       }
     } catch (e) {
       if (mounted) setState(() => _error = dbCode(e));
     }
+  }
+
+  /// The conversation's options (pin, mute, nickname, block, delete for me).
+  Future<void> _options() async {
+    final me = _me;
+    if (me == null) return;
+    final prefs = await loadConversationPrefs(widget.conversationId, me);
+    if (!mounted) return;
+    final change = await showConversationOptions(
+      context,
+      conversationId: widget.conversationId,
+      kind: _kind,
+      title: widget.title ?? st('messages.untitled'),
+      prefs: prefs,
+      other: _peer == null ? null : (id: _peer!.id, name: _peer!.name),
+      inChat: true,
+    );
+    if (change == ConversationChange.cleared && mounted) Navigator.of(context).maybePop();
   }
 
   Future<void> _fetchNames(List<ChatMessage> list) async {
@@ -364,6 +375,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             IconButton(tooltip: st('calls.call'), icon: const Icon(PhFill.phone), onPressed: () => ref.read(callProvider).start(widget.conversationId, _peer!)),
           if (_kind == 'group')
             IconButton(tooltip: st('messages.groupInfo'), icon: const Icon(PhBold.info), onPressed: () => context.push('/group/${widget.conversationId}')),
+          IconButton(tooltip: 'خيارات المحادثة', icon: const Icon(PhBold.dotsThreeVertical), onPressed: _kind.isEmpty ? null : _options),
         ],
       ),
       body: Column(

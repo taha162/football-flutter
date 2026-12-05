@@ -14,6 +14,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleState, WidgetsBinding;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
@@ -22,6 +23,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../data/repository.dart' show publicUrl;
 import 'session.dart';
 import 'site_api.dart';
+import 'system_call.dart';
 
 SupabaseClient get _db => Supabase.instance.client;
 
@@ -59,6 +61,21 @@ CallNote noteFor(String message) => switch (message) {
 /// The call on this phone (one at a time), mounted once for the signed-in
 /// member so a call carries on while they move between screens.
 class CallEngine extends ChangeNotifier {
+  CallEngine({SystemCalls? system}) : _system = system {
+    _systemActions = system?.actions.listen(_onSystem);
+  }
+
+  /// The phone's own call screens (none on the web and in tests).
+  final SystemCalls? _system;
+  StreamSubscription<SystemCallAction>? _systemActions;
+
+  /// This call as the phone knows it (its CallKit / Telecom identity).
+  String? _systemId;
+  bool _systemAnswered = false;
+
+  @visibleForTesting
+  set debugSystemId(String id) => _systemId = id;
+
   CallPhase phase = CallPhase.idle;
   CallPeer? peer;
   bool ringing = false, muted = false, speaker = true, reconnecting = false, minimized = false;
@@ -135,6 +152,7 @@ class CallEngine extends ChangeNotifier {
   }
 
   void _finish(CallNote? why) {
+    _endSystem();
     final started = connectedAt;
     final seconds = started == null ? null : DateTime.now().difference(started).inSeconds;
     _teardown();
@@ -237,6 +255,12 @@ class CallEngine extends ChangeNotifier {
         _set(() => peer = CallPeer(id: caller, name: p?['display_name'] as String? ?? '', avatarUrl: publicUrl('avatars', p?['avatar_path'] as String?)));
       }
     } catch (_) {}
+    // Out of the app (or the screen locked): the phone's own ringing screen.
+    final system = _system;
+    if (system != null && _current(gen) && phase == CallPhase.incoming && WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+      _systemId = _callId;
+      unawaited(system.incoming(_callId!, name: peer?.name ?? '', avatarUrl: peer?.avatarUrl));
+    }
   }
 
   Future<void> _checkWaiting() async {
@@ -436,6 +460,8 @@ class CallEngine extends ChangeNotifier {
     });
     unawaited(HapticFeedback.mediumImpact());
     unawaited(Helper.setSpeakerphoneOn(speaker).catchError((_) {}));
+    final id = _systemId;
+    if (id != null) unawaited(_system?.connected(id));
   }
 
   void _failed(int gen) {
@@ -541,6 +567,7 @@ class CallEngine extends ChangeNotifier {
     _callId = callId;
     _role = 'caller';
     _set(() => ringing = true);
+    _showOngoing(callId);
     _ice = _iceFor(callId);
     _startHeartbeat(_heartbeat);
     _later(_ringTimeout, () {
@@ -563,6 +590,12 @@ class CallEngine extends ChangeNotifier {
     if (stream == null) {
       unawaited(_endOnServer(callId, 'decline'));
       return _finish(CallNote.micDenied);
+    }
+    // Answered on the phone's screen: that call carries on there. Answered
+    // in the app: its ringing screen goes, and the phone shows the call.
+    if (!_systemAnswered) {
+      _endSystem();
+      _showOngoing(SystemCalls.newId());
     }
     _local = stream;
     _ice = _iceFor(callId);
@@ -600,6 +633,57 @@ class CallEngine extends ChangeNotifier {
     for (final t in tracks) {
       t.enabled = !muted;
     }
+    final id = _systemId;
+    if (id != null) unawaited(_system?.mute(id, muted));
+  }
+
+  void _setMuted(bool value) {
+    if (value == muted) return;
+    final tracks = _local?.getAudioTracks() ?? const <MediaStreamTrack>[];
+    _set(() => muted = value);
+    for (final t in tracks) {
+      t.enabled = !value;
+    }
+  }
+
+  void _showOngoing(String id) {
+    final system = _system;
+    if (system == null) return;
+    _systemId = id;
+    unawaited(system.ongoing(id, name: peer?.name ?? '', avatarUrl: peer?.avatarUrl));
+  }
+
+  void _endSystem() {
+    final id = _systemId;
+    _systemId = null;
+    _systemAnswered = false;
+    if (id != null) unawaited(_system?.ended(id));
+  }
+
+  /// The member answered, declined, ended or muted on the phone's screen.
+  void _onSystem(SystemCallAction a) {
+    if (a.id != _systemId) return;
+    switch (a) {
+      case SystemAccept():
+        if (phase == CallPhase.incoming) {
+          _systemAnswered = true;
+          unawaited(accept());
+        }
+      case SystemDecline():
+        if (phase == CallPhase.incoming) {
+          _systemId = null;
+          decline();
+        }
+      case SystemEnd():
+        _systemId = null;
+        if (phase == CallPhase.incoming) {
+          decline();
+        } else if (phase != CallPhase.idle && phase != CallPhase.ended) {
+          hangUp();
+        }
+      case SystemMute(:final muted):
+        _setMuted(muted);
+    }
   }
 
   void toggleSpeaker() {
@@ -618,6 +702,7 @@ class CallEngine extends ChangeNotifier {
 
   @override
   void dispose() {
+    unawaited(_systemActions?.cancel());
     unwatch();
     _teardown();
     _disposed = true;
@@ -627,7 +712,7 @@ class CallEngine extends ChangeNotifier {
 
 /// The signed-in member's calls: a new engine for each member.
 final callProvider = ChangeNotifierProvider<CallEngine>((ref) {
-  final engine = CallEngine();
+  final engine = CallEngine(system: SystemCalls.forPlatform());
   final me = ref.watch(authProvider.select((a) => a.userId));
   if (me != null) engine.watch(me);
   return engine;

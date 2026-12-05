@@ -19,7 +19,7 @@ import '../../ui/glass_tab_bar.dart';
 import '../../ui/icons.dart';
 import '../../ui/kit.dart';
 import '../../ui/soon.dart';
-import '../notifications/notifications_screen.dart' show unreadNotificationsProvider;
+import '../../core/unread.dart';
 
 SupabaseClient get _db => Supabase.instance.client;
 
@@ -109,7 +109,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final p = ref.watch(authProvider.select((a) => a.profile));
-    final unread = ref.watch(unreadNotificationsProvider).value ?? 0;
+    final unread = ref.watch(unreadProvider.select((u) => u.notifications));
     final top = MediaQuery.paddingOf(context).top;
     final groups = <({String title, List<_Item> items})>[
       (
@@ -117,7 +117,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         items: [
           (icon: PhFill.soccerBall, label: st('myMatches.title'), route: '/my-matches', count: 0),
           (icon: PhFill.usersThree, label: 'فرقي', route: '/teams', count: 0),
-          (icon: PhFill.calendarCheck, label: st('bookings.title'), route: '/bookings', count: 0),
+          (icon: PhFill.calendarCheck, label: st('bookings.mineTitle'), route: '/bookings', count: 0),
           (icon: PhFill.trophy, label: 'البطولات', route: '/tournaments', count: 0),
           (icon: PhFill.sword, label: 'التحديات بين الفرق', route: '/opponents', count: 0),
           (icon: PhFill.megaphone, label: 'فرق تبحث عن لاعبين', route: '/recruitment', count: 0),
@@ -159,7 +159,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         edgeOffset: top,
         onRefresh: () async {
           ref.invalidate(_numbersProvider);
-          ref.invalidate(unreadNotificationsProvider);
+          refreshUnread(ref);
           await ref.read(authProvider).refreshProfile();
         },
         child: ListView(

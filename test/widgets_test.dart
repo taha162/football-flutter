@@ -112,9 +112,8 @@ void main() {
         ),
       ),
     );
-    // liquidum draws the bar's tabs twice (its lens magnifies a copy).
-    expect(find.text('3'), findsWidgets);
-    await tester.tap(find.text('الرسائل').first);
+    expect(find.text('3'), findsOneWidget);
+    await tester.tap(find.text('الرسائل'));
     await tester.pumpAndSettle();
     expect(chosen, 1);
   });

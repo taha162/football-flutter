@@ -73,6 +73,7 @@ class _KeyboardHelperState extends State<KeyboardHelper> {
                 },
                 child: LiquidGlass(
                   radius: null,
+                  backdrop: true,
                   interactive: true,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 9),

@@ -601,7 +601,7 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> {
     final rows = _rows;
     final now = DateTime.now();
     return FormPage(
-      title: st('bookings.title'),
+      title: st('bookings.mineTitle'),
       gap: 12,
       children: [
         if (_message != null) Notice(_message!.text, tone: _message!.tone),
