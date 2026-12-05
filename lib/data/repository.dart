@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../core/site_api.dart';
 import 'models.dart';
 
 SupabaseClient get _db => Supabase.instance.client;
@@ -230,6 +231,7 @@ Future<Map<String, String>> profileNames(List<String> ids) async {
 
 /// The code a failed database call carries (the functions raise named codes, as on the site).
 String dbCode(Object error) {
+  if (error is SiteError) return error.code;
   if (error is PostgrestException) {
     if (error.code == '42501') return 'forbidden';
     if (RegExp(r'^[a-z][a-z0-9_]{2,60}$').hasMatch(error.message)) return error.message;

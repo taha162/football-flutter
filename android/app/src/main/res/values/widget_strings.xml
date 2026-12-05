@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_next_match">مباراتك القادمة</string>
+    <string name="widget_empty">لا مباريات قادمة</string>
+    <string name="widget_find">اضغط للبحث عن مباراة</string>
+    <string name="widget_description">مباراتك القادمة: الوقت والملعب واللاعبون</string>
+</resources>

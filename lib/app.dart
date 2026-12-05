@@ -1,14 +1,20 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'core/home_widget_sync.dart';
 import 'core/session.dart';
 import 'core/theme.dart';
 import 'features/account/account_screens.dart';
+import 'features/admin/admin_screen.dart';
 import 'features/auth/account_flow.dart';
 import 'features/auth/sign_in_screen.dart';
 import 'features/groups/groups.dart';
 import 'features/home/home_screen.dart';
+import 'features/manage/manage_venues.dart';
+import 'features/manage/venue_dashboard.dart';
 import 'features/match/match_form.dart';
 import 'features/match/match_screen.dart';
 import 'features/match/my_matches.dart';
@@ -184,6 +190,28 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, s) => Readable(child: ManageTeamScreen(id: s.pathParameters['id']!)),
       ),
       GoRoute(
+        path: '/admin',
+        builder: (_, _) => const Readable(child: AdminScreen()),
+      ),
+      GoRoute(
+        path: '/admin/:section',
+        builder: (_, s) => Readable(child: AdminScreen(section: s.pathParameters['section'])),
+      ),
+      GoRoute(
+        path: '/manage',
+        builder: (_, _) => const Readable(child: ManageVenuesScreen()),
+      ),
+      GoRoute(
+        path: '/manage/venue-new',
+        builder: (_, _) => const Readable(child: NewVenueScreen()),
+      ),
+      GoRoute(
+        path: '/manage/venue/:id',
+        builder: (_, s) => Readable(
+          child: ManageVenueScreen(id: s.pathParameters['id']!, tab: s.extra as String?),
+        ),
+      ),
+      GoRoute(
         path: '/venue-review/:id',
         builder: (_, s) => Readable(
           child: VenueReviewScreen(venueId: s.pathParameters['id']!, bookingId: s.extra as String?),
@@ -258,11 +286,32 @@ class _Tabs extends StatelessWidget {
 }
 
 /// The app: Arabic, right to left, light or dark with the phone.
-class MalaabApp extends ConsumerWidget {
+class MalaabApp extends ConsumerStatefulWidget {
   const MalaabApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MalaabApp> createState() => _MalaabAppState();
+}
+
+class _MalaabAppState extends ConsumerState<MalaabApp> {
+  StreamSubscription<Uri?>? _widgetTaps;
+
+  @override
+  void initState() {
+    super.initState();
+    // A tap on the home-screen widget opens the match it shows (the sign-in
+    // redirect still applies to a member who has signed out).
+    _widgetTaps = listenToWidgetTaps((route) => ref.read(routerProvider).push(route));
+  }
+
+  @override
+  void dispose() {
+    _widgetTaps?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return MaterialApp.router(
       title: 'الملعب',
       debugShowCheckedModeBanner: false,

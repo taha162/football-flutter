@@ -69,7 +69,9 @@ void main() {
       expect(screenBuilt('/my-matches'), isTrue);
       expect(screenBuilt('/friends'), isTrue);
       expect(screenBuilt('/opponents'), isTrue);
-      expect(screenBuilt('/admin'), isFalse);
+      expect(screenBuilt('/admin'), isTrue);
+      expect(screenBuilt('/admin/nothing'), isFalse);
+      expect(screenBuilt('/manage'), isTrue);
       expect(screenBuilt('/tournament/$_id'), isTrue);
     });
 

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -16,12 +18,17 @@ import '../../ui/scoreboard.dart';
 import '../../ui/soon.dart';
 import '../../ui/venue_card.dart';
 import '../../ui/icons.dart';
+import '../../core/home_widget_sync.dart';
 
 final homeProvider = FutureProvider.autoDispose<HomeData>((ref) {
   final auth = ref.watch(authProvider);
   final id = auth.userId;
   if (id == null) throw StateError('signed out');
-  return loadHome(id, auth.profile?.cityId);
+  return loadHome(id, auth.profile?.cityId).then((data) {
+    // The home-screen widget shows the same next match as the scoreboard.
+    unawaited(syncHomeWidget(data.upcoming.isEmpty ? null : data.upcoming.first));
+    return data;
+  });
 });
 
 /// Good morning or evening, by Baghdad's clock.
