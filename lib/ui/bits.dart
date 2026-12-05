@@ -2,6 +2,7 @@ import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart' show HapticFeedback;
+import 'package:liquidum/liquidum.dart' as lq;
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -108,28 +109,32 @@ class SmallButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final (bg, ink) = switch (tone) {
+    final enabled = onTap != null && !busy;
+    final (tint, ink) = switch (tone) {
       ButtonTone.accent => (c.accent, c.accentInk),
-      ButtonTone.danger => (c.danger.withValues(alpha: 0.09), c.danger),
-      ButtonTone.plain => (c.surface2, c.ink),
+      ButtonTone.danger => (c.danger, c.danger),
+      ButtonTone.plain => (null, c.ink),
     };
+    final fg = enabled || busy ? ink : c.faint;
     return Tap(
-      onTap: busy ? null : onTap,
+      onTap: enabled ? onTap : null,
       depth: 0.95,
       label: label,
-      child: Opacity(
-        opacity: onTap == null ? 0.5 : 1,
+      child: LiquidGlass(
+        radius: null,
+        tint: enabled ? tint : null,
+        tintStrength: tone == ButtonTone.accent ? 0.85 : 0.14,
+        interactive: enabled,
         child: Container(
           constraints: const BoxConstraints(minHeight: 40),
           padding: const EdgeInsets.symmetric(horizontal: 14),
-          decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              busy ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: ink)) : Icon(icon, size: 16, color: ink),
+              busy ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: ink)) : Icon(icon, size: 16, color: fg),
               const SizedBox(width: 6),
               Flexible(
-                child: T(label, size: 13, weight: FontWeight.w700, color: ink, maxLines: 1),
+                child: T(label, size: 13, weight: FontWeight.w700, color: fg, maxLines: 1),
               ),
             ],
           ),
@@ -153,20 +158,19 @@ class WideButton extends StatelessWidget {
     return Tap(
       onTap: onTap,
       label: label,
-      child: Container(
-        height: 52,
-        decoration: BoxDecoration(
-          color: c.surface,
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: c.line),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, size: 20, color: c.accentText),
-            const SizedBox(width: 8),
-            Flexible(child: T(label, weight: FontWeight.w700, maxLines: 1)),
-          ],
+      child: LiquidGlass(
+        radius: null,
+        interactive: true,
+        child: SizedBox(
+          height: 52,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 20, color: c.accentText),
+              const SizedBox(width: 8),
+              Flexible(child: T(label, weight: FontWeight.w700, maxLines: 1)),
+            ],
+          ),
         ),
       ),
     );
@@ -221,7 +225,8 @@ Future<R?> showSheet<R>(BuildContext context, {required String title, required W
   ),
 );
 
-/// Asks for one piece of text (a reason, a note): returns it, or null when closed.
+/// Asks for one piece of text (a reason, a note) in an alert of Liquid
+/// Glass: returns it, or null when cancelled.
 Future<String?> askText(
   BuildContext context, {
   required String title,
@@ -230,45 +235,16 @@ Future<String?> askText(
   required String saveLabel,
   int maxLength = 300,
   bool required = false,
-}) {
-  final controller = TextEditingController();
-  return showSheet<String>(
-    context,
-    title: title,
-    builder: (context) {
-      final c = context.colors;
-      return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        child: StatefulBuilder(
-          builder: (context, set) => Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (hint != null) ...[T(hint, muted: true), const SizedBox(height: 12)],
-              TextField(
-                controller: controller,
-                autofocus: true,
-                maxLength: maxLength,
-                minLines: 2,
-                maxLines: 5,
-                onChanged: (_) => set(() {}),
-                decoration: InputDecoration(labelText: label),
-              ),
-              const SizedBox(height: 8),
-              PrimaryButton(
-                label: saveLabel,
-                onPressed: required && controller.text.trim().isEmpty ? null : () => Navigator.of(context).pop(controller.text.trim()),
-              ),
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: T(st('messages.cancel'), color: c.muted),
-              ),
-            ],
-          ),
-        ),
-      );
-    },
-  );
-}
+}) => askInAlert(
+  context,
+  title: title,
+  message: hint,
+  placeholder: label,
+  saveLabel: saveLabel,
+  cancel: st('messages.cancel'),
+  maxLength: maxLength,
+  required: required,
+);
 
 /// A row in a picking sheet.
 class SheetOption extends StatelessWidget {
@@ -331,36 +307,39 @@ class PillTabs<V> extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return SizedBox(
-      height: 42,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: tabs.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 8),
-        itemBuilder: (context, i) {
-          final (key, label) = tabs[i];
-          final on = key == value;
-          return Semantics(
-            selected: on,
-            button: true,
-            child: Tap(
-              onTap: () {
-                HapticFeedback.selectionClick();
-                onChanged(key);
-              },
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 160),
-                alignment: Alignment.center,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                decoration: BoxDecoration(
-                  color: on ? c.ink : c.surface,
-                  borderRadius: BorderRadius.circular(21),
-                  border: Border.all(color: on ? c.ink : c.line),
+      height: 44,
+      child: lq.GlassGroup(
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(vertical: 1),
+          itemCount: tabs.length,
+          separatorBuilder: (_, _) => const SizedBox(width: 8),
+          itemBuilder: (context, i) {
+            final (key, label) = tabs[i];
+            final on = key == value;
+            return Semantics(
+              selected: on,
+              button: true,
+              child: Tap(
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  onChanged(key);
+                },
+                child: LiquidGlass(
+                  radius: null,
+                  tint: on ? c.ink : null,
+                  tintStrength: 0.9,
+                  interactive: true,
+                  child: Container(
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: T(label, weight: FontWeight.w700, color: on ? c.bg : c.ink),
+                  ),
                 ),
-                child: T(label, weight: FontWeight.w700, color: on ? c.bg : c.ink),
               ),
-            ),
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }

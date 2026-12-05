@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/legacy.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'home_widget_sync.dart';
+import 'push.dart';
 import 'site_api.dart';
 
 SupabaseClient get _db => Supabase.instance.client;
@@ -169,6 +170,8 @@ class AuthState extends ChangeNotifier {
   Future<void> signOut() async {
     // The next match of whoever signed out leaves the home screen with them.
     unawaited(syncHomeWidget(null));
+    // This phone stops receiving their notifications (while the session can still say so).
+    await unregisterPush();
     try {
       await _db.auth.signOut();
     } catch (_) {

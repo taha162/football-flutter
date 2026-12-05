@@ -11,6 +11,7 @@ abstract final class PhRegular {
   static const calendarCheck = IconData(0xe712, fontFamily: 'Phosphor');
   static const caretDown = IconData(0xe136, fontFamily: 'Phosphor');
   static const caretLeft = IconData(0xe138, fontFamily: 'Phosphor');
+  static const caretUpDown = IconData(0xe140, fontFamily: 'Phosphor');
   static const chatsCircle = IconData(0xe17e, fontFamily: 'Phosphor');
   static const clock = IconData(0xe19a, fontFamily: 'Phosphor');
   static const copy = IconData(0xe1ca, fontFamily: 'Phosphor');
@@ -29,7 +30,6 @@ abstract final class PhRegular {
   static const mapTrifold = IconData(0xe31a, fontFamily: 'Phosphor');
   static const money = IconData(0xe588, fontFamily: 'Phosphor');
   static const pencilSimple = IconData(0xe3b4, fontFamily: 'Phosphor');
-  static const plusCircle = IconData(0xe3d6, fontFamily: 'Phosphor');
   static const prohibit = IconData(0xe3de, fontFamily: 'Phosphor');
   static const signOut = IconData(0xe42a, fontFamily: 'Phosphor');
   static const slidersHorizontal = IconData(0xe434, fontFamily: 'Phosphor');
@@ -52,6 +52,7 @@ abstract final class PhFill {
   static const clock = IconData(0xe19a, fontFamily: 'PhosphorFill');
   static const crown = IconData(0xe614, fontFamily: 'PhosphorFill');
   static const deviceMobile = IconData(0xe1e0, fontFamily: 'PhosphorFill');
+  static const ear = IconData(0xe70c, fontFamily: 'PhosphorFill');
   static const fileText = IconData(0xe23a, fontFamily: 'PhosphorFill');
   static const fileX = IconData(0xe23c, fontFamily: 'PhosphorFill');
   static const flag = IconData(0xe244, fontFamily: 'PhosphorFill');
@@ -60,24 +61,30 @@ abstract final class PhFill {
   static const house = IconData(0xe2c2, fontFamily: 'PhosphorFill');
   static const image = IconData(0xe2ca, fontFamily: 'PhosphorFill');
   static const images = IconData(0xe836, fontFamily: 'PhosphorFill');
+  static const info = IconData(0xe2ce, fontFamily: 'PhosphorFill');
   static const lightning = IconData(0xe2de, fontFamily: 'PhosphorFill');
   static const lock = IconData(0xe2fa, fontFamily: 'PhosphorFill');
   static const mapPin = IconData(0xe316, fontFamily: 'PhosphorFill');
   static const mapPinArea = IconData(0xee3a, fontFamily: 'PhosphorFill');
   static const megaphone = IconData(0xe324, fontFamily: 'PhosphorFill');
   static const microphone = IconData(0xe326, fontFamily: 'PhosphorFill');
+  static const microphoneSlash = IconData(0xe328, fontFamily: 'PhosphorFill');
   static const money = IconData(0xe588, fontFamily: 'PhosphorFill');
   static const moon = IconData(0xe330, fontFamily: 'PhosphorFill');
   static const navigationArrow = IconData(0xeade, fontFamily: 'PhosphorFill');
   static const paperPlaneRight = IconData(0xe396, fontFamily: 'PhosphorFill');
+  static const pause = IconData(0xe39e, fontFamily: 'PhosphorFill');
   static const personSimpleRun = IconData(0xe730, fontFamily: 'PhosphorFill');
   static const phone = IconData(0xe3b8, fontFamily: 'PhosphorFill');
+  static const phoneX = IconData(0xe3c4, fontFamily: 'PhosphorFill');
+  static const play = IconData(0xe3d0, fontFamily: 'PhosphorFill');
   static const plusCircle = IconData(0xe3d6, fontFamily: 'PhosphorFill');
   static const pushPin = IconData(0xe3e2, fontFamily: 'PhosphorFill');
   static const sealCheck = IconData(0xe606, fontFamily: 'PhosphorFill');
   static const shield = IconData(0xe40a, fontFamily: 'PhosphorFill');
   static const shieldCheck = IconData(0xe40c, fontFamily: 'PhosphorFill');
   static const soccerBall = IconData(0xe716, fontFamily: 'PhosphorFill');
+  static const speakerHigh = IconData(0xe44a, fontFamily: 'PhosphorFill');
   static const star = IconData(0xe46a, fontFamily: 'PhosphorFill');
   static const strategy = IconData(0xea3a, fontFamily: 'PhosphorFill');
   static const sun = IconData(0xe472, fontFamily: 'PhosphorFill');
@@ -92,6 +99,7 @@ abstract final class PhFill {
   static const users = IconData(0xe4d6, fontFamily: 'PhosphorFill');
   static const usersThree = IconData(0xe68e, fontFamily: 'PhosphorFill');
   static const videoCamera = IconData(0xe4da, fontFamily: 'PhosphorFill');
+  static const warning = IconData(0xe4e0, fontFamily: 'PhosphorFill');
   static const wifiSlash = IconData(0xe4f2, fontFamily: 'PhosphorFill');
 }
 

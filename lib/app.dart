@@ -5,11 +5,13 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'core/home_widget_sync.dart';
+import 'core/push.dart';
 import 'core/session.dart';
 import 'core/theme.dart';
 import 'features/account/account_screens.dart';
 import 'features/admin/admin_screen.dart';
 import 'features/auth/account_flow.dart';
+import 'features/calls/call_overlay.dart';
 import 'features/auth/sign_in_screen.dart';
 import 'features/groups/groups.dart';
 import 'features/home/home_screen.dart';
@@ -33,6 +35,7 @@ import 'features/venues/booking.dart';
 import 'features/venues/venue_screen.dart';
 import 'features/venues/venues_screen.dart';
 import 'ui/glass_tab_bar.dart';
+import 'ui/keyboard.dart';
 import 'ui/icons.dart';
 import 'ui/layout.dart';
 
@@ -302,6 +305,11 @@ class _MalaabAppState extends ConsumerState<MalaabApp> {
     // A tap on the home-screen widget opens the match it shows (the sign-in
     // redirect still applies to a member who has signed out).
     _widgetTaps = listenToWidgetTaps((route) => ref.read(routerProvider).push(route));
+    // A tapped notification opens its page.
+    listenToPushTaps((route) => ref.read(routerProvider).push(route));
+    // Signed in (now, or already when the app opens): this phone gets the
+    // member's notifications.
+    if (ref.read(authProvider).userId != null) registerForPush();
   }
 
   @override
@@ -312,6 +320,9 @@ class _MalaabAppState extends ConsumerState<MalaabApp> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(authProvider.select((a) => a.userId), (before, now) {
+      if (now != null && now != before) registerForPush();
+    });
     return MaterialApp.router(
       title: 'الملعب',
       debugShowCheckedModeBanner: false,
@@ -323,7 +334,25 @@ class _MalaabAppState extends ConsumerState<MalaabApp> {
       supportedLocales: const [Locale('ar')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       // Large system text is honoured, up to the point where pages would break.
-      builder: (context, child) => MediaQuery.withClampedTextScaling(maxScaleFactor: 1.35, child: child!),
+      builder: (context, child) {
+        // Liquid Glass follows the app's own light or dark (the setting in
+        // «الإعدادات»), not only the phone's; and every text, sheets and
+        // alerts included, is in the app's font.
+        final dark = Theme.of(context).brightness == Brightness.dark;
+        return MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 1.35,
+          child: MediaQuery(
+            data: MediaQuery.of(context).copyWith(platformBrightness: dark ? Brightness.dark : Brightness.light),
+            child: DefaultTextStyle.merge(
+              style: const TextStyle(fontFamily: Fonts.text),
+              // The call screen over every page (a call carries on as the member moves).
+              child: KeyboardHelper(
+                child: Stack(fit: StackFit.expand, children: [child!, const CallOverlay()]),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }

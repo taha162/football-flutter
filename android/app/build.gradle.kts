@@ -4,6 +4,35 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Notifications (FCM): the app's Firebase settings come from
+// google-services.json when it is here (the CI writes it from a secret).
+// Without it the app builds and runs, without notifications. Read here rather
+// than with Google's plugin, so the build doesn't depend on that plugin.
+val googleServices: Map<String, String>? =
+    file("google-services.json").takeIf { it.exists() }?.let { f ->
+        runCatching {
+            @Suppress("UNCHECKED_CAST")
+            val json = groovy.json.JsonSlurper().parse(f) as Map<String, Any?>
+            @Suppress("UNCHECKED_CAST")
+            val project = json["project_info"] as Map<String, Any?>
+            @Suppress("UNCHECKED_CAST")
+            val client = (json["client"] as List<Map<String, Any?>>).first { c ->
+                val info = c["client_info"] as Map<String, Any?>
+                (info["android_client_info"] as Map<String, Any?>)["package_name"] == "com.almalab.flutter"
+            }
+            @Suppress("UNCHECKED_CAST")
+            val key = ((client["api_key"] as List<Map<String, Any?>>).first())["current_key"] as String
+            @Suppress("UNCHECKED_CAST")
+            mapOf(
+                "google_app_id" to ((client["client_info"] as Map<String, Any?>)["mobilesdk_app_id"] as String),
+                "gcm_defaultSenderId" to (project["project_number"] as String),
+                "project_id" to (project["project_id"] as String),
+                "google_api_key" to key,
+                "google_storage_bucket" to ((project["storage_bucket"] as String?) ?: ""),
+            )
+        }.onFailure { logger.warn("google-services.json not used: ${it.message}") }.getOrNull()
+    }
+
 android {
     namespace = "com.almalab.al_malab"
     compileSdk = flutter.compileSdkVersion
@@ -27,6 +56,11 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        googleServices?.forEach { (name, value) -> resValue("string", name, value) }
+    }
+
+    buildFeatures {
+        resValues = true
     }
 
     buildTypes {
@@ -46,4 +80,10 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    // Notifications: the phone's FCM token and messages (the version the
+    // React Native app builds with).
+    implementation("com.google.firebase:firebase-messaging:25.0.1")
 }

@@ -15,8 +15,8 @@ import '../../ui/glass_tab_bar.dart';
 import '../../ui/kit.dart';
 import '../../ui/match_card.dart';
 import '../../ui/scoreboard.dart';
-import '../../ui/soon.dart';
 import '../../ui/venue_card.dart';
+import '../../ui/glass.dart';
 import '../../ui/icons.dart';
 import '../../core/home_widget_sync.dart';
 
@@ -153,8 +153,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               onTap: (q) => switch (q) {
                 0 => context.push('/new-match'),
                 1 => context.go('/matches'),
-                3 => context.go('/venues'),
-                _ => showSoon(context, _quick[q].label),
+                2 => context.push('/opponents'),
+                _ => context.go('/venues'),
               },
             ),
           ),
@@ -500,13 +500,15 @@ class _Pill extends StatelessWidget {
   Widget build(BuildContext context) => Tap(
     onTap: onTap,
     haptic: true,
-    child: Opacity(
-      opacity: onTap == null ? 0.5 : 1,
+    child: LiquidGlass(
+      radius: null,
+      tint: onTap == null ? null : bg,
+      tintStrength: 0.92,
+      interactive: onTap != null,
       child: Container(
         height: 42,
         alignment: Alignment.center,
-        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
-        child: T(label, weight: FontWeight.w700, color: fg),
+        child: T(label, weight: FontWeight.w700, color: onTap == null ? context.colors.faint : fg),
       ),
     ),
   );

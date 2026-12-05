@@ -697,12 +697,14 @@ class _DangerButton extends StatelessWidget {
       onTap: busy ? null : onTap,
       haptic: true,
       label: label,
-      child: Opacity(
-        opacity: onTap == null ? 0.5 : 1,
+      child: LiquidGlass(
+        radius: null,
+        tint: onTap == null ? c.lineStrong : c.danger,
+        tintStrength: 0.92,
+        interactive: onTap != null,
         child: Container(
           height: 54,
           alignment: Alignment.center,
-          decoration: BoxDecoration(color: c.danger, borderRadius: BorderRadius.circular(999)),
           child: busy
               ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
               : T(label, weight: FontWeight.w700, size: 16, color: Colors.white),

@@ -157,11 +157,15 @@ class ChatMessage {
     this.imagePath,
     this.voicePath,
     this.videoPath,
-    this.hasLocation = false,
-    this.call = false,
+    this.lat,
+    this.lng,
+    this.callOutcome,
     this.deleted = false,
     this.imageUrl,
     this.fullUrl,
+    this.voiceUrl,
+    this.videoUrl,
+    this.posterUrl,
   });
 
   factory ChatMessage.fromJson(Map<String, dynamic> j) => ChatMessage(
@@ -172,12 +176,14 @@ class ChatMessage {
     imagePath: j['image_path'] as String?,
     voicePath: j['voice_path'] as String?,
     videoPath: j['video_path'] as String?,
-    hasLocation: j['location_lat'] != null,
-    call: j['call_outcome'] != null,
+    lat: j['location_lat'] == null ? null : _num(j['location_lat']).toDouble(),
+    lng: j['location_lng'] == null ? null : _num(j['location_lng']).toDouble(),
+    callOutcome: j['call_outcome'] as String?,
     deleted: j['deleted_at'] != null,
   );
 
-  ChatMessage withImage(String? thumb, String? full) => ChatMessage(
+  /// The same message with its files' signed links.
+  ChatMessage withUrls({String? thumb, String? full, String? voice, String? video, String? poster}) => ChatMessage(
     id: id,
     senderId: senderId,
     body: body,
@@ -185,18 +191,54 @@ class ChatMessage {
     imagePath: imagePath,
     voicePath: voicePath,
     videoPath: videoPath,
-    hasLocation: hasLocation,
-    call: call,
+    lat: lat,
+    lng: lng,
+    callOutcome: callOutcome,
     deleted: deleted,
     imageUrl: thumb ?? full,
     fullUrl: full ?? thumb,
+    voiceUrl: voice,
+    videoUrl: video,
+    posterUrl: poster,
   );
 
   final int id;
-  final String? senderId, imagePath, voicePath, videoPath;
+  final String? senderId, imagePath, voicePath, videoPath, callOutcome;
+  final double? lat, lng;
 
   /// The small copy for the bubble, and the picture itself for the full view (signed links).
   final String? imageUrl, fullUrl;
+
+  /// A voice note's and a video's signed links, and the video's still.
+  final String? voiceUrl, videoUrl, posterUrl;
   final String body, createdAt;
-  final bool hasLocation, call, deleted;
+  final bool deleted;
+
+  bool get hasLocation => lat != null && lng != null;
+  bool get call => callOutcome != null;
+
+  /// The same message with new text (after editing it).
+  ChatMessage edited(String text) => ChatMessage(
+    id: id,
+    senderId: senderId,
+    body: text,
+    createdAt: createdAt,
+    imagePath: imagePath,
+    voicePath: voicePath,
+    videoPath: videoPath,
+    lat: lat,
+    lng: lng,
+    callOutcome: callOutcome,
+    imageUrl: imageUrl,
+    fullUrl: fullUrl,
+    voiceUrl: voiceUrl,
+    videoUrl: videoUrl,
+    posterUrl: posterUrl,
+  );
+
+  /// The same message, deleted (it shows as «رسالة محذوفة»).
+  ChatMessage removed() => ChatMessage(id: id, senderId: senderId, body: '', createdAt: createdAt, deleted: true);
+
+  /// Only text: what can be edited.
+  bool get plain => imagePath == null && voicePath == null && videoPath == null && !hasLocation && !call;
 }

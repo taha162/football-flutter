@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/calls.dart';
 import '../../core/errors.dart';
 import '../../core/format.dart';
 import '../../core/session.dart';
@@ -543,6 +544,17 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                         ],
                         Expanded(
                           child: _Action(icon: PhBold.chatCircle, label: st('player.message'), busy: _busy, onTap: () => _openChat(name)),
+                        ),
+                        const SizedBox(width: 10),
+                        // A voice call (their direct conversation is opened first).
+                        Expanded(
+                          child: _Action(
+                            icon: PhFill.phone,
+                            label: st('calls.call'),
+                            onTap: () => ref
+                                .read(callProvider)
+                                .start(null, CallPeer(id: widget.id, name: name, avatarUrl: publicUrl('avatars', p['avatar_path'] as String?))),
+                          ),
                         ),
                       ],
                     ),

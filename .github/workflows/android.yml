@@ -48,6 +48,18 @@ jobs:
         run: flutter analyze
       - name: Tests
         run: flutter test
+      - name: Notifications' settings (when the repository has them)
+        # The app's Firebase file, kept as a secret (never committed). Without
+        # it the APK builds and works, without notifications.
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+            echo "Notifications: on"
+          else
+            echo "Notifications: off (no GOOGLE_SERVICES_JSON secret)"
+          fi
       - name: APK
         env:
           SITE_URL: ${{ inputs.site_url }}

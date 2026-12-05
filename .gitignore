@@ -46,3 +46,7 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Firebase settings: a CI secret, never committed.
+/android/app/google-services.json
+/ios/Runner/GoogleService-Info.plist

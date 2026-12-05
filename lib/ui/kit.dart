@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/theme.dart';
+import 'glass.dart';
 
 /// Text in the app's font, with the weights the site uses.
 class T extends StatelessWidget {
@@ -167,20 +168,23 @@ class PrimaryButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final enabled = onPressed != null && !busy;
+    // A prominent button of glass: lime, nearly solid; grey while it can't
+    // be pressed (dimmed by colour: glass can't sit in an Opacity).
     return Tap(
       onTap: enabled ? onPressed : null,
       haptic: true,
       label: label,
-      child: AnimatedOpacity(
-        duration: const Duration(milliseconds: 160),
-        opacity: enabled || busy ? 1 : 0.5,
+      child: LiquidGlass(
+        radius: null,
+        tint: enabled || busy ? c.accent : c.lineStrong,
+        tintStrength: enabled || busy ? 0.92 : 0.5,
+        interactive: enabled,
         child: Container(
           height: 54,
           alignment: Alignment.center,
-          decoration: BoxDecoration(color: c.accent, borderRadius: BorderRadius.circular(999)),
           child: busy
               ? SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: c.accentInk))
-              : T(label, weight: FontWeight.w700, size: 16, color: c.accentInk),
+              : T(label, weight: FontWeight.w700, size: 16, color: enabled ? c.accentInk : c.muted),
         ),
       ),
     );
@@ -259,13 +263,12 @@ class _RiseState extends State<Rise> with SingleTickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     if (MediaQuery.of(context).disableAnimations) return widget.child;
-    final curve = CurvedAnimation(parent: _c, curve: Curves.easeOutCubic);
-    return FadeTransition(
-      opacity: curve,
-      child: SlideTransition(
-        position: Tween(begin: const Offset(0, 0.06), end: Offset.zero).animate(curve),
-        child: widget.child,
-      ),
+    // Slides and settles, without fading: Liquid Glass in the item reads
+    // the screen behind it and can't be drawn through a fade.
+    final curve = CurvedAnimation(parent: _c, curve: Curves.easeOutBack);
+    return SlideTransition(
+      position: Tween(begin: const Offset(0, 0.08), end: Offset.zero).animate(curve),
+      child: ScaleTransition(scale: Tween(begin: 0.97, end: 1.0).animate(curve), child: widget.child),
     );
   }
 }
@@ -281,7 +284,8 @@ class EmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Padding(
+    // Scrolls when there isn't room (a small phone with the keyboard up).
+    return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 48),
       child: Column(
         mainAxisSize: MainAxisSize.min,

@@ -19,6 +19,9 @@ class RemoteConfig {
 
   static const _key = 'malaab.config';
 
+  /// The public key of the last config loaded (storage uploads send it).
+  static String? publicKey;
+
   static Future<RemoteConfig?> load() async {
     final prefs = await SharedPreferences.getInstance();
     try {
@@ -29,6 +32,7 @@ class RemoteConfig {
         final key = json['supabaseAnonKey'] as String?;
         if (url != null && url.isNotEmpty && key != null && key.isNotEmpty) {
           await prefs.setString(_key, res.body);
+          publicKey = key;
           return RemoteConfig(supabaseUrl: url, supabaseAnonKey: key);
         }
       }
@@ -38,6 +42,7 @@ class RemoteConfig {
     final saved = prefs.getString(_key);
     if (saved == null) return null;
     final json = jsonDecode(saved) as Map<String, dynamic>;
-    return RemoteConfig(supabaseUrl: json['supabaseUrl'] as String, supabaseAnonKey: json['supabaseAnonKey'] as String);
+    publicKey = json['supabaseAnonKey'] as String;
+    return RemoteConfig(supabaseUrl: json['supabaseUrl'] as String, supabaseAnonKey: publicKey!);
   }
 }

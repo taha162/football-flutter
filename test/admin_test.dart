@@ -119,6 +119,7 @@ void main() {
       }
     }
     // A moderator: no members, promotions, audit or settings.
+    await tester.pumpWidget(const SizedBox());
     await tester.pumpWidget(_app(const AdminScreen(section: 'users'), const ['moderator']));
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.text(st('admin.nav.audit')), findsNothing);

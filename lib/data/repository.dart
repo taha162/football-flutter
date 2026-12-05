@@ -178,20 +178,58 @@ Future<({List<Conversation> rows, Map<String, Face> others})> myConversations(St
   return (rows: rows, others: others);
 }
 
-String _thumbOf(String path) => '${path.replaceFirst(RegExp(r'\.[a-z0-9]+$', caseSensitive: false), '')}.thumb.jpg';
+String _withoutExtension(String path) => path.replaceFirst(RegExp(r'\.[a-z0-9]+$', caseSensitive: false), '');
+String _thumbOf(String path) => '${_withoutExtension(path)}.thumb.jpg';
+String _posterOf(String path) => '${_withoutExtension(path)}.poster.jpg';
 
-/// Pictures are private: signed links for an hour, made with the member's
-/// own session (the storage rules let only the conversation's members sign).
-Future<List<ChatMessage>> _signPictures(List<ChatMessage> list) async {
-  final paths = [
+Future<Map<String, String>> _sign(String bucket, List<String> paths) async {
+  if (paths.isEmpty) return const {};
+  try {
+    final signed = await _db.storage.from(bucket).createSignedUrlsResult(paths, 3600);
+    return {for (final s in signed.whereType<SignedUrlSuccess>()) s.path: s.signedUrl};
+  } catch (_) {
+    return const {};
+  }
+}
+
+/// The files are private: signed links for an hour, made with the member's
+/// own session (the storage rules let only the conversation's members sign
+/// them). Pictures show their small copy when there is one; videos their
+/// still. A file sent before small copies existed has none: only what
+/// exists is signed.
+Future<List<ChatMessage>> _signFiles(List<ChatMessage> list) async {
+  final live = [
     for (final m in list)
-      if (!m.deleted && m.imagePath != null) ...[_thumbOf(m.imagePath!), m.imagePath!],
+      if (!m.deleted) m,
   ];
-  if (paths.isEmpty) return list;
-  // A picture sent before small copies existed has none: only what exists is signed.
-  final signed = await _db.storage.from('message-images').createSignedUrlsResult(paths, 3600);
-  final byPath = {for (final s in signed.whereType<SignedUrlSuccess>()) s.path: s.signedUrl};
-  return [for (final m in list) m.imagePath == null || m.deleted ? m : m.withImage(byPath[_thumbOf(m.imagePath!)], byPath[m.imagePath!])];
+  final r = await Future.wait([
+    _sign('message-images', [
+      for (final m in live)
+        if (m.imagePath != null) ...[_thumbOf(m.imagePath!), m.imagePath!],
+    ]),
+    _sign('message-voice', [
+      for (final m in live)
+        if (m.voicePath != null) m.voicePath!,
+    ]),
+    _sign('message-videos', [
+      for (final m in live)
+        if (m.videoPath != null) ...[m.videoPath!, _posterOf(m.videoPath!)],
+    ]),
+  ]);
+  final (pictures, voices, videos) = (r[0], r[1], r[2]);
+  return [
+    for (final m in list)
+      if (m.deleted || (m.imagePath == null && m.voicePath == null && m.videoPath == null))
+        m
+      else
+        m.withUrls(
+          thumb: m.imagePath == null ? null : pictures[_thumbOf(m.imagePath!)],
+          full: m.imagePath == null ? null : pictures[m.imagePath!],
+          voice: m.voicePath == null ? null : voices[m.voicePath!],
+          video: m.videoPath == null ? null : videos[m.videoPath!],
+          poster: m.videoPath == null ? null : videos[_posterOf(m.videoPath!)],
+        ),
+  ];
 }
 
 /// The latest page of a conversation (newest first), without what the
@@ -203,12 +241,29 @@ Future<({List<ChatMessage> messages, bool group, bool locked, String kind})> loa
   final cleared = pref?['cleared_at'] as String?;
   if (cleared != null) q = q.gt('created_at', cleared);
   final data = await q.order('id', ascending: false).limit(50);
-  final messages = await _signPictures(_rows(data).map(ChatMessage.fromJson).toList());
+  final messages = await _signFiles(_rows(data).map(ChatMessage.fromJson).toList());
   await markRead(conversationId);
   return (messages: messages, group: conv?['kind'] != 'direct', locked: conv?['is_locked'] == true, kind: conv?['kind'] as String? ?? '');
 }
 
-Future<List<ChatMessage>> signOne(ChatMessage m) => _signPictures([m]);
+Future<List<ChatMessage>> signOne(ChatMessage m) => _signFiles([m]);
+
+/// The other member of a direct conversation (to call them from its header).
+Future<({String id, String name, String? avatar})?> otherMember(String conversationId, String me) async {
+  try {
+    final r = await _db
+        .from('conversation_members')
+        .select('user_id, profile:profiles(display_name, avatar_path)')
+        .eq('conversation_id', conversationId)
+        .neq('user_id', me)
+        .maybeSingle();
+    if (r == null) return null;
+    final p = r['profile'] as Map?;
+    return (id: r['user_id'] as String, name: p?['display_name'] as String? ?? '', avatar: p?['avatar_path'] as String?);
+  } catch (_) {
+    return null;
+  }
+}
 
 Future<void> markRead(String conversationId) async {
   try {

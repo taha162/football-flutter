@@ -1,5 +1,6 @@
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPicker;
 import 'package:flutter/services.dart';
+import 'package:liquidum/liquidum.dart' as lq;
 import 'package:material_ui/material_ui.dart';
 
 import '../core/theme.dart';
@@ -101,9 +102,9 @@ class _FieldState extends State<Field> {
   }
 }
 
-/// Two or three choices side by side, the chosen one raised on a sliding
-/// pill (as iOS's segmented control).
-class Segmented<V> extends StatelessWidget {
+/// Two or three choices side by side: iOS 26's segmented control of
+/// Liquid Glass, whose selection lifts into a lens under the finger.
+class Segmented<V extends Object> extends StatelessWidget {
   const Segmented({super.key, required this.options, required this.value, required this.onChanged});
 
   final List<(V, String)> options;
@@ -113,68 +114,23 @@ class Segmented<V> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final reduce = MediaQuery.of(context).disableAnimations;
-    final index = options.indexWhere((o) => o.$1 == value);
-    return Container(
-      height: 50,
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: c.surface2,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: c.line),
-      ),
-      child: LayoutBuilder(
-        builder: (context, box) {
-          final w = box.maxWidth / options.length;
-          return Stack(
-            children: [
-              AnimatedPositionedDirectional(
-                duration: reduce ? Duration.zero : const Duration(milliseconds: 260),
-                curve: Curves.easeOutCubic,
-                start: index * w,
-                top: 0,
-                bottom: 0,
-                width: w,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    // Raised: white in light mode, a lighter green-grey in dark.
-                    color: c.dark ? c.surface3 : c.surface,
-                    borderRadius: BorderRadius.circular(12),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: c.dark ? 0.3 : 0.08),
-                        blurRadius: 8,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
-                  ),
-                ),
+    return SizedBox(
+      width: double.infinity,
+      child: lq.GlassSegmentedControl<V>(
+        children: {
+          for (final (v, label) in options)
+            v: Semantics(
+              selected: v == value,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: T(label, weight: v == value ? FontWeight.w700 : FontWeight.w600, color: c.ink, maxLines: 1),
               ),
-              Row(
-                children: [
-                  for (final (v, label) in options)
-                    Expanded(
-                      child: Semantics(
-                        selected: v == value,
-                        button: true,
-                        label: label,
-                        excludeSemantics: true,
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: () {
-                            if (v != value) HapticFeedback.selectionClick();
-                            onChanged(v);
-                          },
-                          child: Center(
-                            child: T(label, weight: v == value ? FontWeight.w700 : FontWeight.w600, color: v == value ? c.ink : c.muted, maxLines: 1),
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ],
-          );
+            ),
+        },
+        groupValue: value,
+        onValueChanged: (v) {
+          if (v != value) HapticFeedback.selectionClick();
+          onChanged(v);
         },
       ),
     );
@@ -193,54 +149,58 @@ class Choice<V> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: [
-        for (final (v, label) in options)
-          Builder(
-            builder: (context) {
-              final on = selected.contains(v);
-              return Semantics(
-                selected: on,
-                button: true,
-                label: label,
-                excludeSemantics: true,
-                child: Tap(
-                  depth: 0.94,
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    if (multiple) {
-                      onChanged(on ? ({...selected}..remove(v)) : {...selected, v});
-                    } else {
-                      onChanged({v});
-                    }
-                  },
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 160),
-                    constraints: const BoxConstraints(minHeight: 42),
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: on ? c.accent : c.surface,
-                      // Rounded rather than a pill: a long label may take two lines on a small phone.
-                      borderRadius: BorderRadius.circular(21),
-                      border: Border.all(color: on ? c.accent : c.lineStrong),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (on) ...[Icon(PhBold.check, size: 15, color: c.accentInk), const SizedBox(width: 6)],
-                        Flexible(
-                          child: T(label, weight: FontWeight.w600, color: on ? c.accentInk : c.ink, maxLines: 2),
+    // One glass for all the chips: drawn in one pass.
+    return lq.GlassGroup(
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final (v, label) in options)
+            Builder(
+              builder: (context) {
+                final on = selected.contains(v);
+                return Semantics(
+                  selected: on,
+                  button: true,
+                  label: label,
+                  excludeSemantics: true,
+                  child: Tap(
+                    depth: 0.94,
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      if (multiple) {
+                        onChanged(on ? ({...selected}..remove(v)) : {...selected, v});
+                      } else {
+                        onChanged({v});
+                      }
+                    },
+                    // Glass: lime when chosen. Rounded rather than a pill: a
+                    // long label may take two lines on a small phone.
+                    child: LiquidGlass(
+                      radius: 21,
+                      tint: on ? c.accent : null,
+                      tintStrength: 0.9,
+                      interactive: true,
+                      child: Container(
+                        constraints: const BoxConstraints(minHeight: 42),
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (on) ...[Icon(PhBold.check, size: 15, color: c.accentInk), const SizedBox(width: 6)],
+                            Flexible(
+                              child: T(label, weight: FontWeight.w600, color: on ? c.accentInk : c.ink, maxLines: 2),
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
                   ),
-                ),
-              );
-            },
-          ),
-      ],
+                );
+              },
+            ),
+        ],
+      ),
     );
   }
 }
@@ -276,7 +236,7 @@ class SwitchRow extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 12),
-            Switch.adaptive(
+            lq.GlassSwitch(
               value: value,
               onChanged: onChanged == null
                   ? null
@@ -284,7 +244,7 @@ class SwitchRow extends StatelessWidget {
                       HapticFeedback.selectionClick();
                       onChanged!(v);
                     },
-              activeTrackColor: isApple(context) ? c.success : c.pitch,
+              activeColor: c.success,
             ),
           ],
         ),
@@ -364,15 +324,26 @@ class Select<V> extends StatelessWidget {
 
   String get _shown => options.where((o) => o.$1 == value).map((o) => o.$2).firstOrNull ?? 'اختر';
 
+  /// Lists this short open as a popover of glass by the field, as iOS 26's
+  /// pull-down menus; longer ones as a sheet.
+  static const _popoverMax = 8;
+
   Future<void> _open(BuildContext context) async {
     FocusScope.of(context).unfocus();
-    if (wheel && isApple(context)) {
-      var index = options.indexWhere((o) => o.$1 == value).clamp(0, options.length - 1);
+    if (wheel) {
+      final index = options.indexWhere((o) => o.$1 == value).clamp(0, options.length - 1);
       final picked = await showGlassSheet<int>(
         context,
         builder: (context) => _Wheel(title: label, labels: [for (final o in options) o.$2], start: index, onDone: (i) => Navigator.pop(context, i)),
       );
       if (picked != null) onChanged(options[picked].$1);
+      return;
+    }
+    if (options.length <= _popoverMax) {
+      final actions = [for (final (v, text) in options) lq.GlassAlertAction(label: v == value ? '✓  $text' : text)];
+      final chosen = await lq.showGlassActionSheet(context: context, title: label, actions: actions, source: context);
+      final i = chosen == null ? -1 : actions.indexWhere((a) => identical(a, chosen));
+      if (i >= 0) onChanged(options[i].$1);
       return;
     }
     final picked = await showGlassSheet<V>(
@@ -396,7 +367,7 @@ class Select<V> extends StatelessWidget {
                     ListTile(
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                       selected: v == value,
-                      selectedTileColor: c.accent.withValues(alpha: 0.15),
+                      selectedTileColor: c.accent.withValues(alpha: 0.2),
                       selectedColor: c.ink,
                       title: T(text, size: 16, weight: FontWeight.w600),
                       trailing: v == value ? Icon(PhBold.check, color: c.accentText) : null,
@@ -426,22 +397,24 @@ class Select<V> extends StatelessWidget {
           button: true,
           label: '$label: $_shown',
           excludeSemantics: true,
-          child: Tap(
-            depth: 0.98,
-            onTap: () => _open(context),
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 52),
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              decoration: BoxDecoration(
-                color: c.surface,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: c.lineStrong),
-              ),
-              child: Row(
-                children: [
-                  Expanded(child: T(_shown, size: 16, maxLines: 1)),
-                  Icon(PhRegular.caretDown, size: 16, color: c.muted),
-                ],
+          // A Builder: the popover points at this field.
+          child: Builder(
+            builder: (field) => Tap(
+              depth: 0.98,
+              onTap: () => _open(field),
+              child: LiquidGlass(
+                radius: 18,
+                interactive: true,
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 52),
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Row(
+                    children: [
+                      Expanded(child: T(_shown, size: 16, maxLines: 1)),
+                      Icon(PhRegular.caretUpDown, size: 16, color: c.muted),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
