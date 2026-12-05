@@ -46,6 +46,8 @@ jobs:
         run: |
           OUT="$RUNNER_TEMP/ipa"
           mkdir -p "$OUT/Payload"
+          # The home-screen widget travels inside the app.
+          test -f build/ios/iphoneos/Runner.app/PlugIns/NextMatchWidget.appex/NextMatchWidget || { echo "::error::The widget extension is missing from the app"; exit 1; }
           cp -R build/ios/iphoneos/Runner.app "$OUT/Payload/"
           (cd "$OUT" && zip -qry al-malab-flutter.ipa Payload)
           ls -lh "$OUT/al-malab-flutter.ipa"
