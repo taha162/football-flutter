@@ -21,15 +21,18 @@ Future<XFile?> pickPicture(ImageSource source, {double max = 1600}) async {
 
 /// Sends a form with one file to the site's app endpoints, as the signed-in
 /// member (the site checks the picture itself, as for its own pages).
-Future<SiteResult> siteUpload(String path, {required String field, required XFile file, Map<String, String> fields = const {}}) async {
+Future<SiteResult> siteUpload(String path, {required String field, XFile? file, Map<String, String> fields = const {}}) async {
   try {
     final req = http.MultipartRequest('POST', Uri.parse('$siteUrl$path'))
       ..headers['Accept'] = 'application/json'
       ..fields.addAll(fields);
     final token = Supabase.instance.client.auth.currentSession?.accessToken;
     if (token != null) req.headers['Authorization'] = 'Bearer $token';
-    final name = file.name.isEmpty ? '$field.jpg' : file.name;
-    req.files.add(http.MultipartFile.fromBytes(field, await file.readAsBytes(), filename: name));
+    // No file: a request that only carries fields (removing a picture).
+    if (file != null) {
+      final name = file.name.isEmpty ? '$field.jpg' : file.name;
+      req.files.add(http.MultipartFile.fromBytes(field, await file.readAsBytes(), filename: name));
+    }
     final res = await http.Response.fromStream(await req.send().timeout(const Duration(seconds: 60)));
     final json = res.body.isEmpty ? <String, dynamic>{} : jsonDecode(res.body) as Map<String, dynamic>;
     return SiteResult(json, error: json['error'] as String? ?? (res.statusCode >= 400 ? 'upload_failed' : null));

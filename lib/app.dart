@@ -7,6 +7,7 @@ import 'core/theme.dart';
 import 'features/account/account_screens.dart';
 import 'features/auth/account_flow.dart';
 import 'features/auth/sign_in_screen.dart';
+import 'features/groups/groups.dart';
 import 'features/home/home_screen.dart';
 import 'features/match/match_form.dart';
 import 'features/match/match_screen.dart';
@@ -17,6 +18,8 @@ import 'features/messages/messages_screen.dart';
 import 'features/notifications/notifications_screen.dart';
 import 'features/people/people.dart';
 import 'features/profile/profile_screen.dart';
+import 'features/teams/opponents.dart';
+import 'features/teams/recruitment.dart';
 import 'features/teams/teams.dart';
 import 'features/venues/booking.dart';
 import 'features/venues/venue_screen.dart';
@@ -128,6 +131,27 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/teams',
         builder: (_, _) => const Readable(child: TeamsScreen()),
+      ),
+      GoRoute(
+        path: '/recruitment',
+        builder: (_, _) => const Readable(child: RecruitmentScreen()),
+      ),
+      GoRoute(
+        path: '/opponents',
+        builder: (_, s) {
+          final x = s.extra is Map ? s.extra! as Map : const {};
+          return Readable(
+            child: OpponentsScreen(teamId: x['team'] as String?, targetId: x['target'] as String?),
+          );
+        },
+      ),
+      GoRoute(
+        path: '/group-new',
+        builder: (_, _) => const Readable(child: NewGroupScreen()),
+      ),
+      GoRoute(
+        path: '/group/:id',
+        builder: (_, s) => Readable(child: GroupInfoScreen(id: s.pathParameters['id']!)),
       ),
       GoRoute(
         path: '/team-new',

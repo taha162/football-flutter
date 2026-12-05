@@ -195,7 +195,7 @@ Future<List<ChatMessage>> _signPictures(List<ChatMessage> list) async {
 
 /// The latest page of a conversation (newest first), without what the
 /// member cleared for themselves; the conversation is then marked read.
-Future<({List<ChatMessage> messages, bool group, bool locked})> loadConversation(String conversationId, String userId) async {
+Future<({List<ChatMessage> messages, bool group, bool locked, String kind})> loadConversation(String conversationId, String userId) async {
   final conv = await _db.from('conversations').select('kind, is_locked').eq('id', conversationId).maybeSingle();
   final pref = await _db.from('conversation_prefs').select('cleared_at').eq('conversation_id', conversationId).eq('user_id', userId).maybeSingle();
   var q = _db.from('messages').select(messageColumns).eq('conversation_id', conversationId);
@@ -204,7 +204,7 @@ Future<({List<ChatMessage> messages, bool group, bool locked})> loadConversation
   final data = await q.order('id', ascending: false).limit(50);
   final messages = await _signPictures(_rows(data).map(ChatMessage.fromJson).toList());
   await markRead(conversationId);
-  return (messages: messages, group: conv?['kind'] != 'direct', locked: conv?['is_locked'] == true);
+  return (messages: messages, group: conv?['kind'] != 'direct', locked: conv?['is_locked'] == true, kind: conv?['kind'] as String? ?? '');
 }
 
 Future<List<ChatMessage>> signOne(ChatMessage m) => _signPictures([m]);

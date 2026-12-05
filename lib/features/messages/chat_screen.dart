@@ -1,6 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -33,6 +34,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   List<ChatMessage>? _messages;
   final _names = <String, String>{};
   bool _group = false;
+  String _kind = '';
   bool _locked = false;
   bool _sending = false;
   String? _error;
@@ -74,6 +76,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       setState(() {
         _messages = r.messages;
         _group = r.group;
+        _kind = r.kind;
         _locked = r.locked;
       });
       _fetchNames(r.messages);
@@ -147,6 +150,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       appBar: AppBar(
         title: Text(widget.title ?? st('messages.untitled'), maxLines: 1, overflow: TextOverflow.ellipsis),
         leading: IconButton(tooltip: 'رجوع', icon: const Icon(PhBold.caretRight), onPressed: () => Navigator.of(context).maybePop()),
+        // A group's information (members, name, photo) from its header.
+        actions: [
+          if (_kind == 'group')
+            IconButton(tooltip: st('messages.groupInfo'), icon: const Icon(PhBold.info), onPressed: () => context.push('/group/${widget.conversationId}')),
+        ],
       ),
       body: Column(
         children: [
