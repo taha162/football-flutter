@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'core/home_widget_sync.dart';
 import 'core/session.dart';
 import 'core/theme.dart';
 import 'features/account/account_screens.dart';
@@ -258,11 +261,32 @@ class _Tabs extends StatelessWidget {
 }
 
 /// The app: Arabic, right to left, light or dark with the phone.
-class MalaabApp extends ConsumerWidget {
+class MalaabApp extends ConsumerStatefulWidget {
   const MalaabApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MalaabApp> createState() => _MalaabAppState();
+}
+
+class _MalaabAppState extends ConsumerState<MalaabApp> {
+  StreamSubscription<Uri?>? _widgetTaps;
+
+  @override
+  void initState() {
+    super.initState();
+    // A tap on the home-screen widget opens the match it shows (the sign-in
+    // redirect still applies to a member who has signed out).
+    _widgetTaps = listenToWidgetTaps((route) => ref.read(routerProvider).push(route));
+  }
+
+  @override
+  void dispose() {
+    _widgetTaps?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return MaterialApp.router(
       title: 'الملعب',
       debugShowCheckedModeBanner: false,
