@@ -70,7 +70,7 @@ void main() {
       expect(screenBuilt('/friends'), isTrue);
       expect(screenBuilt('/opponents'), isTrue);
       expect(screenBuilt('/admin'), isFalse);
-      expect(screenBuilt('/tournament/$_id'), isFalse);
+      expect(screenBuilt('/tournament/$_id'), isTrue);
     });
 
     test('words from the site\'s texts, with the payload filled in', () {
