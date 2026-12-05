@@ -5,6 +5,7 @@ import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../data/repository.dart';
 import '../../ui/glass_tab_bar.dart';
+import '../../ui/glass.dart';
 import '../../ui/kit.dart';
 import '../../ui/icons.dart';
 
@@ -48,21 +49,14 @@ class ProfileScreen extends ConsumerWidget {
               leading: Icon(PhRegular.signOut, color: c.danger),
               title: T('تسجيل الخروج', weight: FontWeight.w700, color: c.danger),
               onTap: () async {
-                final ok = await showDialog<bool>(
-                  context: context,
-                  builder: (context) => AlertDialog(
-                    title: const T('تسجيل الخروج؟', size: 18, weight: FontWeight.w700),
-                    content: const T('ستحتاج إلى كلمة المرور للدخول مرة أخرى.', muted: true),
-                    actions: [
-                      TextButton(onPressed: () => Navigator.pop(context, false), child: const T('إلغاء')),
-                      TextButton(
-                        onPressed: () => Navigator.pop(context, true),
-                        child: T('خروج', color: c.danger, weight: FontWeight.w700),
-                      ),
-                    ],
-                  ),
+                final ok = await confirmDialog(
+                  context,
+                  title: 'تسجيل الخروج؟',
+                  body: 'ستحتاج إلى كلمة المرور للدخول مرة أخرى.',
+                  confirm: 'خروج',
+                  destructive: true,
                 );
-                if (ok == true) await ref.read(authProvider).signOut();
+                if (ok) await ref.read(authProvider).signOut();
               },
             ),
           ),

@@ -1,9 +1,8 @@
-import 'dart:ui';
-
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/theme.dart';
+import 'glass.dart';
 
 class TabItem {
   const TabItem({required this.label, required this.icon, required this.activeIcon, this.badge = 0});
@@ -13,8 +12,9 @@ class TabItem {
   final int badge;
 }
 
-/// The tab bar: a floating pill of frosted glass over the page (as iOS's
-/// Liquid Glass bar), the chosen tab in a lime drop that slides between tabs.
+/// The tab bar: a floating pill of Liquid Glass over the page; the chosen
+/// tab sits in a drop of lime glass that stretches as it slides to the next
+/// tab and settles. On a tablet it stays phone-sized in the middle.
 class GlassTabBar extends StatelessWidget {
   const GlassTabBar({super.key, required this.items, required this.index, required this.onSelect});
 
@@ -23,72 +23,86 @@ class GlassTabBar extends StatelessWidget {
   final ValueChanged<int> onSelect;
 
   /// How much room the bar takes at the bottom, for lists to scroll above it.
-  static double spaceOf(BuildContext context) => MediaQuery.of(context).padding.bottom + 92;
+  static double spaceOf(BuildContext context) => MediaQuery.paddingOf(context).bottom + 92;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final bottom = MediaQuery.of(context).padding.bottom;
+    final bottom = MediaQuery.paddingOf(context).bottom;
     final reduce = MediaQuery.of(context).disableAnimations;
     return Padding(
       padding: EdgeInsets.fromLTRB(16, 0, 16, bottom > 0 ? bottom : 12),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(32),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-          child: Container(
-            height: 64,
-            decoration: BoxDecoration(
-              color: (c.dark ? const Color(0xFF111712) : Colors.white).withValues(alpha: c.dark ? 0.72 : 0.78),
-              borderRadius: BorderRadius.circular(32),
-              border: Border.all(color: (c.dark ? Colors.white : Colors.black).withValues(alpha: 0.08)),
-            ),
-            child: LayoutBuilder(
-              builder: (context, box) {
-                final w = box.maxWidth / items.length;
-                final rtl = Directionality.of(context) == TextDirection.rtl;
-                final start = index * w + 6;
-                return Stack(
-                  children: [
-                    AnimatedPositioned(
-                      duration: reduce ? Duration.zero : const Duration(milliseconds: 380),
-                      curve: Curves.easeOutBack,
-                      top: 6,
-                      bottom: 6,
-                      left: rtl ? null : start,
-                      right: rtl ? start : null,
-                      width: w - 12,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: c.accent.withValues(alpha: c.dark ? 0.22 : 0.35),
-                          borderRadius: BorderRadius.circular(26),
-                        ),
-                      ),
-                    ),
-                    Row(
-                      children: [
-                        for (var i = 0; i < items.length; i++)
-                          Expanded(
-                            child: Semantics(
-                              selected: i == index,
-                              button: true,
-                              label: items[i].label,
-                              excludeSemantics: true,
-                              child: GestureDetector(
-                                behavior: HitTestBehavior.opaque,
-                                onTap: () {
-                                  if (i != index) HapticFeedback.selectionClick();
-                                  onSelect(i);
-                                },
-                                child: _Tab(item: items[i], on: i == index),
+      child: Center(
+        heightFactor: 1,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: SizedBox(
+            height: 66,
+            child: LiquidGlass(
+              radius: 33,
+              child: LayoutBuilder(
+                builder: (context, box) {
+                  final w = box.maxWidth / items.length;
+                  final rtl = Directionality.of(context) == TextDirection.rtl;
+                  final start = index * w + 5;
+                  return Stack(
+                    children: [
+                      AnimatedPositioned(
+                        duration: reduce ? Duration.zero : const Duration(milliseconds: 420),
+                        curve: Curves.easeOutBack,
+                        top: 5,
+                        bottom: 5,
+                        left: rtl ? null : start,
+                        right: rtl ? start : null,
+                        width: w - 10,
+                        // The drop stretches while it travels, then springs back.
+                        child: TweenAnimationBuilder<double>(
+                          key: ValueKey(index),
+                          tween: Tween(begin: reduce ? 1 : 1.22, end: 1),
+                          duration: reduce ? Duration.zero : const Duration(milliseconds: 520),
+                          curve: Curves.elasticOut,
+                          builder: (context, s, child) => Transform.scale(scaleX: s, scaleY: 2 - s, child: child),
+                          child: DecoratedBox(
+                            decoration: ShapeDecoration(
+                              shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(28)),
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  c.accent.withValues(alpha: c.dark ? 0.30 : 0.50),
+                                  c.accent.withValues(alpha: c.dark ? 0.16 : 0.30),
+                                ],
                               ),
+                              shadows: [BoxShadow(color: c.accent.withValues(alpha: 0.18), blurRadius: 12)],
                             ),
                           ),
-                      ],
-                    ),
-                  ],
-                );
-              },
+                        ),
+                      ),
+                      Row(
+                        children: [
+                          for (var i = 0; i < items.length; i++)
+                            Expanded(
+                              child: Semantics(
+                                selected: i == index,
+                                button: true,
+                                label: items[i].label,
+                                excludeSemantics: true,
+                                child: GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
+                                  onTap: () {
+                                    if (i != index) HapticFeedback.selectionClick();
+                                    onSelect(i);
+                                  },
+                                  child: _Tab(item: items[i], on: i == index),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                  );
+                },
+              ),
             ),
           ),
         ),
@@ -138,6 +152,9 @@ class _Tab extends StatelessWidget {
         const SizedBox(height: 2),
         Text(
           item.label,
+          maxLines: 1,
+          overflow: TextOverflow.fade,
+          softWrap: false,
           style: TextStyle(fontFamily: Fonts.text, fontSize: 11, fontWeight: on ? FontWeight.w700 : FontWeight.w600, color: color, height: 1.3),
         ),
       ],

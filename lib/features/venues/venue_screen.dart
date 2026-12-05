@@ -12,6 +12,7 @@ import '../../core/theme.dart';
 import '../../data/repository.dart' show dbCode, publicUrl;
 import '../../data/venues.dart';
 import '../../ui/bits.dart';
+import '../../ui/glass.dart';
 import '../../ui/icons.dart';
 import '../../ui/kit.dart';
 import '../../ui/match_card.dart';
@@ -83,6 +84,7 @@ class VenueScreen extends ConsumerWidget {
 
     return Scaffold(
       extendBodyBehindAppBar: true,
+      extendBody: true,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         foregroundColor: Colors.white,
@@ -157,7 +159,13 @@ class _Page extends StatelessWidget {
                         alignment: AlignmentDirectional.centerEnd,
                         child: Text(
                           st('venuePage.perHour', {'price': formatPrice(f.price, v.currency)}),
-                          style: TextStyle(fontFamily: Fonts.score, fontWeight: FontWeight.w700, fontSize: 22, color: c.ink),
+                          style: TextStyle(
+                            fontFamily: Fonts.score,
+                            fontFamilyFallback: const [Fonts.text],
+                            fontWeight: FontWeight.w700,
+                            fontSize: 22,
+                            color: c.ink,
+                          ),
                         ),
                       ),
                     ),
@@ -287,11 +295,11 @@ class _Page extends StatelessWidget {
       ),
     ];
 
-    return RefreshIndicator(
+    return RefreshIndicator.adaptive(
       color: c.accentText,
       onRefresh: onRefresh,
       child: ListView(
-        padding: EdgeInsets.zero,
+        padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
         children: [
           _Photos(venue: v),
           Transform.translate(
@@ -382,13 +390,24 @@ class _PhotosState extends State<_Photos> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Flexible(
-                        child: T(v.name, size: 28, weight: FontWeight.w700, color: Colors.white, maxLines: 2, height: 1.4),
-                      ),
-                      if (v.verification == 'verified') ...[const SizedBox(width: 6), Icon(PhFill.sealCheck, size: 22, color: c.accent)],
-                    ],
+                  // The seal follows the name's last word, even when the name wraps.
+                  Text.rich(
+                    TextSpan(
+                      text: v.name,
+                      children: [
+                        if (v.verification == 'verified')
+                          WidgetSpan(
+                            alignment: PlaceholderAlignment.middle,
+                            child: Padding(
+                              padding: const EdgeInsetsDirectional.only(start: 6),
+                              child: Icon(PhFill.sealCheck, size: 22, color: c.accent),
+                            ),
+                          ),
+                      ],
+                    ),
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontFamily: Fonts.text, fontSize: 28, fontWeight: FontWeight.w700, color: Colors.white, height: 1.4),
                   ),
                   if (v.place.isNotEmpty) T(v.place, color: Colors.white.withValues(alpha: 0.8), maxLines: 2),
                 ],
@@ -461,46 +480,51 @@ class _BookBar extends StatelessWidget {
     final v = page.venue;
     return SafeArea(
       top: false,
-      child: Container(
-        margin: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-        padding: const EdgeInsetsDirectional.fromSTEB(18, 10, 10, 10),
-        decoration: BoxDecoration(
-          color: c.surface,
-          borderRadius: BorderRadius.circular(28),
-          border: Border.all(color: c.line),
-          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.12), blurRadius: 24, offset: const Offset(0, 8))],
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (v.minPrice != null)
-                    Text(
-                      st('venues.fromPrice', {'price': formatPrice(v.minPrice!, v.currency)}),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontFamily: Fonts.score, fontWeight: FontWeight.w700, fontSize: 20, color: c.ink),
-                    ),
-                  T(v.autoConfirm && !page.depositOn ? st('venuePage.autoConfirm') : st('venues.bookable'), muted: true, size: 12, maxLines: 1),
-                ],
-              ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+        child: LiquidGlass(
+          radius: 30,
+          child: Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(18, 10, 10, 10),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (v.minPrice != null)
+                        Text(
+                          st('venues.fromPrice', {'price': formatPrice(v.minPrice!, v.currency)}),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontFamily: Fonts.score,
+                            fontFamilyFallback: const [Fonts.text],
+                            fontWeight: FontWeight.w700,
+                            fontSize: 20,
+                            color: c.ink,
+                          ),
+                        ),
+                      T(v.autoConfirm && !page.depositOn ? st('venuePage.autoConfirm') : st('venues.bookable'), muted: true, size: 12, maxLines: 1),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Tap(
+                  onTap: () => showSoon(context, 'الحجز'),
+                  label: st('venuePage.book'),
+                  child: Container(
+                    height: 52,
+                    padding: const EdgeInsets.symmetric(horizontal: 22),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(color: c.accent, borderRadius: BorderRadius.circular(999)),
+                    child: T(st('venuePage.book'), size: 16, weight: FontWeight.w700, color: c.accentInk),
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(width: 12),
-            Tap(
-              onTap: () => showSoon(context, 'الحجز'),
-              label: st('venuePage.book'),
-              child: Container(
-                height: 52,
-                padding: const EdgeInsets.symmetric(horizontal: 22),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(color: c.accent, borderRadius: BorderRadius.circular(999)),
-                child: T(st('venuePage.book'), size: 16, weight: FontWeight.w700, color: c.accentInk),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );

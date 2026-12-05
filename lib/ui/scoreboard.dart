@@ -248,7 +248,14 @@ class _Digit extends StatelessWidget {
             key: ValueKey(d),
             child: Text(
               d,
-              style: const TextStyle(fontFamily: Fonts.score, fontWeight: FontWeight.w700, fontSize: 52, height: 1.1, color: Colors.white),
+              style: const TextStyle(
+                fontFamily: Fonts.score,
+                fontFamilyFallback: [Fonts.text],
+                fontWeight: FontWeight.w700,
+                fontSize: 52,
+                height: 1.1,
+                color: Colors.white,
+              ),
             ),
           ),
         ),

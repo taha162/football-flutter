@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../core/texts.dart';
 import '../core/theme.dart';
+import 'glass.dart';
 import 'icons.dart';
 import 'kit.dart';
 
@@ -196,35 +197,28 @@ class Bullet extends StatelessWidget {
   }
 }
 
-/// A sheet from the bottom of the screen with a title and its content.
-Future<R?> showSheet<R>(BuildContext context, {required String title, required Widget Function(BuildContext) builder}) {
-  final c = context.colors;
-  return showModalBottomSheet<R>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    showDragHandle: true,
-    backgroundColor: c.surface,
-    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
-    builder: (context) => Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-              child: T(title, size: 18, weight: FontWeight.w700),
-            ),
-            builder(context),
-            const SizedBox(height: 16),
-          ],
-        ),
+/// A sheet from the bottom of the screen with a title and its content
+/// (Liquid Glass on iPhone).
+Future<R?> showSheet<R>(BuildContext context, {required String title, required Widget Function(BuildContext) builder}) => showGlassSheet<R>(
+  context,
+  builder: (context) => Padding(
+    padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+    child: SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+            child: T(title, size: 18, weight: FontWeight.w700),
+          ),
+          builder(context),
+          const SizedBox(height: 16),
+        ],
       ),
     ),
-  );
-}
+  ),
+);
 
 /// Asks for one piece of text (a reason, a note): returns it, or null when closed.
 Future<String?> askText(
@@ -310,7 +304,7 @@ class SheetOption extends StatelessWidget {
   }
 }
 
-/// A round back button that reads over a photo or the night board.
+/// A round back button of Liquid Glass that reads over a photo or the night board.
 class GlassBack extends StatelessWidget {
   const GlassBack({super.key, required this.onTap});
 
@@ -318,14 +312,7 @@ class GlassBack extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.all(6),
-    child: Tap(
-      onTap: onTap,
-      label: 'رجوع',
-      child: Container(
-        decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.35), shape: BoxShape.circle),
-        child: const Icon(PhBold.caretRight, color: Colors.white, size: 20),
-      ),
-    ),
+    padding: const EdgeInsets.all(4),
+    child: GlassIconButton(icon: PhBold.caretRight, label: 'رجوع', onTap: onTap, onDark: true),
   );
 }

@@ -12,6 +12,7 @@ import '../../core/texts.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../data/repository.dart';
+import '../../ui/glass.dart';
 import '../../ui/glass_tab_bar.dart';
 import '../../ui/kit.dart';
 import '../../ui/icons.dart';
@@ -109,16 +110,17 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
     final rows = data?.rows.where((r) => q.isEmpty || conversationTitle(r, data.others[r.id]).contains(q)).toList();
 
     return Scaffold(
-      body: RefreshIndicator(
+      body: RefreshIndicator.adaptive(
         color: c.accentText,
-        edgeOffset: top + 120,
+        edgeOffset: top + 48,
         onRefresh: _load,
         child: CustomScrollView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
+            SliverGlassBar(title: st('messages.title')),
             SliverPadding(
-              padding: EdgeInsets.fromLTRB(20, top + 12, 20, 8),
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
               sliver: SliverToBoxAdapter(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

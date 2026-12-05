@@ -29,6 +29,11 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+          # Keeps Gradle's downloads between runs: without it every run fetched
+          # everything again and Maven Central answered "429 Too Many Requests".
+          cache: gradle
+      - name: Ask Google's copy of Maven Central first
+        run: mkdir -p ~/.gradle/init.d && cp .github/gradle/maven-mirror.gradle ~/.gradle/init.d/
       - uses: subosito/flutter-action@v2
         with:
           channel: stable

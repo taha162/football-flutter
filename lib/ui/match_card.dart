@@ -138,7 +138,14 @@ class MatchTicketCard extends StatelessWidget {
                     T(d.weekday, size: 12, weight: FontWeight.w600, color: Colors.white70),
                     Text(
                       d.day,
-                      style: TextStyle(fontFamily: Fonts.score, fontWeight: FontWeight.w700, color: c.accent, fontSize: 44, height: 1.1),
+                      style: TextStyle(
+                        fontFamily: Fonts.score,
+                        fontFamilyFallback: const [Fonts.text],
+                        fontWeight: FontWeight.w700,
+                        color: c.accent,
+                        fontSize: 44,
+                        height: 1.1,
+                      ),
                     ),
                     T(d.month, size: 12, weight: FontWeight.w600, color: Colors.white),
                     const SizedBox(height: 6),
@@ -255,7 +262,14 @@ class MatchTicketSmall extends StatelessWidget {
                 children: [
                   Text(
                     d.day,
-                    style: TextStyle(fontFamily: Fonts.score, fontWeight: FontWeight.w700, color: c.accent, fontSize: 40, height: 1.1),
+                    style: TextStyle(
+                      fontFamily: Fonts.score,
+                      fontFamilyFallback: const [Fonts.text],
+                      fontWeight: FontWeight.w700,
+                      color: c.accent,
+                      fontSize: 40,
+                      height: 1.1,
+                    ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
