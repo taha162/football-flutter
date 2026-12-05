@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:al_malab/core/format.dart';
+import 'package:al_malab/core/home_widget_sync.dart';
 import 'package:al_malab/core/texts.dart';
 import 'package:al_malab/data/models.dart';
 import 'package:al_malab/features/auth/sign_in_screen.dart' show detectMethod;
@@ -165,6 +166,46 @@ void main() {
       expect(signed.imageUrl, 'thumb-url');
       expect(signed.fullUrl, 'full-url');
       expect(m.withImage(null, 'full-url').imageUrl, 'full-url');
+    });
+  });
+
+  group('home-screen widget', () {
+    test('the next match as the widget shows it: a plain date in Baghdad time, never "today"', () {
+      final m = MatchCard.fromJson({
+        'id': '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+        'title': 'مباراة الخميس',
+        'status': 'open',
+        'starts_at': '2026-12-10T17:00:00Z',
+        'ends_at': '2026-12-10T19:00:00Z',
+        'format': '5v5',
+        'total_players': 10,
+        'reserved_spots': 2,
+        'confirmed_count': 5,
+        'price_per_player': 5000,
+        'venue': {'name': 'ملعب الشعب'},
+      });
+      final e = widgetEntries(m);
+      expect(e['match_id'], m.id);
+      expect(e['match_title'], 'مباراة الخميس');
+      expect(e['match_date'], 'الخميس 10 ديسمبر');
+      expect(e['match_time'], '8:00 م');
+      expect(e['match_place'], 'ملعب الشعب');
+      expect(e['match_players'], '7/10');
+      expect(e['match_starts'], '${DateTime.utc(2026, 12, 10, 17).millisecondsSinceEpoch}');
+      expect(e['match_ends'], '${DateTime.utc(2026, 12, 10, 19).millisecondsSinceEpoch}');
+    });
+
+    test('no match clears every field', () {
+      expect(widgetEntries(null).values, everyElement(isNull));
+      expect(widgetEntries(null).keys, containsAll(['match_id', 'match_title', 'match_starts', 'match_ends']));
+    });
+
+    test('a tap opens only a match, whatever the link carries', () {
+      expect(widgetRoute(Uri.parse('almalab://match?id=7c9e6679-7425-40de-944b-e07fc1f90ae7&homeWidget')), '/match/7c9e6679-7425-40de-944b-e07fc1f90ae7');
+      expect(widgetRoute(Uri.parse('almalab://home?homeWidget')), '/');
+      expect(widgetRoute(Uri.parse('almalab://match?id=../admin&homeWidget')), '/');
+      expect(widgetRoute(Uri.parse('almalab://admin?id=7c9e6679-7425-40de-944b-e07fc1f90ae7')), '/');
+      expect(widgetRoute(null), isNull);
     });
   });
 }
