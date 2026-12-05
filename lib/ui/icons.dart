@@ -26,6 +26,8 @@ abstract final class PhRegular {
   static const magnifyingGlass = IconData(0xe30c, fontFamily: 'Phosphor');
   static const mapPin = IconData(0xe316, fontFamily: 'Phosphor');
   static const mapPinArea = IconData(0xee3a, fontFamily: 'Phosphor');
+  static const mapTrifold = IconData(0xe31a, fontFamily: 'Phosphor');
+  static const money = IconData(0xe588, fontFamily: 'Phosphor');
   static const pencilSimple = IconData(0xe3b4, fontFamily: 'Phosphor');
   static const plusCircle = IconData(0xe3d6, fontFamily: 'Phosphor');
   static const prohibit = IconData(0xe3de, fontFamily: 'Phosphor');
@@ -103,6 +105,7 @@ abstract final class PhBold {
   static const check = IconData(0xe182, fontFamily: 'PhosphorBold');
   static const flag = IconData(0xe244, fontFamily: 'PhosphorBold');
   static const image = IconData(0xe2ca, fontFamily: 'PhosphorBold');
+  static const info = IconData(0xe2ce, fontFamily: 'PhosphorBold');
   static const magnifyingGlass = IconData(0xe30c, fontFamily: 'PhosphorBold');
   static const megaphone = IconData(0xe324, fontFamily: 'PhosphorBold');
   static const navigationArrow = IconData(0xeade, fontFamily: 'PhosphorBold');
@@ -114,10 +117,12 @@ abstract final class PhBold {
   static const prohibit = IconData(0xe3de, fontFamily: 'PhosphorBold');
   static const sealCheck = IconData(0xe606, fontFamily: 'PhosphorBold');
   static const signOut = IconData(0xe42a, fontFamily: 'PhosphorBold');
+  static const soccerBall = IconData(0xe716, fontFamily: 'PhosphorBold');
   static const star = IconData(0xe46a, fontFamily: 'PhosphorBold');
   static const sword = IconData(0xe5ba, fontFamily: 'PhosphorBold');
   static const ticket = IconData(0xe490, fontFamily: 'PhosphorBold');
   static const timer = IconData(0xe492, fontFamily: 'PhosphorBold');
+  static const trash = IconData(0xe4a6, fontFamily: 'PhosphorBold');
   static const trophy = IconData(0xe67e, fontFamily: 'PhosphorBold');
   static const userPlus = IconData(0xe4d0, fontFamily: 'PhosphorBold');
   static const users = IconData(0xe4d6, fontFamily: 'PhosphorBold');

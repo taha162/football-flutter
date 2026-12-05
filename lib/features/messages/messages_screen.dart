@@ -125,7 +125,14 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Semantics(header: true, child: T(st('messages.title'), size: 30, weight: FontWeight.w700)),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Semantics(header: true, child: T(st('messages.title'), size: 30, weight: FontWeight.w700)),
+                        ),
+                        GlassIconButton(icon: PhBold.usersThree, label: st('groups.create'), size: 42, onTap: () => context.push('/group-new')),
+                      ],
+                    ),
                     const SizedBox(height: 12),
                     TextField(
                       onChanged: (v) => setState(() => _query = v),
