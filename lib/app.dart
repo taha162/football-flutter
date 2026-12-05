@@ -4,12 +4,15 @@ import 'package:material_ui/material_ui.dart';
 
 import 'core/session.dart';
 import 'core/theme.dart';
+import 'features/account/account_screens.dart';
+import 'features/auth/account_flow.dart';
 import 'features/auth/sign_in_screen.dart';
 import 'features/home/home_screen.dart';
 import 'features/match/match_screen.dart';
 import 'features/matches/matches_screen.dart';
 import 'features/messages/chat_screen.dart';
 import 'features/messages/messages_screen.dart';
+import 'features/notifications/notifications_screen.dart';
 import 'features/profile/profile_screen.dart';
 import 'features/venues/venue_screen.dart';
 import 'features/venues/venues_screen.dart';
@@ -25,14 +28,64 @@ final routerProvider = Provider<GoRouter>((ref) {
     // Where the member may be: signed out → sign-in; second step owed → that step.
     redirect: (context, state) {
       final at = state.matchedLocation;
-      if (!auth.signedIn) return at == '/sign-in' ? null : '/sign-in';
+      // Open to everyone: signing in or up, a forgotten password, the codes, the policies.
+      final open = const {'/sign-in', '/sign-up', '/forgot', '/verify-email', '/verify-whatsapp'}.contains(at) || at.startsWith('/legal/');
+      if (!auth.signedIn) return open ? null : '/sign-in';
       if (auth.needsSecondStep) return at == '/second-step' ? null : '/second-step';
-      if (at == '/sign-in' || at == '/second-step') return '/';
+      if (at == '/sign-in' || at == '/sign-up' || at == '/second-step') return '/';
       return null;
     },
     routes: [
       GoRoute(path: '/sign-in', builder: (_, _) => const SignInScreen()),
       GoRoute(path: '/second-step', builder: (_, _) => const SecondStepScreen()),
+      GoRoute(
+        path: '/sign-up',
+        builder: (_, _) => const Readable(child: SignUpScreen()),
+      ),
+      GoRoute(
+        path: '/forgot',
+        builder: (_, _) => const Readable(child: ForgotScreen()),
+      ),
+      GoRoute(
+        path: '/verify-email',
+        builder: (_, s) => Readable(child: VerifyEmailScreen(target: s.extra! as EmailCode)),
+      ),
+      GoRoute(
+        path: '/verify-whatsapp',
+        builder: (_, s) => Readable(child: VerifyWhatsappScreen(target: s.extra! as WhatsappCode)),
+      ),
+      GoRoute(
+        path: '/new-password',
+        builder: (_, _) => const Readable(child: NewPasswordScreen()),
+      ),
+      GoRoute(
+        path: '/legal/:page',
+        builder: (_, s) => Readable(child: LegalScreen(page: s.pathParameters['page']!)),
+      ),
+      GoRoute(
+        path: '/onboarding',
+        builder: (_, _) => const Readable(child: OnboardingScreen()),
+      ),
+      GoRoute(
+        path: '/settings',
+        builder: (_, s) => Readable(child: SettingsScreen(changed: s.extra as String?)),
+      ),
+      GoRoute(
+        path: '/security',
+        builder: (_, _) => const Readable(child: SecurityScreen()),
+      ),
+      GoRoute(
+        path: '/account-contact/:kind',
+        builder: (_, s) => Readable(child: AccountContactScreen(kind: s.pathParameters['kind']!)),
+      ),
+      GoRoute(
+        path: '/delete-account',
+        builder: (_, _) => const Readable(child: DeleteAccountScreen()),
+      ),
+      GoRoute(
+        path: '/notifications',
+        builder: (_, _) => const Readable(child: NotificationsScreen()),
+      ),
       GoRoute(
         path: '/chat/:id',
         builder: (_, s) => Readable(
@@ -113,7 +166,7 @@ class MalaabApp extends ConsumerWidget {
       routerConfig: ref.watch(routerProvider),
       theme: buildTheme(Palette.light),
       darkTheme: buildTheme(Palette.darkPalette),
-      themeMode: ThemeMode.system,
+      themeMode: ref.watch(themeModeProvider).mode,
       locale: const Locale('ar'),
       supportedLocales: const [Locale('ar')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,

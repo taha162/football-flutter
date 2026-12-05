@@ -1,0 +1,256 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../core/format.dart';
+import '../../core/links.dart';
+import '../../core/session.dart';
+import '../../core/texts.dart';
+import '../../core/theme.dart';
+import '../../ui/glass.dart';
+import '../../ui/icons.dart';
+import '../../ui/kit.dart';
+import '../../ui/soon.dart';
+
+SupabaseClient get _db => Supabase.instance.client;
+
+class NotificationRow {
+  NotificationRow(Map<String, dynamic> j)
+    : id = j['id'] as String,
+      type = j['type'] as String? ?? '',
+      payload = (j['payload'] as Map?)?.cast<String, dynamic>() ?? const {},
+      read = j['read_at'] != null,
+      createdAt = j['created_at'] as String;
+
+  final String id, type, createdAt;
+  final Map<String, dynamic> payload;
+  bool read;
+}
+
+/// The kind of news, by its icon.
+IconData notificationIcon(String type) {
+  if (type.startsWith('friend')) return PhFill.userPlus;
+  if (type.startsWith('booking')) return PhFill.calendarCheck;
+  if (type.startsWith('challenge')) return PhFill.sword;
+  if (type.startsWith('tournament')) return PhFill.trophy;
+  if (type.startsWith('team') || type.startsWith('recruitment')) return PhFill.usersThree;
+  if (type.startsWith('review')) return PhFill.star;
+  if (type.startsWith('venue')) return PhFill.mapPinArea;
+  if (type.contains('security') || type.endsWith('_changed')) return PhFill.shieldCheck;
+  if (type.startsWith('group')) return PhFill.users;
+  return PhFill.soccerBall;
+}
+
+/// How many notifications the member has not seen (not counting messages:
+/// the messages tab counts those).
+final unreadNotificationsProvider = FutureProvider.autoDispose<int>((ref) async {
+  final me = ref.watch(authProvider.select((a) => a.userId));
+  if (me == null) return 0;
+  return _db.from('notifications').count(CountOption.exact).eq('user_id', me).isFilter('read_at', null).neq('type', 'new_message');
+});
+
+/// The bell (the site's /notifications): newest first, unread ones lit, each
+/// opening its screen. Opening the list marks them read, as on the site.
+class NotificationsScreen extends ConsumerStatefulWidget {
+  const NotificationsScreen({super.key});
+
+  @override
+  ConsumerState<NotificationsScreen> createState() => _NotificationsScreenState();
+}
+
+class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
+  static const _size = 30;
+  final _scroll = ScrollController();
+  List<NotificationRow>? _rows;
+  bool _more = false, _loading = false;
+  int _page = 0;
+  Timer? _markRead;
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(() {
+      if (_more && !_loading && _scroll.position.extentAfter < 500) _load(_page + 1);
+    });
+    _load(0);
+  }
+
+  @override
+  void dispose() {
+    _markRead?.cancel();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load(int page) async {
+    final me = ref.read(authProvider).userId;
+    if (me == null) return;
+    _loading = true;
+    try {
+      final data = await _db
+          .from('notifications')
+          .select('id, type, payload, read_at, created_at')
+          .eq('user_id', me)
+          .neq('type', 'new_message')
+          .order('created_at', ascending: false)
+          .order('id', ascending: false)
+          .range(page * _size, page * _size + _size);
+      final list = (data as List).whereType<Map<String, dynamic>>().map(NotificationRow.new).toList();
+      if (!mounted) return;
+      setState(() {
+        _rows = page == 0 ? list.take(_size).toList() : [...?_rows, ...list.take(_size)];
+        _more = list.length > _size;
+        _page = page;
+      });
+      _scheduleRead();
+    } catch (_) {
+      if (mounted && _rows == null) setState(() => _rows = const []);
+    } finally {
+      _loading = false;
+    }
+  }
+
+  // Everything unread is read by opening this screen (the site's markNotificationsSeen).
+  void _scheduleRead() {
+    final unread = [
+      for (final r in _rows ?? const <NotificationRow>[])
+        if (!r.read) r.id,
+    ];
+    if (unread.isEmpty) return;
+    _markRead?.cancel();
+    _markRead = Timer(const Duration(milliseconds: 1500), () async {
+      try {
+        await _db.rpc('mark_notifications_read', params: {'p_ids': unread});
+        ref.invalidate(unreadNotificationsProvider);
+      } catch (_) {}
+    });
+  }
+
+  void _open(NotificationRow r) {
+    final route = screenFor(notificationHref(r.type, r.payload));
+    if (route == '/notifications') return;
+    if (screenBuilt(route)) {
+      context.push(route);
+    } else {
+      showSoon(context, 'هذه الصفحة');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final rows = _rows;
+    return Scaffold(
+      body: RefreshIndicator.adaptive(
+        color: c.accentText,
+        edgeOffset: MediaQuery.paddingOf(context).top + 48,
+        onRefresh: () => _load(0),
+        child: CustomScrollView(
+          controller: _scroll,
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
+            SliverGlassBar(
+              title: st('notificationsPage.title'),
+              leading: GlassIconButton(icon: PhBold.caretRight, label: 'رجوع', size: 40, onTap: () => context.pop()),
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              sliver: SliverToBoxAdapter(
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Semantics(header: true, child: T(st('notificationsPage.title'), size: 30, weight: FontWeight.w700)),
+                    ),
+                    TextButton.icon(
+                      onPressed: () => context.push('/settings'),
+                      icon: Icon(PhRegular.gear, size: 18, color: c.accentText),
+                      label: T(st('notificationsPage.preferences'), color: c.accentText, weight: FontWeight.w600),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (rows == null)
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                sliver: SliverList.separated(
+                  itemCount: 6,
+                  separatorBuilder: (_, _) => const SizedBox(height: 8),
+                  itemBuilder: (_, _) => const Skeleton(height: 72, radius: 20),
+                ),
+              )
+            else if (rows.isEmpty)
+              SliverToBoxAdapter(
+                child: EmptyState(icon: PhFill.bell, title: st('notificationsPage.empty')),
+              )
+            else
+              SliverPadding(
+                padding: EdgeInsets.fromLTRB(20, 0, 20, 24 + MediaQuery.paddingOf(context).bottom),
+                sliver: SliverList.separated(
+                  itemCount: rows.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 8),
+                  itemBuilder: (_, i) => Rise(
+                    key: ValueKey(rows[i].id),
+                    index: i % 12,
+                    child: _Item(row: rows[i], onTap: () => _open(rows[i])),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Item extends StatelessWidget {
+  const _Item({required this.row, required this.onTap});
+
+  final NotificationRow row;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final unread = !row.read;
+    final text = notificationText(row.type, row.payload);
+    return Tap(
+      onTap: onTap,
+      depth: 0.98,
+      label: unread ? '${st('notificationsPage.new')}: $text' : text,
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: unread ? c.accent.withValues(alpha: 0.10) : c.surface,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: unread ? c.accent.withValues(alpha: 0.4) : c.line),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(color: unread ? c.accent : c.surface2, borderRadius: BorderRadius.circular(14)),
+              child: Icon(notificationIcon(row.type), size: 21, color: unread ? c.accentInk : c.muted),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  T(text, weight: unread ? FontWeight.w600 : FontWeight.w400),
+                  const SizedBox(height: 4),
+                  T(formatListTime(row.createdAt), size: 12, color: c.faint),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

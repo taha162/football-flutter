@@ -96,7 +96,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   ],
                 ),
               ),
-              _RoundButton(icon: PhRegular.bell, label: 'الإشعارات', onTap: () => showSoon(context, 'الإشعارات')),
+              _RoundButton(icon: PhRegular.bell, label: 'الإشعارات', onTap: () => context.push('/notifications')),
             ],
           ),
         ),

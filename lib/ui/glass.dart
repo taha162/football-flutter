@@ -238,26 +238,30 @@ class _GlassIconButtonState extends State<GlassIconButton> {
 /// The bar at the top of a list page, as on iOS: invisible over the large
 /// title, then glass with the small title once the page scrolls under it.
 class SliverGlassBar extends StatelessWidget {
-  const SliverGlassBar({super.key, required this.title, this.actions = const []});
+  const SliverGlassBar({super.key, required this.title, this.actions = const [], this.leading});
 
   final String title;
   final List<Widget> actions;
+
+  /// At the start of the bar (a back button on a pushed page).
+  final Widget? leading;
 
   @override
   Widget build(BuildContext context) {
     final top = MediaQuery.paddingOf(context).top;
     return SliverPersistentHeader(
       pinned: true,
-      delegate: _GlassBarDelegate(title: title, actions: actions, height: top + 48, top: top),
+      delegate: _GlassBarDelegate(title: title, actions: actions, leading: leading, height: top + 48, top: top),
     );
   }
 }
 
 class _GlassBarDelegate extends SliverPersistentHeaderDelegate {
-  _GlassBarDelegate({required this.title, required this.actions, required this.height, required this.top});
+  _GlassBarDelegate({required this.title, required this.actions, required this.height, required this.top, this.leading});
 
   final String title;
   final List<Widget> actions;
+  final Widget? leading;
   final double height, top;
 
   /// The bar is this much taller at rest (the gap above the large title);
@@ -304,7 +308,7 @@ class _GlassBarDelegate extends SliverPersistentHeaderDelegate {
           height: height - top,
           child: Row(
             children: [
-              const SizedBox(width: 44),
+              SizedBox(width: 44, child: leading),
               Expanded(
                 child: Opacity(
                   opacity: t,
@@ -329,7 +333,7 @@ class _GlassBarDelegate extends SliverPersistentHeaderDelegate {
   }
 
   @override
-  bool shouldRebuild(_GlassBarDelegate old) => old.title != title || old.height != height || old.actions != actions;
+  bool shouldRebuild(_GlassBarDelegate old) => old.title != title || old.height != height || old.actions != actions || old.leading != leading;
 }
 
 /// A sheet from the bottom of the screen: Liquid Glass on Apple devices,

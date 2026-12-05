@@ -21,6 +21,12 @@ class Texts {
   static Texts get instance => _instance ?? (throw StateError('Texts.load() first'));
 
   String? raw(String path) {
+    final node = this.node(path);
+    return node is String ? node : null;
+  }
+
+  /// A whole part of the texts (a policy page with its sections), or null.
+  Object? node(String path) {
     dynamic node = _tree;
     for (final part in path.split('.')) {
       if (node is Map<String, dynamic> && node.containsKey(part)) {
@@ -29,7 +35,7 @@ class Texts {
         return null;
       }
     }
-    return node is String ? node : null;
+    return node;
   }
 }
 
