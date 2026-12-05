@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'core/home_widget_sync.dart';
+import 'core/push.dart';
 import 'core/session.dart';
 import 'core/theme.dart';
 import 'features/account/account_screens.dart';
@@ -304,6 +305,11 @@ class _MalaabAppState extends ConsumerState<MalaabApp> {
     // A tap on the home-screen widget opens the match it shows (the sign-in
     // redirect still applies to a member who has signed out).
     _widgetTaps = listenToWidgetTaps((route) => ref.read(routerProvider).push(route));
+    // A tapped notification opens its page.
+    listenToPushTaps((route) => ref.read(routerProvider).push(route));
+    // Signed in (now, or already when the app opens): this phone gets the
+    // member's notifications.
+    if (ref.read(authProvider).userId != null) registerForPush();
   }
 
   @override
@@ -314,6 +320,9 @@ class _MalaabAppState extends ConsumerState<MalaabApp> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(authProvider.select((a) => a.userId), (before, now) {
+      if (now != null && now != before) registerForPush();
+    });
     return MaterialApp.router(
       title: 'الملعب',
       debugShowCheckedModeBanner: false,

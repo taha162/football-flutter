@@ -1,5 +1,83 @@
 package com.almalab.al_malab
 
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
+import com.google.firebase.FirebaseApp
+import com.google.firebase.messaging.FirebaseMessaging
 import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
 
-class MainActivity : FlutterActivity()
+/**
+ * The app, and its notifications' side (the channel «malaab/push»): this
+ * phone's FCM token for the site to send to, and the page a tapped
+ * notification leads to (its `href`).
+ */
+class MainActivity : FlutterActivity() {
+  private var channel: MethodChannel? = null
+  private var pendingToken: MethodChannel.Result? = null
+
+  override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+    super.configureFlutterEngine(flutterEngine)
+    PushService.ensureChannel(this)
+    channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "malaab/push").apply {
+      setMethodCallHandler { call, result ->
+        when (call.method) {
+          "token" -> token(result)
+          "initialHref" -> {
+            result.success(intent?.getStringExtra("href"))
+            intent?.removeExtra("href")
+          }
+          else -> result.notImplemented()
+        }
+      }
+    }
+  }
+
+  private fun token(result: MethodChannel.Result) {
+    // A build without the app's Firebase settings has no notifications.
+    if (FirebaseApp.getApps(this).isEmpty() && FirebaseApp.initializeApp(this) == null) {
+      result.success(null)
+      return
+    }
+    if (Build.VERSION.SDK_INT >= 33 &&
+        ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+      pendingToken = result
+      ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), ASK)
+      return
+    }
+    fetch(result)
+  }
+
+  private fun fetch(result: MethodChannel.Result) {
+    try {
+      FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
+        result.success(if (task.isSuccessful) task.result else null)
+      }
+    } catch (_: Exception) {
+      result.success(null)
+    }
+  }
+
+  override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+    super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+    if (requestCode != ASK) return
+    val result = pendingToken ?: return
+    pendingToken = null
+    if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) fetch(result) else result.success(null)
+  }
+
+  override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    val href = intent.getStringExtra("href") ?: return
+    channel?.invokeMethod("tap", href)
+  }
+
+  companion object {
+    private const val ASK = 4711
+  }
+}
