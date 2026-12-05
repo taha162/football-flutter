@@ -15,7 +15,6 @@ import '../../ui/glass_tab_bar.dart';
 import '../../ui/kit.dart';
 import '../../ui/match_card.dart';
 import '../../ui/scoreboard.dart';
-import '../../ui/soon.dart';
 import '../../ui/venue_card.dart';
 import '../../ui/glass.dart';
 import '../../ui/icons.dart';
@@ -154,8 +153,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               onTap: (q) => switch (q) {
                 0 => context.push('/new-match'),
                 1 => context.go('/matches'),
-                3 => context.go('/venues'),
-                _ => showSoon(context, _quick[q].label),
+                2 => context.push('/opponents'),
+                _ => context.go('/venues'),
               },
             ),
           ),

@@ -16,7 +16,6 @@ import '../../ui/glass.dart';
 import '../../ui/icons.dart';
 import '../../ui/kit.dart';
 import '../../ui/match_card.dart';
-import '../../ui/soon.dart';
 
 final venuePageProvider = FutureProvider.autoDispose.family<VenuePage?, String>((ref, id) {
   final me = ref.watch(authProvider.select((a) => a.userId));
@@ -134,7 +133,7 @@ class _Page extends StatelessWidget {
             if (lat != null && lng != null && page.staff) const SizedBox(width: 10),
             if (page.staff)
               Expanded(
-                child: WideButton(icon: PhFill.gear, label: st('venuePage.manage'), onTap: () => showSoon(context, 'إدارة الملعب')),
+                child: WideButton(icon: PhFill.gear, label: st('venuePage.manage'), onTap: () => context.push('/manage/venue/${v.id}')),
               ),
           ],
         ),
