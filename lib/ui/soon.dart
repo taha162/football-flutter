@@ -1,5 +1,7 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/links.dart';
 import '../core/theme.dart';
 
 /// A page this first Flutter version doesn't have yet: said plainly, rather
@@ -20,4 +22,12 @@ void showSoon(BuildContext context, [String what = 'هذه الصفحة']) {
         ),
       ),
     );
+}
+
+/// Opens a screen of the app, or says «قريباً» when this version doesn't
+/// have it yet (never a route that leads nowhere).
+Future<Object?> openScreen(BuildContext context, String route, {Object? extra}) async {
+  if (screenBuilt(route)) return GoRouter.of(context).push(route, extra: extra);
+  showSoon(context);
+  return null;
 }

@@ -67,8 +67,8 @@ String screenFor(String href) {
 /// The screens the Flutter app has so far; the rest open «قريباً».
 final _built = [
   RegExp(r'^/$'),
-  RegExp(r'^/(matches|venues|messages|profile|notifications|settings|security|my-matches|bookings|new-match)$'),
-  RegExp(r'^/(chat|match|venue)/[0-9a-f-]{36}$'),
+  RegExp(r'^/(matches|venues|messages|profile|notifications|settings|security|my-matches|bookings|new-match|friends|teams|team-new)$'),
+  RegExp(r'^/(chat|match|venue|player|team|team-manage)/[0-9a-f-]{36}$'),
 ];
 
 bool screenBuilt(String route) => _built.any((r) => r.hasMatch(route));
