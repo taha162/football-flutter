@@ -54,6 +54,7 @@ String screenFor(String href) {
     (RegExp(r'^/settings'), (_) => '/settings'),
     (RegExp(r'^/opponents'), (_) => '/opponents'),
     (RegExp(r'^/profile'), (_) => '/profile'),
+    (RegExp(r'^/admin/([a-z]+)'), (m) => '/admin/${m[1]}'),
     (RegExp(r'^/admin'), (_) => '/admin'),
     (RegExp(r'^/notifications'), (_) => '/notifications'),
   ];
@@ -70,6 +71,7 @@ final _built = [
   RegExp(
     r'^/(matches|venues|messages|profile|notifications|settings|security|my-matches|bookings|new-match|friends|teams|team-new|recruitment|group-new|opponents|manage|manage/venue-new)$',
   ),
+  RegExp(r'^/admin(/(overview|reports|users|venues|content|bookings|promotions|audit|settings))?$'),
   RegExp(r'^/(chat|match|venue|player|team|team-manage|group|tournament|tournament-manage|manage/venue)/[0-9a-f-]{36}$'),
 ];
 

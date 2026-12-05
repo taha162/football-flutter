@@ -8,6 +8,7 @@ import 'core/home_widget_sync.dart';
 import 'core/session.dart';
 import 'core/theme.dart';
 import 'features/account/account_screens.dart';
+import 'features/admin/admin_screen.dart';
 import 'features/auth/account_flow.dart';
 import 'features/auth/sign_in_screen.dart';
 import 'features/groups/groups.dart';
@@ -187,6 +188,14 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/team-manage/:id',
         builder: (_, s) => Readable(child: ManageTeamScreen(id: s.pathParameters['id']!)),
+      ),
+      GoRoute(
+        path: '/admin',
+        builder: (_, _) => const Readable(child: AdminScreen()),
+      ),
+      GoRoute(
+        path: '/admin/:section',
+        builder: (_, s) => Readable(child: AdminScreen(section: s.pathParameters['section'])),
       ),
       GoRoute(
         path: '/manage',

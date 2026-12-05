@@ -1,6 +1,7 @@
 import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -315,4 +316,52 @@ class GlassBack extends StatelessWidget {
     padding: const EdgeInsets.all(4),
     child: GlassIconButton(icon: PhBold.caretRight, label: 'رجوع', onTap: onTap, onDark: true),
   );
+}
+
+/// A page's sections (or a list's filters): pills that scroll sideways on
+/// a small phone; the chosen one dark.
+class PillTabs<V> extends StatelessWidget {
+  const PillTabs({super.key, required this.tabs, required this.value, required this.onChanged});
+
+  final List<(V, String)> tabs;
+  final V value;
+  final ValueChanged<V> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return SizedBox(
+      height: 42,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: tabs.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
+        itemBuilder: (context, i) {
+          final (key, label) = tabs[i];
+          final on = key == value;
+          return Semantics(
+            selected: on,
+            button: true,
+            child: Tap(
+              onTap: () {
+                HapticFeedback.selectionClick();
+                onChanged(key);
+              },
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                alignment: Alignment.center,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                decoration: BoxDecoration(
+                  color: on ? c.ink : c.surface,
+                  borderRadius: BorderRadius.circular(21),
+                  border: Border.all(color: on ? c.ink : c.line),
+                ),
+                child: T(label, weight: FontWeight.w700, color: on ? c.bg : c.ink),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
 }
