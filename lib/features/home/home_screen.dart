@@ -131,7 +131,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: hero == null
-                  ? EmptyBoard(onCreate: () => context.go('/matches'))
+                  ? EmptyBoard(onCreate: () => context.push('/new-match'))
                   : Scoreboard(
                       match: hero,
                       faces: data.faces[hero.id] ?? const [],
@@ -144,6 +144,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             index: 2,
             child: _Shortcuts(
               onTap: (q) => switch (q) {
+                0 => context.push('/new-match'),
                 1 => context.go('/matches'),
                 3 => context.go('/venues'),
                 _ => showSoon(context, _quick[q].label),

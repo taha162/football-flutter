@@ -65,7 +65,9 @@ void main() {
       expect(screenBuilt('/settings'), isTrue);
       expect(screenBuilt('/notifications'), isTrue);
       expect(screenBuilt('/team/$_id'), isFalse);
-      expect(screenBuilt('/bookings'), isFalse);
+      expect(screenBuilt('/bookings'), isTrue);
+      expect(screenBuilt('/my-matches'), isTrue);
+      expect(screenBuilt('/friends'), isFalse);
     });
 
     test('words from the site\'s texts, with the payload filled in', () {

@@ -25,6 +25,18 @@ Future<List<({String id, String name})>> cities() => _cities ??= _db
       throw e;
     });
 
+/// The areas of every city (asked once per app run).
+Future<List<({String id, String cityId, String name})>>? _areas;
+Future<List<({String id, String cityId, String name})>> areas() => _areas ??= _db
+    .from('areas')
+    .select('id, city_id, name_ar')
+    .order('name_ar')
+    .then((d) => [for (final r in _rows(d)) (id: r['id'] as String, cityId: r['city_id'] as String? ?? '', name: r['name_ar'] as String? ?? '')])
+    .catchError((Object e) {
+      _areas = null;
+      throw e;
+    });
+
 /// The venues (the site's «الملاعب»): by name, by city, or only those taking
 /// bookings in the app; verified first. One extra row tells whether more follow.
 Future<({List<VenueCard> items, bool more})> searchVenues(int page, {String? query, String? cityId, bool bookable = false}) async {

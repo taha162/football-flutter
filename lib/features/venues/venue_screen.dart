@@ -512,7 +512,7 @@ class _BookBar extends StatelessWidget {
                 ),
                 const SizedBox(width: 12),
                 Tap(
-                  onTap: () => showSoon(context, 'الحجز'),
+                  onTap: () => context.push('/book/${v.id}'),
                   label: st('venuePage.book'),
                   child: Container(
                     height: 52,

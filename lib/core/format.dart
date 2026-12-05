@@ -50,3 +50,34 @@ String formatPrice(num amount, [String currency = 'IQD']) {
 
 /// "5v5" → "5 × 5".
 String formatLabel(String format) => format.replaceFirst('v', ' × ');
+
+const _shortDays = ['أحد', 'اثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'];
+
+/// The next [count] days in Baghdad: "YYYY-MM-DD" and how to say it (اليوم، غداً، خميس 12 ديسمبر).
+List<({String date, String label})> comingDays(int count, {DateTime? now}) {
+  final start = _baghdad(now ?? DateTime.now());
+  return [
+    for (var i = 0; i < count; i++)
+      () {
+        final d = DateTime.utc(start.year, start.month, start.day + i);
+        final date = '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+        final word = i == 0 ? 'اليوم' : (i == 1 ? 'غداً' : _shortDays[d.weekday % 7]);
+        return (date: date, label: '$word ${d.day} ${_months[d.month - 1]}');
+      }(),
+  ];
+}
+
+/// "20:30" → "8:30 م".
+String clock(String hhmm) {
+  final parts = hhmm.split(':');
+  final h = int.tryParse(parts.first) ?? 0;
+  final m = parts.length > 1 ? parts[1].padLeft(2, '0') : '00';
+  return '${h % 12 == 0 ? 12 : h % 12}:$m ${h < 12 ? 'ص' : 'م'}';
+}
+
+/// A moment as the day and the time in Baghdad: ("2026-12-05", "20:30").
+({String day, String time}) baghdadParts(String iso) {
+  final d = _baghdad(DateTime.parse(iso));
+  String two(int n) => n.toString().padLeft(2, '0');
+  return (day: '${d.year}-${two(d.month)}-${two(d.day)}', time: '${two(d.hour)}:${two(d.minute)}');
+}
