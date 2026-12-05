@@ -12,6 +12,8 @@ import 'features/auth/account_flow.dart';
 import 'features/auth/sign_in_screen.dart';
 import 'features/groups/groups.dart';
 import 'features/home/home_screen.dart';
+import 'features/manage/manage_venues.dart';
+import 'features/manage/venue_dashboard.dart';
 import 'features/match/match_form.dart';
 import 'features/match/match_screen.dart';
 import 'features/match/my_matches.dart';
@@ -185,6 +187,20 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/team-manage/:id',
         builder: (_, s) => Readable(child: ManageTeamScreen(id: s.pathParameters['id']!)),
+      ),
+      GoRoute(
+        path: '/manage',
+        builder: (_, _) => const Readable(child: ManageVenuesScreen()),
+      ),
+      GoRoute(
+        path: '/manage/venue-new',
+        builder: (_, _) => const Readable(child: NewVenueScreen()),
+      ),
+      GoRoute(
+        path: '/manage/venue/:id',
+        builder: (_, s) => Readable(
+          child: ManageVenueScreen(id: s.pathParameters['id']!, tab: s.extra as String?),
+        ),
       ),
       GoRoute(
         path: '/venue-review/:id',

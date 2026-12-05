@@ -104,6 +104,7 @@ abstract final class PhBold {
   static const chatCircle = IconData(0xe168, fontFamily: 'PhosphorBold');
   static const chatsCircle = IconData(0xe17e, fontFamily: 'PhosphorBold');
   static const check = IconData(0xe182, fontFamily: 'PhosphorBold');
+  static const copy = IconData(0xe1ca, fontFamily: 'PhosphorBold');
   static const flag = IconData(0xe244, fontFamily: 'PhosphorBold');
   static const image = IconData(0xe2ca, fontFamily: 'PhosphorBold');
   static const info = IconData(0xe2ce, fontFamily: 'PhosphorBold');
@@ -129,6 +130,7 @@ abstract final class PhBold {
   static const trash = IconData(0xe4a6, fontFamily: 'PhosphorBold');
   static const treeStructure = IconData(0xe67c, fontFamily: 'PhosphorBold');
   static const trophy = IconData(0xe67e, fontFamily: 'PhosphorBold');
+  static const userMinus = IconData(0xe4ce, fontFamily: 'PhosphorBold');
   static const userPlus = IconData(0xe4d0, fontFamily: 'PhosphorBold');
   static const users = IconData(0xe4d6, fontFamily: 'PhosphorBold');
   static const usersThree = IconData(0xe68e, fontFamily: 'PhosphorBold');

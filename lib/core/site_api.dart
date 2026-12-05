@@ -39,3 +39,14 @@ Future<SiteResult> siteApi(String path, Map<String, dynamic> body, {bool withSes
     return const SiteResult({}, error: 'network');
   }
 }
+
+/// A site call that failed, carrying the site's error code (thrown where a
+/// screen handles site and database failures the same way).
+class SiteError implements Exception {
+  const SiteError(this.code);
+
+  final String code;
+
+  @override
+  String toString() => code;
+}
