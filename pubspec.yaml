@@ -24,6 +24,7 @@ dependencies:
   url_launcher: ^6.3.3
   image_picker: ^1.2.4
   home_widget: ^0.10.0
+  liquidum: ^1.0.3
 
 dev_dependencies:
   flutter_test:

@@ -17,6 +17,7 @@ import '../../ui/match_card.dart';
 import '../../ui/scoreboard.dart';
 import '../../ui/soon.dart';
 import '../../ui/venue_card.dart';
+import '../../ui/glass.dart';
 import '../../ui/icons.dart';
 import '../../core/home_widget_sync.dart';
 
@@ -500,13 +501,15 @@ class _Pill extends StatelessWidget {
   Widget build(BuildContext context) => Tap(
     onTap: onTap,
     haptic: true,
-    child: Opacity(
-      opacity: onTap == null ? 0.5 : 1,
+    child: LiquidGlass(
+      radius: null,
+      tint: onTap == null ? null : bg,
+      tintStrength: 0.92,
+      interactive: onTap != null,
       child: Container(
         height: 42,
         alignment: Alignment.center,
-        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
-        child: T(label, weight: FontWeight.w700, color: fg),
+        child: T(label, weight: FontWeight.w700, color: onTap == null ? context.colors.faint : fg),
       ),
     ),
   );

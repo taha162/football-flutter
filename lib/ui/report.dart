@@ -116,12 +116,14 @@ class _ReportSheetState extends State<_ReportSheet> {
                 onTap: _category == null || _busy ? null : _send,
                 haptic: true,
                 label: st('report.submit'),
-                child: Opacity(
-                  opacity: _category == null ? 0.5 : 1,
+                child: LiquidGlass(
+                  radius: null,
+                  tint: _category == null ? c.lineStrong : c.danger,
+                  tintStrength: 0.92,
+                  interactive: _category != null,
                   child: Container(
                     height: 52,
                     alignment: Alignment.center,
-                    decoration: BoxDecoration(color: c.danger, borderRadius: BorderRadius.circular(999)),
                     child: _busy
                         ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
                         : T(st('report.submit'), weight: FontWeight.w700, color: Colors.white),

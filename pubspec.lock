@@ -461,6 +461,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "6.1.0"
+  liquidum:
+    dependency: "direct main"
+    description:
+      name: liquidum
+      sha256: "75588ea9f9cc76a6175c96ee41a900fa45e909e9aa69e79029b0c5f294a93946"
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.0.3"
   listen:
     dependency: transitive
     description:

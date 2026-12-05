@@ -1,7 +1,5 @@
-import 'dart:ui';
-
-import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoDialogAction;
 import 'package:flutter/services.dart';
+import 'package:liquidum/liquidum.dart' as lq;
 import 'package:material_ui/material_ui.dart';
 
 import '../core/theme.dart';
@@ -12,35 +10,13 @@ bool isApple(BuildContext context) => switch (Theme.of(context).platform) {
   _ => false,
 };
 
-/// A colour matrix that makes what is behind the glass more vivid, as
-/// Apple's Liquid Glass does (the blur alone turns colours grey).
-List<double> saturation(double s) {
-  const r = 0.2126, g = 0.7152, b = 0.0722;
-  final i = 1 - s;
-  return [
-    r * i + s, g * i, b * i, 0, 0, //
-    r * i, g * i + s, b * i, 0, 0, //
-    r * i, g * i, b * i + s, 0, 0, //
-    0, 0, 0, 1, 0, //
-  ];
-}
-
-/// The filter behind a piece of glass: the full Liquid Glass on Apple
-/// devices (blur and vivid colour), a plain frost elsewhere (lighter on
-/// slower phones).
-ImageFilter glassFilter({required bool apple, double blur = 18}) => apple
-    ? ImageFilter.compose(
-        outer: ImageFilter.blur(sigmaX: blur, sigmaY: blur, tileMode: TileMode.mirror),
-        inner: ColorFilter.matrix(saturation(1.8)),
-      )
-    : ImageFilter.blur(sigmaX: blur * 0.8, sigmaY: blur * 0.8, tileMode: TileMode.mirror);
-
-/// A surface of Liquid Glass: what is behind it shows through blurred and
-/// brighter, a thin rim catches the light at its edges, and a soft sheen
-/// sits on its upper half. [radius] null makes a circle.
+/// A surface of Liquid Glass (liquidum's, measured against iOS 26): what is
+/// behind it bends at the edges, frosts and brightens, and its rim catches
+/// the light; on iPhone and Android alike. [radius] null makes a capsule (a
+/// circle when the box is square).
 ///
-/// Several glass pieces on one screen share one pass when they sit under a
-/// [BackdropGroup] (the tab bar and the pages do).
+/// liquidum reads what is behind the glass from the screen, so glass must
+/// not sit inside an `Opacity` (fade it with [visible] instead).
 class LiquidGlass extends StatelessWidget {
   const LiquidGlass({
     super.key,
@@ -52,138 +28,70 @@ class LiquidGlass extends StatelessWidget {
     this.shadow = true,
     this.onDark = false,
     this.rim = true,
+    this.visible = true,
+    this.interactive = false,
+    this.tintStrength = 0.45,
   });
 
   final Widget child;
 
-  /// Corner radius; null for a circle.
+  /// Corner radius; null for a capsule.
   final double? radius;
 
   /// A colour mixed into the glass (the lime for a chosen thing).
   final Color? tint;
 
-  /// How much of the surface colour covers the glass (0 clear, 1 solid).
+  /// How much of the page's surface colour lies over the glass, for text
+  /// that has to stay easy to read over busy content (0 none, 1 solid).
   final double? opacity;
+
+  /// Kept for older call sites; liquidum sets its own blur, shadow and rim
+  /// for the glass's size, as UIKit does.
   final double blur;
-  final bool shadow;
+  final bool shadow, rim;
 
   /// Glass laid over a photo or the night board: always the dark kind.
   final bool onDark;
 
-  /// The light-catching edge; off for glass that spans the screen (a top bar).
-  final bool rim;
+  /// The glass materializes and dematerializes as this changes.
+  final bool visible;
+
+  /// Swells and glows under the finger.
+  final bool interactive;
+
+  /// How strongly [tint] colours the glass (a prominent button: nearly solid).
+  final double tintStrength;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final apple = isApple(context);
-    final dark = onDark || c.dark;
-    final shape = radius == null ? const CircleBorder() : RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(radius!));
-    final base = onDark ? Colors.black : (dark ? const Color(0xFF141B16) : Colors.white);
-    // Android draws a little more of the surface: easier to read, and its
-    // blur is lighter.
-    final cover = opacity ?? (onDark ? 0.28 : (apple ? (dark ? 0.46 : 0.52) : (dark ? 0.78 : 0.82)));
-    final filter = glassFilter(apple: apple, blur: blur);
-    final grouped = BackdropGroup.of(context) != null;
-
-    Widget glass = DecoratedBox(
-      decoration: ShapeDecoration(
-        shape: shape,
-        color: Color.alphaBlend((tint ?? Colors.transparent).withValues(alpha: tint == null ? 0 : 0.22), base.withValues(alpha: cover)),
-      ),
-      child: DecoratedBox(
-        // The sheen: light falling on the upper half.
-        decoration: ShapeDecoration(
-          shape: shape,
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            stops: const [0, 0.55],
-            colors: [
-              Colors.white.withValues(alpha: dark ? 0.09 : 0.32),
-              Colors.white.withValues(alpha: 0),
-            ],
-          ),
-        ),
-        child: rim
-            ? CustomPaint(
-                foregroundPainter: _Rim(shape: shape, dark: dark, apple: apple),
-                child: child,
-              )
-            : child,
-      ),
-    );
-    glass = grouped ? BackdropFilter.grouped(filter: filter, child: glass) : BackdropFilter(filter: filter, child: glass);
-    glass = ClipPath(
-      clipper: ShapeBorderClipper(shape: shape),
-      child: glass,
-    );
-    // Over a photo the glass needs no shadow; elsewhere a soft, wide one lifts it.
-    if (!shadow || onDark) return glass;
-    return DecoratedBox(
-      decoration: ShapeDecoration(
-        shape: shape,
-        shadows: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: dark ? 0.28 : 0.07),
-            blurRadius: 30,
-            spreadRadius: -6,
-            offset: const Offset(0, 10),
-          ),
-        ],
-      ),
-      child: glass,
+    final veil = opacity;
+    final shape = radius == null ? const StadiumBorder() : RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(radius!));
+    // The tint is painted here rather than handed to liquidum, which tints
+    // only where Impeller's shaders run: the lime of a main button stays the
+    // same on every phone.
+    final fill = tint != null
+        ? tint!.withValues(alpha: tintStrength)
+        : (veil != null && veil > 0 && !onDark ? c.surface.withValues(alpha: (veil * 0.6).clamp(0.0, 0.6)) : null);
+    return lq.Glass(
+      radius: radius,
+      brightness: onDark ? Brightness.dark : null,
+      style: onDark ? lq.GlassStyle.clear : lq.GlassStyle.regular,
+      visible: visible,
+      interactive: interactive,
+      child: fill == null
+          ? child
+          : DecoratedBox(
+              decoration: ShapeDecoration(shape: shape, color: fill),
+              child: child,
+            ),
     );
   }
 }
 
-/// The rim: bright where the light comes in (top and the leading corner),
-/// faint along the sides, catching again at the bottom, as glass bends light.
-class _Rim extends CustomPainter {
-  _Rim({required this.shape, required this.dark, required this.apple});
-
-  final ShapeBorder shape;
-  final bool dark, apple;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & size;
-    final path = shape.getInnerPath(rect.deflate(0.5));
-    final strong = dark ? 0.32 : 0.85;
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = apple ? 1.1 : 0.8
-      ..shader = LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        stops: const [0, 0.35, 0.7, 1],
-        colors: [
-          Colors.white.withValues(alpha: strong),
-          Colors.white.withValues(alpha: strong * 0.15),
-          Colors.white.withValues(alpha: strong * 0.08),
-          Colors.white.withValues(alpha: strong * 0.55),
-        ],
-      ).createShader(rect);
-    canvas.drawPath(path, paint);
-    if (!dark) {
-      // A hairline outside the rim so white glass still has an edge on white.
-      canvas.drawPath(
-        shape.getOuterPath(rect),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 0.6
-          ..color = Colors.black.withValues(alpha: 0.07),
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_Rim old) => old.dark != dark || old.apple != apple || old.shape != shape;
-}
-
-/// A round glass button with an icon (back, share, close): it swells a
-/// little under the finger, as Liquid Glass controls do.
-class GlassIconButton extends StatefulWidget {
+/// A round glass button with an icon (back, share, close): it swells and
+/// glows under the finger, as iOS 26's do.
+class GlassIconButton extends StatelessWidget {
   const GlassIconButton({super.key, required this.icon, required this.label, required this.onTap, this.size = 44, this.onDark = false});
 
   final IconData icon;
@@ -193,43 +101,19 @@ class GlassIconButton extends StatefulWidget {
   final bool onDark;
 
   @override
-  State<GlassIconButton> createState() => _GlassIconButtonState();
-}
-
-class _GlassIconButtonState extends State<GlassIconButton> {
-  bool _down = false;
-
-  @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    final reduce = MediaQuery.of(context).disableAnimations;
     return Semantics(
       button: true,
-      label: widget.label,
+      label: label,
       excludeSemantics: true,
-      child: GestureDetector(
-        onTapDown: (_) => setState(() => _down = true),
-        onTapUp: (_) => setState(() => _down = false),
-        onTapCancel: () => setState(() => _down = false),
-        onTap: () {
+      child: lq.GlassButton(
+        icon: icon,
+        style: onDark ? lq.GlassStyle.clear : lq.GlassStyle.regular,
+        size: size >= 48 ? lq.GlassButtonSize.large : lq.GlassButtonSize.medium,
+        onPressed: () {
           HapticFeedback.selectionClick();
-          widget.onTap();
+          onTap();
         },
-        child: AnimatedScale(
-          scale: _down && !reduce ? 1.12 : 1,
-          duration: Duration(milliseconds: _down ? 120 : 320),
-          curve: _down ? Curves.easeOut : Curves.elasticOut,
-          child: SizedBox.square(
-            dimension: widget.size,
-            child: LiquidGlass(
-              radius: null,
-              onDark: widget.onDark,
-              child: Center(
-                child: Icon(widget.icon, size: widget.size * 0.45, color: widget.onDark ? Colors.white : c.ink),
-              ),
-            ),
-          ),
-        ),
       ),
     );
   }
@@ -284,23 +168,9 @@ class _GlassBarDelegate extends SliverPersistentHeaderDelegate {
     return Stack(
       fit: StackFit.expand,
       children: [
-        if (t > 0)
-          Opacity(
-            opacity: t,
-            child: LiquidGlass(
-              radius: 0,
-              shadow: false,
-              rim: false,
-              opacity: isApple(context) ? null : 0.9,
-              // A hairline under the bar, as iOS draws it.
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  border: Border(bottom: BorderSide(color: c.line.withValues(alpha: 0.8), width: 0.5)),
-                ),
-                child: const SizedBox.expand(),
-              ),
-            ),
-          ),
+        // The glass materializes once the page passes under the bar (it
+        // can't be faded with an Opacity: it reads the screen behind it).
+        LiquidGlass(radius: 0, visible: t > 0.5, child: const SizedBox.expand()),
         Positioned(
           left: 12,
           right: 12,
@@ -336,20 +206,18 @@ class _GlassBarDelegate extends SliverPersistentHeaderDelegate {
   bool shouldRebuild(_GlassBarDelegate old) => old.title != title || old.height != height || old.actions != actions || old.leading != leading;
 }
 
-/// A sheet from the bottom of the screen: Liquid Glass on Apple devices,
-/// the app's surface elsewhere.
+/// A sheet from the bottom of the screen, of Liquid Glass on both systems:
+/// it floats a little above the screen's edges, as iOS 26's do, and keeps
+/// its content above the keyboard.
 Future<R?> showGlassSheet<R>(BuildContext context, {required Widget Function(BuildContext) builder, bool scrollControlled = true}) {
-  final apple = isApple(context);
-  final c = context.colors;
   return showModalBottomSheet<R>(
     context: context,
     isScrollControlled: scrollControlled,
     useSafeArea: true,
     showDragHandle: false,
-    backgroundColor: apple ? Colors.transparent : c.surface,
+    backgroundColor: Colors.transparent,
     elevation: 0,
-    barrierColor: Colors.black.withValues(alpha: apple ? 0.25 : 0.4),
-    shape: const RoundedSuperellipseBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(30))),
+    barrierColor: Colors.black.withValues(alpha: context.colors.dark ? 0.48 : 0.2),
     builder: (context) {
       final body = Column(
         mainAxisSize: MainAxisSize.min,
@@ -366,17 +234,16 @@ Future<R?> showGlassSheet<R>(BuildContext context, {required Widget Function(Bui
           Flexible(child: builder(context)),
         ],
       );
-      if (!apple) return body;
-      // On iPhone the sheet floats a little above the edges, as iOS 26's do.
       return Padding(
         padding: EdgeInsets.fromLTRB(8, 0, 8, MediaQuery.paddingOf(context).bottom > 0 ? 6 : 8),
-        child: LiquidGlass(radius: 34, opacity: context.colors.dark ? 0.62 : 0.7, blur: 30, child: body),
+        child: LiquidGlass(radius: 34, opacity: 0.75, child: body),
       );
     },
   );
 }
 
-/// Asks to confirm something: Apple's alert on iPhone, Material's elsewhere.
+/// Asks to confirm something: iOS 26's alert of Liquid Glass, on both
+/// systems. True when the member confirmed.
 Future<bool> confirmDialog(
   BuildContext context, {
   required String title,
@@ -385,42 +252,54 @@ Future<bool> confirmDialog(
   String cancel = 'إلغاء',
   bool destructive = false,
 }) async {
-  final c = context.colors;
-  TextStyle style(Color color, [FontWeight w = FontWeight.w600]) => TextStyle(fontFamily: Fonts.text, color: color, fontWeight: w, fontSize: 16);
-  final apple = isApple(context);
-  final ok = await showAdaptiveDialog<bool>(
+  final yes = lq.GlassAlertAction(label: confirm, destructive: destructive);
+  final chosen = await lq.showGlassAlert(
     context: context,
-    builder: (context) => AlertDialog.adaptive(
-      title: Text(title, style: style(c.ink, FontWeight.w700).copyWith(fontSize: 17)),
-      content: body == null ? null : Text(body, style: style(c.muted, FontWeight.w400).copyWith(fontSize: 14)),
-      actions: [
-        _DialogAction(
-          apple: apple,
-          onPressed: () => Navigator.pop(context, false),
-          child: Text(cancel, style: style(apple ? c.info : c.ink)),
-        ),
-        _DialogAction(
-          apple: apple,
-          main: true,
-          destructive: destructive,
-          onPressed: () => Navigator.pop(context, true),
-          child: Text(confirm, style: style(destructive ? c.danger : (apple ? c.info : c.pitch), FontWeight.w700)),
-        ),
-      ],
-    ),
+    title: title,
+    message: body,
+    actions: [
+      lq.GlassAlertAction(label: cancel, cancel: true),
+      yes,
+    ],
   );
-  return ok == true;
+  return identical(chosen, yes);
 }
 
-class _DialogAction extends StatelessWidget {
-  const _DialogAction({required this.apple, required this.onPressed, required this.child, this.main = false, this.destructive = false});
-
-  final bool apple, main, destructive;
-  final VoidCallback onPressed;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => apple
-      ? CupertinoDialogAction(onPressed: onPressed, isDefaultAction: main, isDestructiveAction: destructive, child: child)
-      : TextButton(onPressed: onPressed, child: child);
+/// Asks for one piece of text in an alert of glass (a reason, a note). The
+/// text, or null when the member cancelled; with [required], an empty
+/// answer asks again.
+Future<String?> askInAlert(
+  BuildContext context, {
+  required String title,
+  String? message,
+  required String placeholder,
+  required String saveLabel,
+  String cancel = 'إلغاء',
+  int maxLength = 300,
+  bool required = false,
+  bool destructive = false,
+}) async {
+  final controller = TextEditingController();
+  try {
+    while (true) {
+      final save = lq.GlassAlertAction(label: saveLabel, destructive: destructive);
+      final chosen = await lq.showGlassAlert(
+        context: context,
+        title: title,
+        message: message,
+        textFields: [lq.GlassAlertTextField(controller: controller, placeholder: placeholder)],
+        actions: [
+          lq.GlassAlertAction(label: cancel, cancel: true),
+          save,
+        ],
+      );
+      if (!identical(chosen, save)) return null;
+      var text = controller.text.trim();
+      if (text.length > maxLength) text = text.substring(0, maxLength);
+      if (text.isNotEmpty || !required) return text;
+      if (!context.mounted) return null;
+    }
+  } finally {
+    controller.dispose();
+  }
 }

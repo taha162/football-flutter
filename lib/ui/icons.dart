@@ -11,6 +11,7 @@ abstract final class PhRegular {
   static const calendarCheck = IconData(0xe712, fontFamily: 'Phosphor');
   static const caretDown = IconData(0xe136, fontFamily: 'Phosphor');
   static const caretLeft = IconData(0xe138, fontFamily: 'Phosphor');
+  static const caretUpDown = IconData(0xe140, fontFamily: 'Phosphor');
   static const chatsCircle = IconData(0xe17e, fontFamily: 'Phosphor');
   static const clock = IconData(0xe19a, fontFamily: 'Phosphor');
   static const copy = IconData(0xe1ca, fontFamily: 'Phosphor');
@@ -60,6 +61,7 @@ abstract final class PhFill {
   static const house = IconData(0xe2c2, fontFamily: 'PhosphorFill');
   static const image = IconData(0xe2ca, fontFamily: 'PhosphorFill');
   static const images = IconData(0xe836, fontFamily: 'PhosphorFill');
+  static const info = IconData(0xe2ce, fontFamily: 'PhosphorFill');
   static const lightning = IconData(0xe2de, fontFamily: 'PhosphorFill');
   static const lock = IconData(0xe2fa, fontFamily: 'PhosphorFill');
   static const mapPin = IconData(0xe316, fontFamily: 'PhosphorFill');
@@ -92,6 +94,7 @@ abstract final class PhFill {
   static const users = IconData(0xe4d6, fontFamily: 'PhosphorFill');
   static const usersThree = IconData(0xe68e, fontFamily: 'PhosphorFill');
   static const videoCamera = IconData(0xe4da, fontFamily: 'PhosphorFill');
+  static const warning = IconData(0xe4e0, fontFamily: 'PhosphorFill');
   static const wifiSlash = IconData(0xe4f2, fontFamily: 'PhosphorFill');
 }
 

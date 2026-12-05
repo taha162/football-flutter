@@ -33,6 +33,7 @@ import 'features/venues/booking.dart';
 import 'features/venues/venue_screen.dart';
 import 'features/venues/venues_screen.dart';
 import 'ui/glass_tab_bar.dart';
+import 'ui/keyboard.dart';
 import 'ui/icons.dart';
 import 'ui/layout.dart';
 
@@ -323,7 +324,22 @@ class _MalaabAppState extends ConsumerState<MalaabApp> {
       supportedLocales: const [Locale('ar')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       // Large system text is honoured, up to the point where pages would break.
-      builder: (context, child) => MediaQuery.withClampedTextScaling(maxScaleFactor: 1.35, child: child!),
+      builder: (context, child) {
+        // Liquid Glass follows the app's own light or dark (the setting in
+        // «الإعدادات»), not only the phone's; and every text, sheets and
+        // alerts included, is in the app's font.
+        final dark = Theme.of(context).brightness == Brightness.dark;
+        return MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 1.35,
+          child: MediaQuery(
+            data: MediaQuery.of(context).copyWith(platformBrightness: dark ? Brightness.dark : Brightness.light),
+            child: DefaultTextStyle.merge(
+              style: const TextStyle(fontFamily: Fonts.text),
+              child: KeyboardHelper(child: child!),
+            ),
+          ),
+        );
+      },
     );
   }
 }
