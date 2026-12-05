@@ -15,7 +15,9 @@ import 'features/matches/matches_screen.dart';
 import 'features/messages/chat_screen.dart';
 import 'features/messages/messages_screen.dart';
 import 'features/notifications/notifications_screen.dart';
+import 'features/people/people.dart';
 import 'features/profile/profile_screen.dart';
+import 'features/teams/teams.dart';
 import 'features/venues/booking.dart';
 import 'features/venues/venue_screen.dart';
 import 'features/venues/venues_screen.dart';
@@ -114,6 +116,30 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/bookings',
         builder: (_, s) => Readable(child: BookingsScreen(justBooked: s.extra == true)),
+      ),
+      GoRoute(
+        path: '/friends',
+        builder: (_, _) => const Readable(child: FriendsScreen()),
+      ),
+      GoRoute(
+        path: '/player/:id',
+        builder: (_, s) => Readable(child: PlayerScreen(id: s.pathParameters['id']!)),
+      ),
+      GoRoute(
+        path: '/teams',
+        builder: (_, _) => const Readable(child: TeamsScreen()),
+      ),
+      GoRoute(
+        path: '/team-new',
+        builder: (_, _) => const Readable(child: NewTeamScreen()),
+      ),
+      GoRoute(
+        path: '/team/:id',
+        builder: (_, s) => Readable(child: TeamScreen(id: s.pathParameters['id']!)),
+      ),
+      GoRoute(
+        path: '/team-manage/:id',
+        builder: (_, s) => Readable(child: ManageTeamScreen(id: s.pathParameters['id']!)),
       ),
       GoRoute(
         path: '/venue-review/:id',
