@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme.dart';
+import '../glass.dart';
 import '../icons.dart';
 import '../kit.dart';
 import 'football_painters.dart';
@@ -81,9 +82,7 @@ class _SwipeToConfirmSliderState extends State<SwipeToConfirmSlider> with Ticker
           final share = travel == 0 ? 0.0 : _drag / travel;
           return Opacity(
             opacity: _enabled || widget.busy ? 1 : 0.5,
-            child: Container(
-              height: _height,
-              decoration: BoxDecoration(color: c.cta, borderRadius: BorderRadius.circular(999)),
+            child: _Track(
               child: Stack(
                 alignment: Alignment.center,
                 children: [
@@ -143,6 +142,29 @@ class _SwipeToConfirmSliderState extends State<SwipeToConfirmSlider> with Ticker
           );
         },
       ),
+    );
+  }
+}
+
+/// The pill the ball runs in: tinted Liquid Glass on iPhone, flat elsewhere.
+class _Track extends StatelessWidget {
+  const _Track({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    if (isApple(context)) {
+      return SizedBox(
+        height: _SwipeToConfirmSliderState._height,
+        child: LiquidGlass(radius: null, tint: c.cta, tintStrength: 0.96, child: child),
+      );
+    }
+    return Container(
+      height: _SwipeToConfirmSliderState._height,
+      decoration: BoxDecoration(color: c.cta, borderRadius: BorderRadius.circular(999)),
+      child: child,
     );
   }
 }

@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme.dart';
+import '../glass.dart';
 import '../icons.dart';
 import '../kit.dart';
 
@@ -52,22 +53,9 @@ class _StadiumPillButtonState extends State<StadiumPillButton> {
           child: AnimatedOpacity(
             opacity: enabled || widget.busy ? 1 : 0.45,
             duration: const Duration(milliseconds: 200),
-            child: Container(
-              height: 58,
-              padding: const EdgeInsetsDirectional.only(start: 24, end: 6),
-              decoration: BoxDecoration(
-                color: c.cta,
-                borderRadius: BorderRadius.circular(999),
-                boxShadow: [
-                  BoxShadow(
-                    color: (c.dark ? c.accent : c.stadium).withValues(alpha: c.dark ? 0.16 : 0.18),
-                    blurRadius: 18,
-                    offset: const Offset(0, 6),
-                    spreadRadius: -10,
-                  ),
-                ],
-              ),
-              child: Row(
+            child: _shape(
+              context,
+              Row(
                 children: [
                   Expanded(
                     child: widget.busy
@@ -77,12 +65,7 @@ class _StadiumPillButtonState extends State<StadiumPillButton> {
                           )
                         : T(widget.label, weight: FontWeight.w800, size: 16, color: c.onCta, maxLines: 1),
                   ),
-                  Container(
-                    width: 46,
-                    height: 46,
-                    decoration: BoxDecoration(color: c.ctaBadge, shape: BoxShape.circle),
-                    child: Icon(widget.icon ?? (rtl ? PhBold.arrowLeft : PhBold.arrowRight), size: 20, color: c.onCtaBadge),
-                  ),
+                  ctaBadge(context, Icon(widget.icon ?? (rtl ? PhBold.arrowLeft : PhBold.arrowRight), size: 20, color: c.onCtaBadge)),
                 ],
               ),
             ),
@@ -91,4 +74,52 @@ class _StadiumPillButtonState extends State<StadiumPillButton> {
       ),
     );
   }
+
+  /// The pill: on iPhone a piece of tinted Liquid Glass (a sheen and a lit
+  /// rim over the colour), elsewhere the flat colour.
+  Widget _shape(BuildContext context, Widget child) {
+    final c = context.colors;
+    final inner = Padding(padding: const EdgeInsetsDirectional.only(start: 24, end: 6), child: child);
+    final shadow = BoxShadow(
+      color: (c.dark ? c.accent : c.stadium).withValues(alpha: c.dark ? 0.16 : 0.18),
+      blurRadius: 18,
+      offset: const Offset(0, 6),
+      spreadRadius: -10,
+    );
+    if (isApple(context)) {
+      return DecoratedBox(
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(999), boxShadow: [shadow]),
+        child: SizedBox(
+          height: 58,
+          child: LiquidGlass(radius: null, tint: c.cta, tintStrength: 0.96, shadow: false, child: inner),
+        ),
+      );
+    }
+    return Container(
+      height: 58,
+      decoration: BoxDecoration(color: c.cta, borderRadius: BorderRadius.circular(999), boxShadow: [shadow]),
+      child: inner,
+    );
+  }
+}
+
+/// The round badge at the end of a main button: a lime (or stadium) drop,
+/// of glass on iPhone.
+Widget ctaBadge(BuildContext context, Widget child, {double size = 46}) {
+  final c = context.colors;
+  return SizedBox.square(
+    dimension: size,
+    child: isApple(context)
+        ? LiquidGlass(
+            radius: null,
+            tint: c.ctaBadge,
+            tintStrength: 0.96,
+            shadow: false,
+            child: Center(child: child),
+          )
+        : DecoratedBox(
+            decoration: BoxDecoration(color: c.ctaBadge, shape: BoxShape.circle),
+            child: Center(child: child),
+          ),
+  );
 }
