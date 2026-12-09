@@ -18,6 +18,7 @@ import '../../core/texts.dart';
 import '../../core/theme.dart';
 import '../../core/unread.dart';
 import 'conversation_options.dart';
+import 'swipe_to_reply.dart';
 import '../../data/models.dart';
 import '../../data/repository.dart';
 import '../../ui/kit.dart';
@@ -57,6 +58,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   late final UnreadCounts _unread;
 
+  /// The message being answered (swiped), shown above the composer.
+  ChatMessage? _replyTo;
+
   @override
   void initState() {
     super.initState();
@@ -73,10 +77,48 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           callback: _onChange,
         )
         .subscribe();
+    // A safety net under the live feed: whatever arrived (or the app came
+    // back), and every 8 seconds, the newest messages are asked for.
+    _unread.activity.addListener(_catchUp);
+    _poll = Timer.periodic(const Duration(seconds: 8), (_) => _catchUp());
+  }
+
+  Timer? _poll;
+  bool _catching = false;
+
+  /// Adds the messages newer than the newest shown (cheap: by their key).
+  Future<void> _catchUp() async {
+    final list = _messages;
+    if (_catching || list == null || !mounted) return;
+    _catching = true;
+    try {
+      final newest = list.isEmpty ? 0 : list.first.id;
+      final fresh = await newerMessages(widget.conversationId, newest);
+      if (fresh.isEmpty || !mounted) return;
+      setState(() {
+        final merged = [...?_messages];
+        for (final m in fresh) {
+          if (!merged.any((x) => x.id == m.id)) merged.add(m);
+        }
+        merged.sort((a, b) => b.id.compareTo(a.id));
+        _messages = merged;
+      });
+      if (fresh.any((m) => m.senderId != _me)) {
+        markRead(widget.conversationId);
+        _fetchNames(fresh);
+      }
+    } catch (_) {
+      // Offline: the next tick tries again.
+    } finally {
+      _catching = false;
+    }
   }
 
   @override
   void dispose() {
+    _unread.activity.removeListener(_catchUp);
+    _poll?.cancel();
+    _focus.dispose();
     // What was read here no longer counts on the Messages tab.
     _unread.refresh();
     _input.dispose();
@@ -344,13 +386,21 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       _error = null;
     });
     try {
-      final id = await sendMessage(widget.conversationId, body);
+      final answering = _replyTo;
+      final sent = answering == null
+          ? (id: await sendMessage(widget.conversationId, body), linked: false)
+          : await sendReply(widget.conversationId, body, answering.id);
+      final id = sent.id;
       HapticFeedback.lightImpact();
       _input.clear();
       setState(() {
+        _replyTo = null;
         final list = [...?_messages];
         if (!list.any((m) => m.id == id)) {
-          list.insert(0, ChatMessage(id: id, senderId: _me, body: body, createdAt: DateTime.now().toUtc().toIso8601String()));
+          list.insert(
+            0,
+            ChatMessage(id: id, senderId: _me, body: body, createdAt: DateTime.now().toUtc().toIso8601String(), replyToId: sent.linked ? answering!.id : null),
+          );
         }
         _messages = list;
       });
@@ -359,6 +409,18 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     } finally {
       if (mounted) setState(() => _sending = false);
     }
+  }
+
+  final _focus = FocusNode();
+
+  String _senderName(ChatMessage m) => m.senderId == _me ? 'أنت' : (_names[m.senderId] ?? _peer?.name ?? widget.title ?? '');
+
+  /// What a reply quotes: who wrote the answered message and its start.
+  ({String name, String text})? _quoteOf(int? id, List<ChatMessage> list) {
+    if (id == null) return null;
+    final m = list.where((x) => x.id == id).firstOrNull;
+    if (m == null) return (name: '', text: 'رسالة سابقة');
+    return (name: _senderName(m), text: messageSnippet(m));
   }
 
   @override
@@ -416,9 +478,21 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                                 ),
                               ),
                             ),
-                          GestureDetector(
-                            onLongPress: () => _menu(m),
-                            child: ChatBubble(message: m, mine: mine, name: showName ? (_names[m.senderId] ?? st('messages.deletedUser')) : null),
+                          SwipeToReply(
+                            enabled: !m.deleted && !m.call && !_locked,
+                            onReply: () {
+                              setState(() => _replyTo = m);
+                              _focus.requestFocus();
+                            },
+                            child: GestureDetector(
+                              onLongPress: () => _menu(m),
+                              child: ChatBubble(
+                                message: m,
+                                mine: mine,
+                                name: showName ? (_names[m.senderId] ?? st('messages.deletedUser')) : null,
+                                quote: _quoteOf(m.replyToId, list),
+                              ),
+                            ),
                           ),
                         ],
                       );
@@ -453,6 +527,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                   onStopRecording: (send) => _stopRecording(send: send),
                   progress: _progress,
                   onCancelUpload: () => _upload?.cancel(),
+                  focusNode: _focus,
+                  replyTo: _replyTo == null ? null : (name: _senderName(_replyTo!), text: messageSnippet(_replyTo!)),
+                  onCancelReply: () => setState(() => _replyTo = null),
                 ),
         ],
       ),
@@ -476,7 +553,16 @@ class ChatComposer extends StatelessWidget {
     required this.onStopRecording,
     required this.progress,
     required this.onCancelUpload,
+    this.focusNode,
+    this.replyTo,
+    this.onCancelReply,
   });
+
+  final FocusNode? focusNode;
+
+  /// The message being answered: a strip above the bar, with a ×.
+  final ({String name, String text})? replyTo;
+  final VoidCallback? onCancelReply;
 
   final TextEditingController controller;
   final bool sending, recording;
@@ -577,6 +663,7 @@ class ChatComposer extends StatelessWidget {
               radius: 22,
               child: TextField(
                 controller: controller,
+                focusNode: focusNode,
                 minLines: 1,
                 maxLines: 5,
                 maxLength: 4000,
@@ -615,19 +702,66 @@ class ChatComposer extends StatelessWidget {
         ],
       );
     }
+    final r = replyTo;
     return SafeArea(
       top: false,
-      child: Padding(padding: const EdgeInsets.fromLTRB(10, 6, 10, 8), child: bar),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(10, 6, 10, 8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (r != null && progress == null && !recording)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: LiquidGlass(
+                  radius: 18,
+                  shadow: false,
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 4, 8),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 3,
+                          height: 34,
+                          decoration: BoxDecoration(color: c.accent, borderRadius: BorderRadius.circular(2)),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              T('الرد على ${r.name}', size: 12, weight: FontWeight.w700, color: c.accentText, maxLines: 1),
+                              T(r.text, size: 13, muted: true, maxLines: 1),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'إلغاء الرد',
+                          onPressed: onCancelReply,
+                          icon: Icon(PhBold.x, size: 18, color: c.muted),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            bar,
+          ],
+        ),
+      ),
     );
   }
 }
 
 class ChatBubble extends StatelessWidget {
-  const ChatBubble({super.key, required this.message, required this.mine, this.name});
+  const ChatBubble({super.key, required this.message, required this.mine, this.name, this.quote});
 
   final ChatMessage message;
   final bool mine;
   final String? name;
+
+  /// The message this one answers: who wrote it and its start.
+  final ({String name, String text})? quote;
 
   @override
   Widget build(BuildContext context) {
@@ -758,7 +892,9 @@ class ChatBubble extends StatelessWidget {
       );
     }
 
-    final fill = mine ? c.mine : (c.dark ? const Color(0xFF18231E) : c.surface);
+    // A shared location keeps its earlier look: the tinted bubble, full width.
+    final classic = m.hasLocation;
+    final fill = mine ? c.mine : (classic ? c.surface2 : (c.dark ? const Color(0xFF18231E) : c.surface));
     return Align(
       alignment: mine ? AlignmentDirectional.centerStart : AlignmentDirectional.centerEnd,
       child: ConstrainedBox(
@@ -769,8 +905,15 @@ class ChatBubble extends StatelessWidget {
           padding: media ? const EdgeInsets.all(4) : const EdgeInsets.fromLTRB(12, 8, 12, 6),
           decoration: BoxDecoration(
             color: fill,
-            borderRadius: radius,
-            border: mine || c.dark ? null : Border.all(color: c.line),
+            borderRadius: classic
+                ? BorderRadiusDirectional.only(
+                    topStart: const Radius.circular(20),
+                    topEnd: const Radius.circular(20),
+                    bottomStart: Radius.circular(mine ? 6 : 20),
+                    bottomEnd: Radius.circular(mine ? 20 : 6),
+                  )
+                : radius,
+            border: mine || c.dark || classic ? null : Border.all(color: c.line),
           ),
           child: media
               ? Stack(
@@ -789,12 +932,30 @@ class ChatBubble extends StatelessWidget {
                   ],
                 )
               // As wide as its words (the time still sits at the far end).
-              : IntrinsicWidth(
+              : _fit(
+                  !classic,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       if (name != null) T(name!, size: 12, weight: FontWeight.w700, color: c.accentText),
+                      if (quote != null)
+                        Container(
+                          margin: const EdgeInsets.only(bottom: 6, top: 2),
+                          padding: const EdgeInsetsDirectional.fromSTEB(10, 6, 10, 6),
+                          decoration: BoxDecoration(
+                            color: (c.dark ? Colors.white : const Color(0xFF0D1B14)).withValues(alpha: 0.06),
+                            borderRadius: BorderRadius.circular(10),
+                            border: BorderDirectional(start: BorderSide(color: c.dark ? c.accent : c.pitch, width: 3)),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (quote!.name.isNotEmpty) T(quote!.name, size: 12, weight: FontWeight.w700, color: c.accentText, maxLines: 1),
+                              T(quote!.text, size: 13, muted: true, maxLines: 2),
+                            ],
+                          ),
+                        ),
                       content,
                       const SizedBox(height: 2),
                       Align(
@@ -871,14 +1032,7 @@ class _ChatHeader extends StatelessWidget implements PreferredSizeWidget {
                         decoration: BoxDecoration(color: c.accent.withValues(alpha: 0.22), shape: BoxShape.circle),
                         child: Icon(PhFill.usersThree, size: 20, color: c.accentText),
                       )
-                    : Container(
-                        padding: const EdgeInsets.all(2),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(color: c.accent, width: 1.5),
-                        ),
-                        child: Avatar(name: title, url: avatarUrl, size: 36),
-                      ),
+                    : Avatar(name: title, url: avatarUrl, size: 40),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(
@@ -899,3 +1053,17 @@ class _ChatHeader extends StatelessWidget implements PreferredSizeWidget {
     );
   }
 }
+
+/// A message in a few words (a quoted reply, the reply strip).
+String messageSnippet(ChatMessage m) {
+  if (m.deleted) return st('messages.deleted');
+  if (m.imagePath != null) return m.body.isNotEmpty ? m.body : 'صورة';
+  if (m.voicePath != null) return st('messages.voice');
+  if (m.videoPath != null) return m.body.isNotEmpty ? m.body : st('messages.video');
+  if (m.hasLocation) return st('messages.location');
+  if (m.call) return st('messages.call');
+  return m.body;
+}
+
+/// As wide as the content when [on] (the bubble hugs its words).
+Widget _fit(bool on, {required Widget child}) => on ? IntrinsicWidth(child: child) : child;

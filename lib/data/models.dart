@@ -170,6 +170,7 @@ class ChatMessage {
     this.voiceUrl,
     this.videoUrl,
     this.posterUrl,
+    this.replyToId,
   });
 
   factory ChatMessage.fromJson(Map<String, dynamic> j) => ChatMessage(
@@ -184,6 +185,7 @@ class ChatMessage {
     lng: j['location_lng'] == null ? null : _num(j['location_lng']).toDouble(),
     callOutcome: j['call_outcome'] as String?,
     deleted: j['deleted_at'] != null,
+    replyToId: j['reply_to_id'] == null ? null : _num(j['reply_to_id']).toInt(),
   );
 
   /// The same message with its files' signed links.
@@ -204,6 +206,7 @@ class ChatMessage {
     voiceUrl: voice,
     videoUrl: video,
     posterUrl: poster,
+    replyToId: replyToId,
   );
 
   final int id;
@@ -217,6 +220,9 @@ class ChatMessage {
   final String? voiceUrl, videoUrl, posterUrl;
   final String body, createdAt;
   final bool deleted;
+
+  /// The earlier message this one answers (swiped to reply).
+  final int? replyToId;
 
   bool get hasLocation => lat != null && lng != null;
   bool get call => callOutcome != null;
@@ -238,6 +244,7 @@ class ChatMessage {
     voiceUrl: voiceUrl,
     videoUrl: videoUrl,
     posterUrl: posterUrl,
+    replyToId: replyToId,
   );
 
   /// The same message, deleted (it shows as «رسالة محذوفة»).

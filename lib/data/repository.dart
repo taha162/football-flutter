@@ -237,16 +237,43 @@ Future<List<ChatMessage>> _signFiles(List<ChatMessage> list) async {
 Future<({List<ChatMessage> messages, bool group, bool locked, String kind})> loadConversation(String conversationId, String userId) async {
   final conv = await _db.from('conversations').select('kind, is_locked').eq('id', conversationId).maybeSingle();
   final pref = await _db.from('conversation_prefs').select('cleared_at').eq('conversation_id', conversationId).eq('user_id', userId).maybeSingle();
-  var q = _db.from('messages').select(messageColumns).eq('conversation_id', conversationId);
   final cleared = pref?['cleared_at'] as String?;
-  if (cleared != null) q = q.gt('created_at', cleared);
-  final data = await q.order('id', ascending: false).limit(50);
+  Future<dynamic> page(String columns) {
+    var q = _db.from('messages').select(columns).eq('conversation_id', conversationId);
+    if (cleared != null) q = q.gt('created_at', cleared);
+    return q.order('id', ascending: false).limit(50);
+  }
+
+  dynamic data;
+  try {
+    data = await page('$messageColumns, reply_to_id');
+  } on PostgrestException catch (e) {
+    // A database without replies yet (column missing): the messages without them.
+    if (e.code != '42703') rethrow;
+    data = await page(messageColumns);
+  }
   final messages = await _signFiles(_rows(data).map(ChatMessage.fromJson).toList());
   await markRead(conversationId);
   return (messages: messages, group: conv?['kind'] != 'direct', locked: conv?['is_locked'] == true, kind: conv?['kind'] as String? ?? '');
 }
 
 Future<List<ChatMessage>> signOne(ChatMessage m) => _signFiles([m]);
+
+/// Messages newer than [afterId] (oldest first): what a live update may have
+/// missed, asked for every few seconds while the chat is open. Cheap: the
+/// conversation's newest rows by their key.
+Future<List<ChatMessage>> newerMessages(String conversationId, int afterId) async {
+  Future<dynamic> page(String columns) => _db.from('messages').select(columns).eq('conversation_id', conversationId).gt('id', afterId).order('id').limit(30);
+  dynamic data;
+  try {
+    data = await page('$messageColumns, reply_to_id');
+  } on PostgrestException catch (e) {
+    if (e.code != '42703') rethrow;
+    data = await page(messageColumns);
+  }
+  final list = _rows(data).map(ChatMessage.fromJson).toList();
+  return list.isEmpty ? list : _signFiles(list);
+}
 
 /// The other member of a direct conversation (to call them from its header).
 Future<({String id, String name, String? avatar})?> otherMember(String conversationId, String me) async {
@@ -275,6 +302,18 @@ Future<void> markRead(String conversationId) async {
 Future<int> sendMessage(String conversationId, String body) async {
   final id = await _db.rpc('send_message', params: {'p_conversation_id': conversationId, 'p_body': body});
   return (id as num).toInt();
+}
+
+/// Sends a text answering [replyTo] (swiped to reply). Where the database
+/// has no replies yet, it goes as an ordinary message.
+Future<({int id, bool linked})> sendReply(String conversationId, String body, int replyTo) async {
+  try {
+    final id = await _db.rpc('send_reply', params: {'p_conversation_id': conversationId, 'p_body': body, 'p_reply_to_id': replyTo});
+    return (id: (id as num).toInt(), linked: true);
+  } on PostgrestException catch (e) {
+    if (e.code != 'PGRST202' && e.code != '42883') rethrow;
+    return (id: await sendMessage(conversationId, body), linked: false);
+  }
 }
 
 /// Names of senders (for group conversations).

@@ -115,6 +115,7 @@ abstract final class PhFill {
 }
 
 abstract final class PhBold {
+  static const arrowBendUpLeft = IconData(0xe024, fontFamily: 'PhosphorBold');
   static const receipt = IconData(0xe3ec, fontFamily: 'PhosphorBold');
   static const dotsThreeVertical = IconData(0xe206, fontFamily: 'PhosphorBold');
   static const arrowLeft = IconData(0xe058, fontFamily: 'PhosphorBold');

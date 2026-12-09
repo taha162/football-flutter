@@ -113,13 +113,16 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
         if (!r.read) r.id,
     ];
     if (unread.isEmpty) return;
-    _markRead?.cancel();
-    _markRead = Timer(const Duration(milliseconds: 1500), () async {
+    // Read as soon as they are shown (leaving at once still counts): the
+    // badge goes now, and the database is told.
+    final counts = ref.read(unreadProvider)..notificationsSeen();
+    () async {
       try {
-        await _db.rpc('mark_notifications_read', params: {'p_ids': unread});
-        if (mounted) refreshUnread(ref);
+        // All of them: the badge counts every unread one, not only this page.
+        await _db.rpc('mark_notifications_read');
       } catch (_) {}
-    });
+      await counts.refresh();
+    }();
   }
 
   void _open(NotificationRow r) {
