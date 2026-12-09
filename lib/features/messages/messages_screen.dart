@@ -273,7 +273,15 @@ class _Row extends StatelessWidget {
           child: Row(
             children: [
               row.kind == 'direct'
-                  ? Avatar(name: title, url: avatarUrl, size: 56)
+                  ? Container(
+                      padding: const EdgeInsets.all(2),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        // A ring of lime while something waits unread.
+                        border: Border.all(color: unread && !row.muted ? c.accent : Colors.transparent, width: 2),
+                      ),
+                      child: Avatar(name: title, url: avatarUrl, size: 52),
+                    )
                   : Container(
                       width: 56,
                       height: 56,

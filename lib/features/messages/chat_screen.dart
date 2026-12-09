@@ -366,16 +366,17 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final c = context.colors;
     final list = _messages;
     return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.title ?? st('messages.untitled'), maxLines: 1, overflow: TextOverflow.ellipsis),
-        leading: IconButton(tooltip: 'رجوع', icon: const Icon(PhBold.caretRight), onPressed: () => Navigator.of(context).maybePop()),
-        // A group's information (members, name, photo) from its header.
+      appBar: _ChatHeader(
+        title: widget.title ?? st('messages.untitled'),
+        subtitle: _kind.isEmpty || !hasText('messages.kind.$_kind') ? null : st('messages.kind.$_kind'),
+        avatarUrl: _peer?.avatarUrl,
+        group: _kind.isNotEmpty && _kind != 'direct',
         actions: [
           if (_peer != null && !_locked)
-            IconButton(tooltip: st('calls.call'), icon: const Icon(PhFill.phone), onPressed: () => ref.read(callProvider).start(widget.conversationId, _peer!)),
+            GlassIconButton(icon: PhFill.phone, label: st('calls.call'), size: 40, onTap: () => ref.read(callProvider).start(widget.conversationId, _peer!)),
           if (_kind == 'group')
-            IconButton(tooltip: st('messages.groupInfo'), icon: const Icon(PhBold.info), onPressed: () => context.push('/group/${widget.conversationId}')),
-          IconButton(tooltip: 'خيارات المحادثة', icon: const Icon(PhBold.dotsThreeVertical), onPressed: _kind.isEmpty ? null : _options),
+            GlassIconButton(icon: PhBold.info, label: st('messages.groupInfo'), size: 40, onTap: () => context.push('/group/${widget.conversationId}')),
+          if (_kind.isNotEmpty) GlassIconButton(icon: PhBold.dotsThreeVertical, label: 'خيارات المحادثة', size: 40, onTap: _options),
         ],
       ),
       body: Column(
@@ -403,11 +404,17 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                       return Column(
                         children: [
                           if (newDay)
-                            Container(
-                              margin: const EdgeInsets.symmetric(vertical: 8),
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
-                              decoration: BoxDecoration(color: c.surface2, borderRadius: BorderRadius.circular(999)),
-                              child: T(formatDay(m.createdAt), size: 12, weight: FontWeight.w600, muted: true),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 10),
+                              child: LiquidGlass(
+                                radius: null,
+                                opacity: c.dark ? 0.5 : 0.7,
+                                shadow: false,
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                                  child: T(formatDay(m.createdAt), size: 12, weight: FontWeight.w700, muted: true),
+                                ),
+                              ),
                             ),
                           GestureDetector(
                             onLongPress: () => _menu(m),
@@ -636,7 +643,7 @@ class ChatBubble extends StatelessWidget {
           GestureDetector(
             onTap: m.imageUrl == null ? null : () => openImage(context, m.fullUrl ?? m.imageUrl!),
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(16),
               child: m.imageUrl == null
                   ? Container(
                       width: 220,
@@ -681,13 +688,14 @@ class ChatBubble extends StatelessWidget {
         child: _Label(icon: PhFill.mapPin, text: '${st('messages.location')} · افتح في الخرائط'),
       );
     } else if (m.call) {
-      content = _Label(
-        icon: PhFill.phone,
-        text: m.callOutcome == 'missed'
+      content = T(
+        m.callOutcome == 'missed'
             ? st('messages.callMissed')
             : m.callOutcome == 'no_answer'
             ? st('messages.callNoAnswer')
             : st('messages.call'),
+        size: 13,
+        weight: FontWeight.w700,
       );
     } else {
       content = SelectableText(
@@ -696,35 +704,106 @@ class ChatBubble extends StatelessWidget {
       );
     }
 
+    final media = !m.deleted && m.body.isEmpty && (m.imagePath != null || m.videoPath != null);
+    final time = formatTime(m.createdAt);
+    final radius = BorderRadiusDirectional.only(
+      topStart: const Radius.circular(20),
+      topEnd: const Radius.circular(20),
+      // The tail: a tight corner on the sender's side, at the bottom.
+      bottomStart: Radius.circular(mine ? 4 : 20),
+      bottomEnd: Radius.circular(mine ? 20 : 4),
+    );
+
+    // A call or a deleted message: a compact pill, not a bubble.
+    if (m.call || m.deleted) {
+      return Align(
+        alignment: mine ? AlignmentDirectional.centerStart : AlignmentDirectional.centerEnd,
+        child: Container(
+          margin: const EdgeInsets.symmetric(vertical: 4),
+          padding: const EdgeInsetsDirectional.fromSTEB(6, 6, 14, 6),
+          decoration: BoxDecoration(
+            color: m.deleted ? Colors.transparent : c.surface,
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: m.deleted ? c.lineStrong : c.line),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: m.deleted ? c.surface2 : (m.callOutcome == 'missed' || m.callOutcome == 'no_answer' ? c.danger : c.accent),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  m.deleted ? PhRegular.prohibit : PhFill.phone,
+                  size: 15,
+                  color: m.deleted ? c.faint : (m.callOutcome == 'missed' || m.callOutcome == 'no_answer' ? Colors.white : c.accentInk),
+                ),
+              ),
+              const SizedBox(width: 8),
+              if (m.deleted)
+                Text(
+                  st('messages.deleted'),
+                  style: TextStyle(fontFamily: Fonts.text, fontSize: 13, fontStyle: FontStyle.italic, color: c.muted),
+                )
+              else
+                content,
+              const SizedBox(width: 10),
+              T(time, size: 11, color: c.faint),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final fill = mine ? c.mine : (c.dark ? const Color(0xFF18231E) : c.surface);
     return Align(
       alignment: mine ? AlignmentDirectional.centerStart : AlignmentDirectional.centerEnd,
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.82),
+        constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.8),
         child: Container(
           margin: const EdgeInsets.symmetric(vertical: 2),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          // Pictures and videos sit edge to edge in a slim frame.
+          padding: media ? const EdgeInsets.all(4) : const EdgeInsets.fromLTRB(12, 8, 12, 6),
           decoration: BoxDecoration(
-            color: mine ? c.mine : c.surface2,
-            borderRadius: BorderRadiusDirectional.only(
-              topStart: const Radius.circular(20),
-              topEnd: const Radius.circular(20),
-              bottomStart: Radius.circular(mine ? 6 : 20),
-              bottomEnd: Radius.circular(mine ? 20 : 6),
-            ),
+            color: fill,
+            borderRadius: radius,
+            border: mine || c.dark ? null : Border.all(color: c.line),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (name != null) T(name!, size: 12, weight: FontWeight.w700, color: c.accentText),
-              content,
-              const SizedBox(height: 2),
-              Align(
-                alignment: AlignmentDirectional.centerEnd,
-                child: T(formatTime(m.createdAt), size: 11, color: c.faint),
-              ),
-            ],
-          ),
+          child: media
+              ? Stack(
+                  children: [
+                    content,
+                    // The time over the picture, on a soft shade.
+                    PositionedDirectional(
+                      end: 8,
+                      bottom: 8,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.45), borderRadius: BorderRadius.circular(999)),
+                        child: T(time, size: 11, color: Colors.white, weight: FontWeight.w600),
+                      ),
+                    ),
+                  ],
+                )
+              // As wide as its words (the time still sits at the far end).
+              : IntrinsicWidth(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (name != null) T(name!, size: 12, weight: FontWeight.w700, color: c.accentText),
+                      content,
+                      const SizedBox(height: 2),
+                      Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: T(time, size: 11, color: c.faint),
+                      ),
+                    ],
+                  ),
+                ),
         ),
       ),
     );
@@ -747,4 +826,76 @@ class _Label extends StatelessWidget {
       Flexible(child: T(text, weight: FontWeight.w600)),
     ],
   );
+}
+
+/// The chat's top bar: back, the avatar and name (with what kind of
+/// conversation it is), then round buttons for a call and the options. Glass
+/// over the messages with a hairline under it.
+class _ChatHeader extends StatelessWidget implements PreferredSizeWidget {
+  const _ChatHeader({required this.title, this.subtitle, this.avatarUrl, this.group = false, this.actions = const []});
+
+  final String title;
+  final String? subtitle, avatarUrl;
+  final bool group;
+  final List<Widget> actions;
+
+  @override
+  Size get preferredSize => const Size.fromHeight(64);
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final top = MediaQuery.paddingOf(context).top;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: c.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+      child: LiquidGlass(
+        radius: 0,
+        rim: false,
+        shadow: false,
+        backdrop: isApple(context),
+        opacity: isApple(context) ? null : 0.97,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: c.line)),
+          ),
+          child: Padding(
+            padding: EdgeInsetsDirectional.fromSTEB(12, top + 8, 12, 10),
+            child: Row(
+              children: [
+                GlassIconButton(icon: PhBold.caretRight, label: 'رجوع', size: 40, onTap: () => Navigator.of(context).maybePop()),
+                const SizedBox(width: 10),
+                group
+                    ? Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(color: c.accent.withValues(alpha: 0.22), shape: BoxShape.circle),
+                        child: Icon(PhFill.usersThree, size: 20, color: c.accentText),
+                      )
+                    : Container(
+                        padding: const EdgeInsets.all(2),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(color: c.accent, width: 1.5),
+                        ),
+                        child: Avatar(name: title, url: avatarUrl, size: 36),
+                      ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      T(title, weight: FontWeight.w700, size: 16, maxLines: 1),
+                      if (subtitle != null) T(subtitle!, muted: true, size: 12, maxLines: 1),
+                    ],
+                  ),
+                ),
+                for (final a in actions) ...[const SizedBox(width: 8), a],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
