@@ -81,16 +81,77 @@ class VenueScreen extends ConsumerWidget {
       body = _Page(page: page, onRefresh: reload);
     }
 
+    return _FadingHeader(
+      title: page?.venue.name,
+      body: body,
+      bottom: page != null && page.bookable ? _BookBar(page: page) : null,
+    );
+  }
+}
+
+/// Over the photo the bar is clear (the back button floats on it); once the
+/// page scrolls past the photo the bar turns to glass with the venue's name,
+/// so nothing scrolls under the back button or the clock.
+class _FadingHeader extends StatefulWidget {
+  const _FadingHeader({required this.body, this.title, this.bottom});
+
+  final Widget body;
+  final String? title;
+  final Widget? bottom;
+
+  @override
+  State<_FadingHeader> createState() => _FadingHeaderState();
+}
+
+class _FadingHeaderState extends State<_FadingHeader> {
+  double _t = 0;
+
+  bool _onScroll(ScrollNotification n) {
+    if (n.depth != 0 || n.metrics.axis != Axis.vertical) return false;
+    final t = ((n.metrics.pixels - 200) / 90).clamp(0.0, 1.0);
+    if ((t - _t).abs() > 0.02 || (t == 0) != (_t == 0) || (t == 1) != (_t == 1)) setState(() => _t = t);
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final solid = _t > 0.5;
     return Scaffold(
       extendBodyBehindAppBar: true,
       extendBody: true,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
-        foregroundColor: Colors.white,
+        foregroundColor: solid ? c.ink : Colors.white,
+        systemOverlayStyle: solid && !c.dark ? SystemUiOverlayStyle.dark : SystemUiOverlayStyle.light,
         leading: GlassBack(onTap: () => Navigator.of(context).maybePop()),
+        title: widget.title == null
+            ? null
+            : Opacity(
+                opacity: _t,
+                child: Text(widget.title!, maxLines: 1, overflow: TextOverflow.ellipsis),
+              ),
+        flexibleSpace: _t == 0
+            ? null
+            : Opacity(
+                opacity: _t,
+                child: LiquidGlass(
+                  radius: 0,
+                  rim: false,
+                  shadow: false,
+                  backdrop: isApple(context),
+                  opacity: isApple(context) ? null : 0.97,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      border: Border(bottom: BorderSide(color: c.line)),
+                    ),
+                    child: const SizedBox.expand(),
+                  ),
+                ),
+              ),
       ),
-      body: AnnotatedRegion<SystemUiOverlayStyle>(value: SystemUiOverlayStyle.light, child: body),
-      bottomNavigationBar: page != null && page.bookable ? _BookBar(page: page) : null,
+      body: NotificationListener<ScrollNotification>(onNotification: _onScroll, child: widget.body),
+      bottomNavigationBar: widget.bottom,
     );
   }
 }

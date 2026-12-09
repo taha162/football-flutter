@@ -508,6 +508,7 @@ class _MatchFormState extends ConsumerState<MatchForm> {
           children: [
             Field(
               label: st('matchForm.title'),
+              required: true,
               hint: st('matchForm.titleHint'),
               placeholder: st('matchForm.titlePlaceholder'),
               controller: _title,
@@ -528,6 +529,7 @@ class _MatchFormState extends ConsumerState<MatchForm> {
                     ? Notice(st('matchForm.noManagedTeams'), tone: Tone.info)
                     : Select<String>(
                         label: st('matchForm.team'),
+                        required: true,
                         options: [for (final t in _teams) (t.id, t.name)],
                         value: v.teamId.isEmpty ? null : v.teamId,
                         onChanged: (t) => _set(() => v.teamId = t),
@@ -574,6 +576,7 @@ class _MatchFormState extends ConsumerState<MatchForm> {
           if (!editing)
             Select<String>(
               label: st('teams.city'),
+              required: true,
               options: [for (final c in _cities) (c.id, c.name)],
               value: v.cityId.isEmpty ? null : v.cityId,
               onChanged: (id) {
@@ -626,6 +629,7 @@ class _MatchFormState extends ConsumerState<MatchForm> {
               Expanded(
                 child: Field(
                   label: st('matchForm.totalPlayers'),
+                  required: true,
                   controller: _total,
                   keyboardType: TextInputType.number,
                   formatters: digits,
