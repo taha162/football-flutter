@@ -460,7 +460,8 @@ class _Page extends ConsumerWidget {
               ),
               if (m.totalCost != null)
                 Bullet(st('matchDetail.totalCost', {'amount': formatPrice(m.totalCost!, m.currency), 'players': m.payingPlayers ?? m.totalPlayers})),
-              Bullet(st('matchDetail.collector.${m.paymentCollector}')),
+              // Who to pay: only when there is something to pay.
+              if (m.pricePerPlayer > 0 || (m.totalCost ?? 0) > 0) Bullet(st('matchDetail.collector.${m.paymentCollector}')),
               if (m.paymentNotes != null && m.paymentNotes!.isNotEmpty) Bullet(m.paymentNotes!),
               Bullet(st('matchDetail.leavePolicy', {'hours': m.leaveDeadlineHours})),
               Bullet(st('matchDetail.noOnlinePayment')),

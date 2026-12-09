@@ -308,22 +308,77 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
 
     return Scaffold(
-      body: RefreshIndicator.adaptive(
-        color: c.accentText,
-        edgeOffset: top,
-        onRefresh: () => ref
-            .refresh(homeProvider.future)
-            .catchError(
-              (_) => const HomeData(upcoming: [], suggested: [], faces: {}, invitations: [], pendingBookings: 0, venues: [], played: 0, friends: 0, teams: 0),
+      body: Stack(
+        children: [
+          // A wash of lime light from the top, fading into the page.
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: top + 340,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(
+                    center: const Alignment(0, -1.1),
+                    radius: 1.15,
+                    colors: [
+                      c.accent.withValues(alpha: c.dark ? 0.09 : 0.16),
+                      c.accent.withValues(alpha: 0),
+                    ],
+                  ),
+                ),
+              ),
             ),
-        child: ListView.separated(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: EdgeInsets.only(top: top + 8, bottom: GlassTabBar.spaceOf(context)),
-          itemCount: children.length,
-          separatorBuilder: (_, _) => const SizedBox(height: 18),
-          itemBuilder: (_, i) => children[i],
-        ),
+          ),
+          RefreshIndicator.adaptive(
+            color: c.accentText,
+            edgeOffset: top,
+            onRefresh: () => ref
+                .refresh(homeProvider.future)
+                .catchError(
+                  (_) =>
+                      const HomeData(upcoming: [], suggested: [], faces: {}, invitations: [], pendingBookings: 0, venues: [], played: 0, friends: 0, teams: 0),
+                ),
+            child: ListView.separated(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: EdgeInsets.only(top: top + 8, bottom: GlassTabBar.spaceOf(context)),
+              itemCount: children.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 18),
+              itemBuilder: (_, i) => children[i],
+            ),
+          ),
+        ],
       ),
+    );
+  }
+}
+
+/// A shortcut's surface: Liquid Glass on iPhone, a plain card elsewhere.
+class _Tile extends StatelessWidget {
+  const _Tile({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    const pad = EdgeInsets.symmetric(vertical: 14, horizontal: 6);
+    if (isApple(context)) {
+      return LiquidGlass(
+        radius: 22,
+        opacity: c.dark ? 0.6 : 0.9,
+        child: Padding(padding: pad, child: child),
+      );
+    }
+    return Container(
+      padding: pad,
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: c.line),
+      ),
+      child: child,
     );
   }
 }
@@ -354,13 +409,7 @@ class _Shortcuts extends StatelessWidget {
                 onTap: () => onTap(i),
                 depth: 0.94,
                 label: _quick[i].label,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 6),
-                  decoration: BoxDecoration(
-                    color: c.surface,
-                    borderRadius: BorderRadius.circular(22),
-                    border: Border.all(color: c.line),
-                  ),
+                child: _Tile(
                   child: Column(
                     children: [
                       Container(
@@ -573,15 +622,21 @@ class _RoundButton extends StatelessWidget {
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: c.surface,
-              shape: BoxShape.circle,
-              border: Border.all(color: c.line),
-            ),
-            child: Icon(count > 0 ? PhFill.bell : icon, size: 22, color: c.ink),
+          SizedBox.square(
+            dimension: 44,
+            child: isApple(context)
+                ? LiquidGlass(
+                    radius: null,
+                    child: Center(child: Icon(count > 0 ? PhFill.bell : icon, size: 22, color: c.ink)),
+                  )
+                : DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: c.surface,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: c.line),
+                    ),
+                    child: Icon(count > 0 ? PhFill.bell : icon, size: 22, color: c.ink),
+                  ),
           ),
           if (count > 0)
             PositionedDirectional(
