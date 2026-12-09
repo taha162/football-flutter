@@ -31,6 +31,16 @@ final _times = [for (var i = 0; i < 36; i++) '${(6 + i ~/ 2).toString().padLeft(
 
 int playersOf(String format) => (int.tryParse(format.split('v').first) ?? 5) * 2;
 
+/// The size the database records for a match of [players] (members no longer
+/// choose one): the nearest of the sizes it knows.
+String formatForPlayers(int players) {
+  var best = _formats.first;
+  for (final f in _formats) {
+    if ((playersOf(f) - players).abs() < (playersOf(best) - players).abs()) best = f;
+  }
+  return best;
+}
+
 /// The site's match form, as values.
 class MatchValues {
   MatchValues({
@@ -404,6 +414,9 @@ class _MatchFormState extends ConsumerState<MatchForm> {
       ..locationNote = _note.text
       ..totalPlayers = int.tryParse(_total.text) ?? 0
       ..reservedSpots = int.tryParse(_reserved.text) ?? 0
+      // No size is asked: the database still keeps one, the nearest to the
+      // number of players.
+      ..format = formatForPlayers(int.tryParse(_total.text) ?? 0)
       ..totalCost = _cost.text
       ..payingPlayers = _paying.text
       ..pricePerPlayer = _price.text
@@ -607,15 +620,6 @@ class _MatchFormState extends ConsumerState<MatchForm> {
         ]),
         const SizedBox(height: 14),
         _part('players', st('matchForm.players'), PhFill.usersThree, [
-          _label(st('matchForm.format')),
-          Choice<String>(
-            options: [for (final f in _formats) (f, formatLabel(f))],
-            selected: {v.format},
-            onChanged: (s) => _set(() {
-              v.format = s.first;
-              _total.text = '${playersOf(v.format)}';
-            }),
-          ),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

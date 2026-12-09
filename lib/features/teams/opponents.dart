@@ -19,7 +19,6 @@ import '../../ui/kit.dart';
 
 SupabaseClient get _db => Supabase.instance.client;
 
-const _formats = ['5v5', '6v6', '7v7', '8v8', '9v9', '11v11'];
 const _skills = ['beginner', 'intermediate', 'advanced'];
 final _times = [for (var i = 0; i < 36; i++) '${(6 + i ~/ 2).toString().padLeft(2, '0')}:${i.isEven ? '00' : '30'}'];
 
@@ -329,7 +328,6 @@ class _OpponentsScreenState extends ConsumerState<OpponentsScreen> {
                           child: T(_name(r['team']), size: 17, weight: FontWeight.w700),
                         ),
                       ),
-                      Tag(formatLabel(r['format'] as String? ?? '')),
                       if ((r['team'] as Map?)?['skill_level'] is String) ...[
                         const SizedBox(width: 4),
                         Tag(st('enums.skill.${(r['team'] as Map)['skill_level']}'), tone: c.info),
@@ -411,7 +409,7 @@ class _OpponentsScreenState extends ConsumerState<OpponentsScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          T('${_name(r['team'])} · ${formatLabel(r['format'] as String? ?? '')}', weight: FontWeight.w700),
+                          T(_name(r['team']), weight: FontWeight.w700),
                           T(formatDateTime(r['earliest_start'] as String), muted: true, size: 12),
                         ],
                       ),
@@ -484,7 +482,7 @@ class _ChallengeSheetState extends State<_ChallengeSheet> {
   late String _team = widget.teams.where((t) => t.id == widget.preferred).firstOrNull?.id ?? widget.teams.firstOrNull?.id ?? '';
   late String _day, _time;
   int _duration = 60;
-  late String _format = widget.request?['format'] as String? ?? '5v5';
+  late final String _format = widget.request?['format'] as String? ?? '5v5';
   String _venue = '';
   final _cost = TextEditingController();
   final _message = TextEditingController();
@@ -541,12 +539,7 @@ class _ChallengeSheetState extends State<_ChallengeSheet> {
             selected: {_duration},
             onChanged: (s) => setState(() => _duration = s.first),
           ),
-          if (r == null) ...[
-            const SizedBox(height: 14),
-            T(st('opponents.format'), weight: FontWeight.w600, size: 14),
-            const SizedBox(height: 8),
-            Choice<String>(options: [for (final f in _formats) (f, formatLabel(f))], selected: {_format}, onChanged: (s) => setState(() => _format = s.first)),
-          ],
+          if (r == null) ...[],
           const SizedBox(height: 14),
           Select<String>(
             label: st('opponents.venue'),
@@ -602,7 +595,7 @@ class _RequestSheet extends StatefulWidget {
 
 class _RequestSheetState extends State<_RequestSheet> {
   late String _team = widget.teams.where((t) => t.id == widget.preferred).firstOrNull?.id ?? widget.teams.firstOrNull?.id ?? '';
-  String _format = '5v5';
+  final String _format = '5v5';
   final _days = comingDays(30);
   late var _from = (day: _days[1].date, time: '18:00');
   late var _to = (day: _days[7].date, time: '23:00');
@@ -634,10 +627,6 @@ class _RequestSheetState extends State<_RequestSheet> {
           T(st('opponents.yourTeam'), weight: FontWeight.w600, size: 14),
           const SizedBox(height: 8),
           Choice<String>(options: [for (final t in widget.teams) (t.id, t.name)], selected: {_team}, onChanged: (s) => setState(() => _team = s.first)),
-          const SizedBox(height: 14),
-          T(st('opponents.format'), weight: FontWeight.w600, size: 14),
-          const SizedBox(height: 8),
-          Choice<String>(options: [for (final f in _formats) (f, formatLabel(f))], selected: {_format}, onChanged: (s) => setState(() => _format = s.first)),
           const SizedBox(height: 14),
           _When(
             label: st('opponents.earliest'),

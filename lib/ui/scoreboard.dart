@@ -122,11 +122,6 @@ class _ScoreboardState extends State<Scoreboard> with SingleTickerProviderStateM
                       Expanded(
                         child: T(started ? 'بدأت المباراة' : widget.kicker, size: 13, weight: FontWeight.w700, color: c.accent),
                       ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-                        decoration: BoxDecoration(color: Colors.white10, borderRadius: BorderRadius.circular(999)),
-                        child: T(formatLabel(m.format), size: 12, weight: FontWeight.w700, color: Colors.white),
-                      ),
                     ],
                   ),
                   const SizedBox(height: 14),

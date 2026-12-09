@@ -72,11 +72,10 @@ class FillBar extends StatelessWidget {
 }
 
 class _Pill extends StatelessWidget {
-  const _Pill(this.text, {required this.bg, required this.fg, this.icon});
+  const _Pill(this.text, {required this.bg, required this.fg});
 
   final String text;
   final Color bg, fg;
-  final IconData? icon;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -85,7 +84,6 @@ class _Pill extends StatelessWidget {
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (icon != null) ...[Icon(icon, size: 12, color: fg), const SizedBox(width: 3)],
         Flexible(
           child: T(text, size: 12, weight: FontWeight.w600, color: fg, maxLines: 1),
         ),
@@ -168,8 +166,6 @@ class MatchTicketCard extends StatelessWidget {
                       Row(
                         children: [
                           Expanded(child: T(match.title, size: 16, weight: FontWeight.w700, maxLines: 1)),
-                          const SizedBox(width: 8),
-                          _Pill(formatLabel(match.format), bg: c.surface2, fg: c.muted, icon: PhFill.soccerBall),
                           if (tag != null) ...[const SizedBox(width: 6), tag!],
                         ],
                       ),
@@ -286,7 +282,6 @@ class MatchTicketSmall extends StatelessWidget {
                       ],
                     ),
                   ),
-                  _Pill(formatLabel(match.format), bg: Colors.white12, fg: Colors.white),
                 ],
               ),
             ),
