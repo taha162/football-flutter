@@ -1,5 +1,4 @@
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,6 +11,7 @@ import '../../core/theme.dart';
 import '../../data/repository.dart' show dbCode, publicUrl;
 import '../../data/venues.dart';
 import '../../ui/bits.dart';
+import '../../ui/fading_header.dart';
 import '../../ui/glass.dart';
 import '../../ui/icons.dart';
 import '../../ui/kit.dart';
@@ -81,16 +81,10 @@ class VenueScreen extends ConsumerWidget {
       body = _Page(page: page, onRefresh: reload);
     }
 
-    return Scaffold(
-      extendBodyBehindAppBar: true,
-      extendBody: true,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        foregroundColor: Colors.white,
-        leading: GlassBack(onTap: () => Navigator.of(context).maybePop()),
-      ),
-      body: AnnotatedRegion<SystemUiOverlayStyle>(value: SystemUiOverlayStyle.light, child: body),
-      bottomNavigationBar: page != null && page.bookable ? _BookBar(page: page) : null,
+    return FadingHeaderScaffold(
+      title: page?.venue.name,
+      body: body,
+      bottom: page != null && page.bookable ? _BookBar(page: page) : null,
     );
   }
 }

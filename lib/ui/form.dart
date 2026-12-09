@@ -30,10 +30,14 @@ class Field extends StatefulWidget {
     this.focusNode,
     this.autofocus = false,
     this.style,
+    this.required = false,
   });
 
   final String label;
   final TextEditingController controller;
+
+  /// Marked with a red «*»: the form can't go without it.
+  final bool required;
   final String? hint, error, placeholder;
   final TextInputType? keyboardType;
   final bool password, ltr, autofocus;
@@ -61,7 +65,7 @@ class _FieldState extends State<Field> {
       children: [
         Padding(
           padding: const EdgeInsetsDirectional.only(start: 4, bottom: 6),
-          child: T(widget.label, weight: FontWeight.w600, size: 14),
+          child: FieldLabel(widget.label, required: widget.required),
         ),
         TextField(
           controller: widget.controller,
@@ -346,7 +350,19 @@ class FormPage extends StatelessWidget {
 /// A choice from a longer list: the chosen one shows in a field; a tap opens
 /// a sheet with the list, or Apple's wheel on iPhone when [wheel].
 class Select<V> extends StatelessWidget {
-  const Select({super.key, required this.label, required this.options, required this.value, required this.onChanged, this.hint, this.wheel = false});
+  const Select({
+    super.key,
+    required this.label,
+    required this.options,
+    required this.value,
+    required this.onChanged,
+    this.hint,
+    this.wheel = false,
+    this.required = false,
+  });
+
+  /// Marked with a red «*».
+  final bool required;
 
   final String label;
   final String? hint;
@@ -427,7 +443,7 @@ class Select<V> extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsetsDirectional.only(start: 4, bottom: 6),
-          child: T(label, weight: FontWeight.w600, size: 14),
+          child: FieldLabel(label, required: required),
         ),
         Semantics(
           button: true,
@@ -509,6 +525,36 @@ class _WheelState extends State<_Wheel> {
         ),
         const SizedBox(height: 12),
       ],
+    );
+  }
+}
+
+/// A field's name, with a red «*» when it must be filled.
+class FieldLabel extends StatelessWidget {
+  const FieldLabel(this.text, {super.key, this.required = false});
+
+  final String text;
+  final bool required;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    if (!required) return T(text, weight: FontWeight.w600, size: 14);
+    return Semantics(
+      label: '$text، مطلوب',
+      excludeSemantics: true,
+      child: Text.rich(
+        TextSpan(
+          children: [
+            TextSpan(text: text),
+            TextSpan(
+              text: ' *',
+              style: TextStyle(color: c.danger, fontWeight: FontWeight.w800),
+            ),
+          ],
+        ),
+        style: TextStyle(fontFamily: Fonts.text, fontWeight: FontWeight.w600, fontSize: 14, color: c.ink),
+      ),
     );
   }
 }

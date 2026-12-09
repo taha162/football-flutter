@@ -659,8 +659,11 @@ class ChatComposer extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           Expanded(
-            child: LiquidGlass(
-              radius: 22,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: c.dark ? Colors.white.withValues(alpha: 0.05) : Colors.black.withValues(alpha: 0.035),
+                borderRadius: BorderRadius.circular(22),
+              ),
               child: TextField(
                 controller: controller,
                 focusNode: focusNode,
@@ -745,7 +748,13 @@ class ChatComposer extends StatelessWidget {
                   ),
                 ),
               ),
-            bar,
+            // One floating dock of glass holding the whole bar.
+            LiquidGlass(
+              radius: 30,
+              backdrop: isApple(context),
+              opacity: isApple(context) ? null : (c.dark ? 0.9 : 0.94),
+              child: Padding(padding: const EdgeInsets.all(5), child: bar),
+            ),
           ],
         ),
       ),

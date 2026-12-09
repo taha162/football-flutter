@@ -96,8 +96,14 @@ class _CallOverlayState extends ConsumerState<CallOverlay> {
       child: Material(
         color: Colors.transparent,
         child: DecoratedBox(
+          // Night on the pitch: a deep emerald glow behind the caller.
           decoration: const BoxDecoration(
-            gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF1D5E32), Color(0xFF06120B)]),
+            gradient: RadialGradient(
+              center: Alignment(0, -0.25),
+              radius: 1.1,
+              colors: [Color(0xFF1F6B3A), Color(0xFF0E2419), Color(0xFF050A07)],
+              stops: [0, 0.55, 1],
+            ),
           ),
           child: SafeArea(
             child: Column(
@@ -112,13 +118,16 @@ class _CallOverlayState extends ConsumerState<CallOverlay> {
                   ),
                 ),
                 const Spacer(),
-                Container(
-                  padding: const EdgeInsets.all(4),
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white.withValues(alpha: 0.25), width: 2),
+                _PulseRings(
+                  active: call.phase == CallPhase.incoming || call.phase == CallPhase.outgoing || call.phase == CallPhase.connecting,
+                  child: Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white.withValues(alpha: 0.25), width: 2),
+                    ),
+                    child: Avatar(name: name, url: call.peer?.avatarUrl, size: 112),
                   ),
-                  child: Avatar(name: name, url: call.peer?.avatarUrl, size: 112),
                 ),
                 const SizedBox(height: 18),
                 T(name, size: 26, weight: FontWeight.w700, color: Colors.white, align: TextAlign.center, maxLines: 2),
@@ -221,4 +230,84 @@ class _Round extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// Rings of lime light spreading from the photo while the call rings.
+class _PulseRings extends StatefulWidget {
+  const _PulseRings({required this.child, required this.active});
+
+  final Widget child;
+  final bool active;
+
+  @override
+  State<_PulseRings> createState() => _PulseRingsState();
+}
+
+class _PulseRingsState extends State<_PulseRings> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 2400));
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(_PulseRings old) {
+    super.didUpdateWidget(old);
+    _sync();
+  }
+
+  void _sync() {
+    final run = widget.active && !MediaQuery.of(context).disableAnimations;
+    if (run && !_c.isAnimating) _c.repeat();
+    if (!run && _c.isAnimating) _c.stop();
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // The rings spread past the photo without taking room in the layout.
+    return Stack(
+      alignment: Alignment.center,
+      clipBehavior: Clip.none,
+      children: [
+        if (widget.active)
+          Positioned.fill(
+            child: OverflowBox(
+              maxWidth: 220,
+              maxHeight: 220,
+              child: AnimatedBuilder(
+                animation: _c,
+                builder: (context, _) => Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    for (var i = 0; i < 3; i++)
+                      Builder(
+                        builder: (context) {
+                          final t = (_c.value + i / 3) % 1;
+                          return Container(
+                            width: 124 + 96 * t,
+                            height: 124 + 96 * t,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(color: const Color(0xFFBFF53B).withValues(alpha: 0.35 * (1 - t)), width: 2),
+                            ),
+                          );
+                        },
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        widget.child,
+      ],
+    );
+  }
 }
