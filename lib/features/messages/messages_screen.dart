@@ -59,7 +59,8 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
   String _query = '';
   String _filter = 'all';
   RealtimeChannel? _channel;
-  Timer? _debounce;
+  Timer? _debounce, _poll;
+  UnreadCounts? _counts;
 
   @override
   void initState() {
@@ -79,10 +80,27 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
           },
         )
         .subscribe();
+    // Also when anything arrives for the member (a filtered live feed that
+    // keeps working where the message feed is quiet) or the app comes back,
+    // and every 30 seconds while the list is on screen: never a pull to see
+    // new messages.
+    final UnreadCounts counts = ref.read(unreadProvider);
+    _counts = counts;
+    counts.activity.addListener(_soon);
+    _poll = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted && TickerMode.valuesOf(context).enabled) _load();
+    });
+  }
+
+  void _soon() {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 600), _load);
   }
 
   @override
   void dispose() {
+    _counts?.activity.removeListener(_soon);
+    _poll?.cancel();
     _debounce?.cancel();
     final ch = _channel;
     if (ch != null) Supabase.instance.client.removeChannel(ch);
@@ -273,7 +291,15 @@ class _Row extends StatelessWidget {
           child: Row(
             children: [
               row.kind == 'direct'
-                  ? Avatar(name: title, url: avatarUrl, size: 56)
+                  ? Container(
+                      padding: const EdgeInsets.all(2),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        // A ring of lime while something waits unread.
+                        border: Border.all(color: unread && !row.muted ? c.accent : Colors.transparent, width: 2),
+                      ),
+                      child: Avatar(name: title, url: avatarUrl, size: 52),
+                    )
                   : Container(
                       width: 56,
                       height: 56,

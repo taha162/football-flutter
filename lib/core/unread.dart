@@ -17,7 +17,12 @@ class UnreadCounts extends ChangeNotifier {
     if (_userId == null) return;
     refresh();
     _timer = Timer.periodic(const Duration(minutes: 1), (_) => refresh());
-    _life = AppLifecycleListener(onResume: refresh);
+    _life = AppLifecycleListener(
+      onResume: () {
+        activity.value++;
+        refresh();
+      },
+    );
     final db = Supabase.instance.client;
     _channel = db
         .channel('unread-$_userId')
@@ -48,8 +53,13 @@ class UnreadCounts extends ChangeNotifier {
 
   int messages = 0, notifications = 0;
 
+  /// Goes up whenever something arrives (a message, a notification) or the
+  /// app comes back: lists and chats listen to it to read themselves again.
+  final activity = ValueNotifier<int>(0);
+
   /// A burst of messages is counted once.
   void _soon() {
+    activity.value++;
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 700), refresh);
   }
@@ -57,9 +67,16 @@ class UnreadCounts extends ChangeNotifier {
   Future<void> refresh() async {
     if (_userId == null) return;
     try {
-      final data = await Supabase.instance.client.rpc('unread_counts');
+      final db = Supabase.instance.client;
+      // The bell counts what the notifications page shows: not the
+      // «new message» ones (the Messages tab counts those).
+      final results = await Future.wait<dynamic>([
+        db.rpc('unread_counts'),
+        db.from('notifications').select('id').eq('user_id', _userId).isFilter('read_at', null).neq('type', 'new_message').limit(100),
+      ]);
+      final data = results[0];
       if (_disposed || data is! Map) return;
-      final m = (data['messages'] as num?)?.toInt() ?? 0, n = (data['notifications'] as num?)?.toInt() ?? 0;
+      final m = (data['messages'] as num?)?.toInt() ?? 0, n = (results[1] as List).length;
       if (m == messages && n == notifications) return;
       messages = m;
       notifications = n;
@@ -69,8 +86,17 @@ class UnreadCounts extends ChangeNotifier {
     }
   }
 
+  /// The bell's notifications were just read (the page opened): the badge
+  /// goes at once, before the database answers.
+  void notificationsSeen() {
+    if (notifications == 0) return;
+    notifications = 0;
+    notifyListeners();
+  }
+
   @override
   void dispose() {
+    activity.dispose();
     _disposed = true;
     _timer?.cancel();
     _debounce?.cancel();

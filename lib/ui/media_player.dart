@@ -292,3 +292,42 @@ class _VideoScreenState extends State<_VideoScreen> {
     );
   }
 }
+
+/// A picture, whole, over everything: pinch to zoom, tap or swipe to close.
+void openImage(BuildContext context, String url) {
+  Navigator.of(context).push(
+    PageRouteBuilder<void>(
+      opaque: false,
+      barrierColor: Colors.black,
+      pageBuilder: (context, _, _) => GestureDetector(
+        onTap: () => Navigator.of(context).pop(),
+        onVerticalDragEnd: (d) {
+          if ((d.primaryVelocity ?? 0).abs() > 300) Navigator.of(context).pop();
+        },
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: InteractiveViewer(
+                maxScale: 4,
+                child: Center(
+                  child: CachedNetworkImage(imageUrl: url, fit: BoxFit.contain),
+                ),
+              ),
+            ),
+            SafeArea(
+              child: Align(
+                alignment: AlignmentDirectional.topStart,
+                child: IconButton(
+                  tooltip: 'إغلاق',
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: const Icon(PhBold.x, color: Colors.white),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+      transitionsBuilder: (_, anim, _, child) => FadeTransition(opacity: anim, child: child),
+    ),
+  );
+}

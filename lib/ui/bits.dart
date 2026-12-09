@@ -55,6 +55,20 @@ class Panel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final column = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var i = 0; i < children.length; i++) ...[if (i > 0) SizedBox(height: gap), children[i]],
+      ],
+    );
+    // On iPhone a pane of Liquid Glass (drawn, not blurred: cheap in a list).
+    if (isApple(context)) {
+      return LiquidGlass(
+        radius: 22,
+        opacity: c.dark ? 0.62 : 0.92,
+        child: Padding(padding: padding, child: column),
+      );
+    }
     return Container(
       padding: padding,
       decoration: BoxDecoration(
@@ -62,12 +76,7 @@ class Panel extends StatelessWidget {
         borderRadius: BorderRadius.circular(22),
         border: Border.all(color: c.line),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (var i = 0; i < children.length; i++) ...[if (i > 0) SizedBox(height: gap), children[i]],
-        ],
-      ),
+      child: column,
     );
   }
 }
