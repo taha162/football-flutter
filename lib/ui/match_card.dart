@@ -153,7 +153,7 @@ class MatchTicketCard extends StatelessWidget {
                     ),
                     T(d.month, size: 12, weight: FontWeight.w600, color: Colors.white),
                     const SizedBox(height: 6),
-                    _Pill(d.time, bg: const Color(0x29B8F23F), fg: c.accent),
+                    _Pill(d.time, bg: const Color(0x29BFF53B), fg: c.accent),
                   ],
                 ),
               ),

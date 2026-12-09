@@ -27,6 +27,7 @@ class Palette extends ThemeExtension<Palette> {
     required this.success,
     required this.info,
     required this.mine,
+    required this.stadium,
   });
 
   final Brightness brightness;
@@ -42,20 +43,32 @@ class Palette extends ThemeExtension<Palette> {
   /// My message's bubble.
   final Color mine;
 
+  /// Deep stadium forest: the dark pill of main buttons in light mode, the
+  /// player card, the hero banners.
+  final Color stadium;
+
+  /// The main call to action: a dark pill in light mode, a lime one in dark.
+  Color get cta => dark ? accent : stadium;
+  Color get onCta => dark ? accentInk : Colors.white;
+
+  /// The round badge at the end of a main button (the other of the two).
+  Color get ctaBadge => dark ? stadium : accent;
+  Color get onCtaBadge => dark ? accent : stadium;
+
   bool get dark => brightness == Brightness.dark;
 
   static const light = Palette(
     brightness: Brightness.light,
-    bg: Color(0xFFF4F7F1),
+    bg: Color(0xFFF6F6F2),
     surface: Color(0xFFFFFFFF),
-    surface2: Color(0xFFEEF3EA),
-    surface3: Color(0xFFE2EADC),
-    line: Color(0xFFDFE7DA),
-    lineStrong: Color(0xFFC6D3BF),
-    ink: Color(0xFF0F1A12),
-    muted: Color(0xFF55665A),
-    faint: Color(0xFF8A998E),
-    accent: Color(0xFFB8F23F),
+    surface2: Color(0xFFEFF0EA),
+    surface3: Color(0xFFE4E7DF),
+    line: Color(0x0F0D261A),
+    lineStrong: Color(0x240D261A),
+    ink: Color(0xFF0D1B14),
+    muted: Color(0xFF5C6B63),
+    faint: Color(0xFF8C9A92),
+    accent: Color(0xFFBFF53B),
     accentInk: Color(0xFF0A0E0B),
     accentText: Color(0xFF3A7D14),
     pitch: Color(0xFF2F8A4C),
@@ -64,23 +77,24 @@ class Palette extends ThemeExtension<Palette> {
     warning: Color(0xFFB86E00),
     success: Color(0xFF1F9D55),
     info: Color(0xFF2B6CB0),
-    mine: Color(0xFFDCF8B9),
+    mine: Color(0xFFDCF98E),
+    stadium: Color(0xFF0E2419),
   );
 
   static const darkPalette = Palette(
     brightness: Brightness.dark,
-    bg: Color(0xFF0A0E0B),
-    surface: Color(0xFF111712),
-    surface2: Color(0xFF172019),
-    surface3: Color(0xFF1E2A21),
-    line: Color(0xFF263329),
-    lineStrong: Color(0xFF34453A),
-    ink: Color(0xFFE9F1EB),
-    muted: Color(0xFF9DAEA3),
-    faint: Color(0xFF6F8276),
-    accent: Color(0xFFB8F23F),
-    accentInk: Color(0xFF0A0E0B),
-    accentText: Color(0xFFB8F23F),
+    bg: Color(0xFF090E0C),
+    surface: Color(0xFF131C18),
+    surface2: Color(0xFF18231E),
+    surface3: Color(0xFF1F2B25),
+    line: Color(0x12FFFFFF),
+    lineStrong: Color(0x24FFFFFF),
+    ink: Color(0xFFF4F7F5),
+    muted: Color(0xFF8E9F96),
+    faint: Color(0xFF66766D),
+    accent: Color(0xFFBFF53B),
+    accentInk: Color(0xFF0D1B14),
+    accentText: Color(0xFFBFF53B),
     pitch: Color(0xFF1F6B3A),
     pitchDeep: Color(0xFF123F22),
     danger: Color(0xFFFF6B6B),
@@ -88,6 +102,7 @@ class Palette extends ThemeExtension<Palette> {
     success: Color(0xFF4ADE80),
     info: Color(0xFF6CB8FF),
     mine: Color(0xFF1F4D2B),
+    stadium: Color(0xFF0E2419),
   );
 
   @override

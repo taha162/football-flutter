@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/theme.dart';
-import 'glass.dart';
+import 'design_system/stadium_pill_button.dart';
 
 /// Text in the app's font, with the weights the site uses.
 class T extends StatelessWidget {
@@ -166,28 +166,7 @@ class PrimaryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    final enabled = onPressed != null && !busy;
-    // A prominent button of glass: lime, nearly solid; grey while it can't
-    // be pressed (dimmed by colour: glass can't sit in an Opacity).
-    return Tap(
-      onTap: enabled ? onPressed : null,
-      haptic: true,
-      label: label,
-      child: LiquidGlass(
-        radius: null,
-        tint: enabled || busy ? c.accent : c.lineStrong,
-        tintStrength: enabled || busy ? 0.92 : 0.5,
-        interactive: enabled,
-        child: Container(
-          height: 54,
-          alignment: Alignment.center,
-          child: busy
-              ? SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: c.accentInk))
-              : T(label, weight: FontWeight.w700, size: 16, color: enabled ? c.accentInk : c.muted),
-        ),
-      ),
-    );
+    return StadiumPillButton(label: label, onPressed: onPressed, busy: busy);
   }
 }
 

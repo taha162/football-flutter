@@ -206,7 +206,7 @@ class _Unit extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 6),
             decoration: BoxDecoration(
-              color: lime ? const Color(0x29B8F23F) : Colors.white.withValues(alpha: 0.07),
+              color: lime ? const Color(0x29BFF53B) : Colors.white.withValues(alpha: 0.07),
               borderRadius: BorderRadius.circular(14),
               border: Border.all(color: lime ? const Color(0x59B8F23F) : Colors.white.withValues(alpha: 0.08)),
             ),
