@@ -18,6 +18,10 @@ import '../../ui/form.dart';
 import '../../ui/glass.dart' show confirmDialog;
 import '../../ui/icons.dart';
 import '../../ui/kit.dart';
+import '../../ui/toast.dart';
+import '../../data/deposit.dart' show bookingReceiptUrl;
+import '../../ui/media_player.dart' show openImage;
+import 'deposit_methods_editor.dart';
 import 'manage_venues.dart';
 
 const dashboardTabs = ['bookings', 'fields', 'hours', 'profile', 'staff', 'reports'];
@@ -556,6 +560,11 @@ class StaffRow extends StatelessWidget {
           T(st('bookings.staffPending', {'amount': deposit ?? '', 'time': formatTime(b.expiresAt!)})),
         if (b.status == 'requested' && b.depositStatus == 'reported')
           T(st('bookings.staffReported', {'reference': b.depositReference ?? ''}), weight: FontWeight.w600, color: c.accentText),
+        if (b.depositStatus == 'reported' || b.depositStatus == 'received')
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: SmallButton(icon: PhBold.receipt, label: 'عرض صورة الوصل', onTap: () => _showReceipt(context, b.id)),
+          ),
         if (b.customerNote != null && b.customerNote!.isNotEmpty) T(b.customerNote!),
         if (b.decisionNote == 'slot_taken')
           T(st('bookings.slotTaken'), muted: true)
@@ -1127,6 +1136,8 @@ class _ProfileTabState extends State<_ProfileTab> {
                 ),
               ],
             ),
+            const SizedBox(height: 12),
+            DepositMethodsEditor(venueId: v.id, say: widget.say),
           ],
         ),
         const SizedBox(height: 22),
@@ -1460,4 +1471,12 @@ class _ReportsTabState extends State<_ReportsTab> {
       ),
     );
   }
+}
+
+/// The member's screenshot of the transfer, whole (only staff and the member can open it).
+Future<void> _showReceipt(BuildContext context, String bookingId) async {
+  final url = await bookingReceiptUrl(bookingId);
+  if (!context.mounted) return;
+  if (url == null) return showToast(context, 'لم يرفع صورة للوصل، أرسل رقم العملية فقط.');
+  openImage(context, url);
 }

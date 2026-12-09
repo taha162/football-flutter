@@ -2,6 +2,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+
+import 'deposit_payment.dart';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/errors.dart';
@@ -522,7 +525,6 @@ class BookingsScreen extends ConsumerStatefulWidget {
 class _BookingsScreenState extends ConsumerState<BookingsScreen> {
   List<_Booking>? _rows;
   Map<String, String> _chats = const {};
-  final _refs = <String, TextEditingController>{};
   ({Tone tone, String text})? _message;
 
   @override
@@ -530,14 +532,6 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> {
     super.initState();
     if (widget.justBooked) _message = (tone: Tone.success, text: 'تم إرسال الحجز. ستجده هنا مع حالته.');
     _load();
-  }
-
-  @override
-  void dispose() {
-    for (final c in _refs.values) {
-      c.dispose();
-    }
-    super.dispose();
   }
 
   Future<void> _load() async {
@@ -564,16 +558,25 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> {
     }
   }
 
-  Future<void> _report(_Booking b) async {
+  /// The deposit page: the venue's card or Zain Cash, then the receipt.
+  Future<void> _pay(_Booking b) async {
     setState(() => _message = null);
-    try {
-      await _db.rpc('report_booking_deposit', params: {'p_booking_id': b.id, 'p_reference': _refs[b.id]!.text.trim()});
-      HapticFeedback.mediumImpact();
-      if (mounted) setState(() => _message = (tone: Tone.success, text: 'أخبرنا الملعب أنك أرسلت العربون.'));
-      await _load();
-    } catch (e) {
-      if (mounted) setState(() => _message = (tone: Tone.danger, text: errorText(dbCode(e))));
-    }
+    final sent = await openDepositPayment(
+      context,
+      DepositBooking(
+        id: b.id,
+        venueId: b.venueId!,
+        venueName: b.venueName,
+        price: b.price,
+        deposit: b.depositAmount ?? 0,
+        currency: b.currency,
+        sendBy: b.expiresAt,
+        instructions: b.instructions,
+      ),
+    );
+    if (sent != true || !mounted) return;
+    setState(() => _message = (tone: Tone.success, text: 'أخبرنا الملعب أنك أرسلت العربون.'));
+    await _load();
   }
 
   Future<void> _cancel(_Booking b) async {
@@ -619,7 +622,6 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> {
                 final active = (b.status == 'requested' || b.status == 'confirmed') && DateTime.parse(b.startsAt).isAfter(now);
                 final canReview = b.venueId != null && (b.status == 'completed' || (b.status == 'confirmed' && DateTime.parse(b.endsAt).isBefore(now)));
                 final chat = _chats[b.id];
-                final ref = _refs.putIfAbsent(b.id, TextEditingController.new);
                 return Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
@@ -661,32 +663,8 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> {
                           color: c.warning,
                         ),
                         if (b.expiresAt != null) T(st('bookings.sendBy', {'time': formatDateTime(b.expiresAt!)}), muted: true),
-                        if ((b.instructions ?? '').trim().isNotEmpty)
-                          Container(
-                            margin: const EdgeInsets.only(top: 6),
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(color: c.surface2, borderRadius: BorderRadius.circular(12)),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                T(st('bookings.howToPay'), weight: FontWeight.w600),
-                                SelectableText(
-                                  b.instructions!.trim(),
-                                  style: TextStyle(fontFamily: Fonts.text, color: c.ink),
-                                ),
-                              ],
-                            ),
-                          ),
-                        const SizedBox(height: 8),
-                        Field(
-                          label: st('bookings.referenceLabel'),
-                          hint: st('bookings.referenceHint'),
-                          controller: ref,
-                          maxLength: 120,
-                          onChanged: (_) => setState(() {}),
-                        ),
-                        const SizedBox(height: 8),
-                        PrimaryButton(label: st('bookings.reportButton'), onPressed: ref.text.trim().isEmpty ? null : () => _report(b)),
+                        const SizedBox(height: 10),
+                        PrimaryButton(label: 'ادفع العربون', onPressed: b.venueId == null ? null : () => _pay(b)),
                       ],
                       if (reported) T(st('bookings.reported', {'reference': b.depositReference ?? ''}), muted: true),
                       if (canReview || chat != null || active) ...[

@@ -8,6 +8,10 @@ abstract final class PhRegular {
   static const arrowRight = IconData(0xe06c, fontFamily: 'Phosphor');
   static const bell = IconData(0xe0ce, fontFamily: 'Phosphor');
   static const bellSlash = IconData(0xe0d4, fontFamily: 'Phosphor');
+  static const creditCard = IconData(0xe1d2, fontFamily: 'Phosphor');
+  static const paperclip = IconData(0xe39a, fontFamily: 'Phosphor');
+  static const qrCode = IconData(0xe3e6, fontFamily: 'Phosphor');
+  static const deviceMobile = IconData(0xe1e0, fontFamily: 'Phosphor');
   static const calendarBlank = IconData(0xe10a, fontFamily: 'Phosphor');
   static const pushPin = IconData(0xe3e2, fontFamily: 'Phosphor');
   static const trash = IconData(0xe4a6, fontFamily: 'Phosphor');
@@ -45,6 +49,8 @@ abstract final class PhRegular {
 }
 
 abstract final class PhFill {
+  static const receipt = IconData(0xe3ec, fontFamily: 'PhosphorFill');
+  static const checkCircle = IconData(0xe184, fontFamily: 'PhosphorFill');
   static const bell = IconData(0xe0ce, fontFamily: 'PhosphorFill');
   static const calendar = IconData(0xe108, fontFamily: 'PhosphorFill');
   static const calendarBlank = IconData(0xe10a, fontFamily: 'PhosphorFill');
@@ -109,6 +115,7 @@ abstract final class PhFill {
 }
 
 abstract final class PhBold {
+  static const receipt = IconData(0xe3ec, fontFamily: 'PhosphorBold');
   static const dotsThreeVertical = IconData(0xe206, fontFamily: 'PhosphorBold');
   static const arrowLeft = IconData(0xe058, fontFamily: 'PhosphorBold');
   static const arrowRight = IconData(0xe06c, fontFamily: 'PhosphorBold');
