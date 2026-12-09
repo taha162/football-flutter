@@ -39,16 +39,18 @@ Future<List<({String id, String cityId, String name})>> areas() => _areas ??= _d
 
 /// The venues (the site's «الملاعب»): by name, by city, or only those taking
 /// bookings in the app; verified first. One extra row tells whether more follow.
-Future<({List<VenueCard> items, bool more})> searchVenues(int page, {String? query, String? cityId, bool bookable = false}) async {
-  const size = 20;
-  var q = _db.from('venues').select(venueCardSelect).eq('is_hidden', false);
+Future<({List<VenueCard> items, bool more})> searchVenues(int page, {String? query, String? cityId, bool bookable = false, String? size}) async {
+  const pageSize = 20;
+  // A size (5×5…): only venues with an open court of that size, as their owner set it.
+  var q = _db.from('venues').select(size == null ? venueCardSelect : '$venueCardSelect, sized:venue_fields!inner(formats, is_active)').eq('is_hidden', false);
+  if (size != null) q = q.contains('sized.formats', [size]).eq('sized.is_active', true);
   final name = query?.trim().replaceAll(RegExp(r'[%_\\]'), '') ?? '';
   if (name.isNotEmpty) q = q.ilike('name', '%$name%');
   if (cityId != null) q = q.eq('city_id', cityId);
   if (bookable) q = q.eq('booking_mode', 'platform').eq('verification_status', 'verified');
-  final data = await q.order('verification_status', ascending: false).order('name').order('id').range(page * size, page * size + size);
+  final data = await q.order('verification_status', ascending: false).order('name').order('id').range(page * pageSize, page * pageSize + pageSize);
   final rows = _rows(data).map(VenueCard.fromJson).toList();
-  return (items: rows.take(size).toList(), more: rows.length > size);
+  return (items: rows.take(pageSize).toList(), more: rows.length > pageSize);
 }
 
 class PricingRule {

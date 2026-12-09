@@ -175,6 +175,7 @@ class _Page extends StatelessWidget {
                   runSpacing: 6,
                   children: [
                     if (f.surface != null && hasText('venuePage.surface.${f.surface}')) Tag(st('venuePage.surface.${f.surface}')),
+                    for (final x in f.formats) Tag(formatLabel(x)),
                     if (f.covered) Tag(st('venuePage.covered'), tone: c.info),
                     if (f.lights) Tag(st('venuePage.lights'), tone: c.info),
                   ],

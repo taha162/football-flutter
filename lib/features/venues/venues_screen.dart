@@ -7,6 +7,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/session.dart';
 import '../../core/texts.dart';
 import '../../core/theme.dart';
+import '../../core/format.dart';
+import '../../data/venue_manage.dart' show venueFormats;
 import '../../data/models.dart';
 import '../../data/repository.dart' show dbCode;
 import '../../data/venues.dart';
@@ -36,6 +38,7 @@ class _VenuesScreenState extends ConsumerState<VenuesScreen> {
   List<({String id, String name})> _cities = const [];
   late String? _city = ref.read(authProvider).profile?.cityId;
   bool _bookable = false;
+  String? _size;
   bool _more = false;
   bool _loadingMore = false;
   int _page = 0;
@@ -66,7 +69,7 @@ class _VenuesScreenState extends ConsumerState<VenuesScreen> {
     final gen = ++_generation;
     setState(() => _error = null);
     try {
-      final r = await searchVenues(0, query: _search.text, cityId: _city, bookable: _bookable);
+      final r = await searchVenues(0, query: _search.text, cityId: _city, bookable: _bookable, size: _size);
       if (gen != _generation || !mounted) return;
       setState(() {
         _items = r.items;
@@ -82,7 +85,7 @@ class _VenuesScreenState extends ConsumerState<VenuesScreen> {
     final gen = _generation;
     setState(() => _loadingMore = true);
     try {
-      final r = await searchVenues(_page + 1, query: _search.text, cityId: _city, bookable: _bookable);
+      final r = await searchVenues(_page + 1, query: _search.text, cityId: _city, bookable: _bookable, size: _size);
       if (gen != _generation || !mounted) return;
       setState(() {
         _items = [...?_items, ...r.items];
@@ -101,14 +104,29 @@ class _VenuesScreenState extends ConsumerState<VenuesScreen> {
     _debounce = Timer(const Duration(milliseconds: 350), _reload);
   }
 
-  void _setFilter({String? city, bool clearCity = false, bool? bookable}) {
+  void _setFilter({String? city, bool clearCity = false, bool? bookable, String? size, bool clearSize = false}) {
     setState(() {
+      if (clearSize) _size = null;
+      if (size != null) _size = size;
       if (clearCity) _city = null;
       if (city != null) _city = city;
       if (bookable != null) _bookable = bookable;
       _items = null;
     });
     _reload();
+  }
+
+  /// The size of court (as venue owners list them): any, or one.
+  Future<void> _pickSize() async {
+    final options = ['', ...venueFormats];
+    final i = await showGlassOptions(
+      context,
+      title: 'قياس الملعب',
+      options: [for (final f in options) GlassAction(f.isEmpty ? 'كل القياسات' : formatLabel(f))],
+      checked: options.indexOf(_size ?? ''),
+    );
+    if (i == null || !mounted) return;
+    options[i].isEmpty ? _setFilter(clearSize: true) : _setFilter(size: options[i]);
   }
 
   Future<void> _pickCity() async {
@@ -196,6 +214,13 @@ class _VenuesScreenState extends ConsumerState<VenuesScreen> {
                       runSpacing: 8,
                       children: [
                         _Chip(icon: PhRegular.mapPin, label: cityName, selected: _city != null, onTap: _pickCity, caret: true),
+                        _Chip(
+                          icon: PhRegular.soccerBall,
+                          label: _size == null ? 'القياس' : formatLabel(_size!),
+                          selected: _size != null,
+                          onTap: _pickSize,
+                          caret: true,
+                        ),
                         _Chip(
                           icon: PhRegular.calendarCheck,
                           label: st('venues.bookable'),
