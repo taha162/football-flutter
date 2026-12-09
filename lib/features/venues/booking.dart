@@ -85,6 +85,9 @@ class _BookScreenState extends ConsumerState<BookScreen> {
   late String _date = _days.first.date;
   int _duration = 60;
   List<String>? _free;
+
+  /// Which part of the day the times are shown for (all, morning, afternoon, evening).
+  String _part = 'all';
   String? _time;
   Quote? _quote;
   bool _busy = false;
@@ -231,9 +234,10 @@ class _BookScreenState extends ConsumerState<BookScreen> {
           width: width,
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
           decoration: BoxDecoration(
-            color: on ? c.accent.withValues(alpha: 0.22) : c.surface,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: on ? c.accentText : c.line, width: on ? 1.5 : 1),
+            color: on ? c.accent : c.surface,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: on ? c.accent : c.line, width: on ? 1.5 : 1),
+            boxShadow: on ? [BoxShadow(color: c.accent.withValues(alpha: 0.35), blurRadius: 14, offset: const Offset(0, 4), spreadRadius: -6)] : null,
           ),
           child: child,
         ),
@@ -295,20 +299,39 @@ class _BookScreenState extends ConsumerState<BookScreen> {
           if (courts.length > 1) ...[
             T(st('booking.field'), weight: FontWeight.w700),
             const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final f in courts)
-                  _chip(
-                    on: _field == f.id,
-                    onTap: () {
-                      setState(() => _field = f.id);
-                      _loadFree();
-                    },
-                    child: T(f.name, weight: FontWeight.w600),
-                  ),
-              ],
+            LayoutBuilder(
+              builder: (context, box) {
+                final w = (box.maxWidth - 16) / 3;
+                return Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final f in courts)
+                      _chip(
+                        on: _field == f.id,
+                        width: w,
+                        label: f.name,
+                        onTap: () {
+                          setState(() => _field = f.id);
+                          _loadFree();
+                        },
+                        // A court as a tile: its name large at the bottom, a tick when chosen.
+                        child: SizedBox(
+                          height: 62,
+                          child: Stack(
+                            children: [
+                              Align(
+                                alignment: AlignmentDirectional.bottomStart,
+                                child: T(f.name, weight: FontWeight.w800, size: 17, maxLines: 2),
+                              ),
+                              if (_field == f.id) PositionedDirectional(top: 0, end: 0, child: Icon(PhFill.checkCircle, size: 20, color: c.accentInk)),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                );
+              },
             ),
             const SizedBox(height: 16),
           ],
@@ -381,18 +404,71 @@ class _BookScreenState extends ConsumerState<BookScreen> {
           else if (_free!.isEmpty)
             T(st('booking.freeNone'), muted: true)
           else
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final start in _free!)
-                  _chip(
-                    on: _time == start,
-                    width: 92,
-                    onTap: () => _choose(start),
-                    child: Center(child: T(clock(start), weight: FontWeight.w700)),
-                  ),
-              ],
+            Builder(
+              builder: (context) {
+                String partOf(String t) {
+                  final h = int.tryParse(t.substring(0, 2)) ?? 0;
+                  return h < 12 ? 'morning' : (h < 17 ? 'afternoon' : 'evening');
+                }
+
+                const names = {'all': 'الكل', 'morning': 'صباحاً', 'afternoon': 'عصراً', 'evening': 'مساءً'};
+                final parts = [
+                  'all',
+                  ...['morning', 'afternoon', 'evening'].where((p) => _free!.any((t) => partOf(t) == p)),
+                ];
+                final part = parts.contains(_part) ? _part : 'all';
+                final shown = _free!.where((t) => part == 'all' || partOf(t) == part).toList();
+                String endOf(String t) {
+                  final m = (int.parse(t.substring(0, 2)) * 60 + int.parse(t.substring(3, 5)) + _duration) % (24 * 60);
+                  return '${(m ~/ 60).toString().padLeft(2, '0')}:${(m % 60).toString().padLeft(2, '0')}';
+                }
+
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (parts.length > 2) ...[
+                      PillTabs<String>(tabs: [for (final p in parts) (p, names[p]!)], value: part, onChanged: (p) => setState(() => _part = p)),
+                      const SizedBox(height: 10),
+                    ],
+                    LayoutBuilder(
+                      builder: (context, box) {
+                        final w = (box.maxWidth - 8) / 2;
+                        return Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final start in shown)
+                              _chip(
+                                on: _time == start,
+                                width: w,
+                                label: '${clock(start)} – ${clock(endOf(start))}',
+                                onTap: () => _choose(start),
+                                child: SizedBox(
+                                  height: 34,
+                                  child: Center(
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(
+                                        '${clock(start)} – ${clock(endOf(start))}',
+                                        style: TextStyle(
+                                          fontFamily: Fonts.text,
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 15,
+                                          color: c.ink,
+                                          fontFeatures: const [FontFeature.tabularFigures()],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        );
+                      },
+                    ),
+                  ],
+                );
+              },
             ),
           if (_error != null) ...[const SizedBox(height: 16), Notice(_error!)],
           if (q != null) ...[

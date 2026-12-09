@@ -11,6 +11,7 @@ import '../../core/theme.dart';
 import '../../data/match_detail.dart';
 import '../../data/repository.dart' show dbCode, publicUrl;
 import '../../ui/bits.dart';
+import '../../ui/fading_header.dart';
 import '../../ui/glass.dart';
 import '../../ui/icons.dart';
 import '../../ui/kit.dart';
@@ -232,19 +233,12 @@ class _MatchScreenState extends ConsumerState<MatchScreen> {
     final onboarded = ref.watch(authProvider.select((a) => a.profile?.onboarded ?? true));
     final main = page == null ? null : mainActionFor(page, me: me, onboarded: onboarded);
 
-    return Scaffold(
-      extendBodyBehindAppBar: true,
-      // The page runs under the glass bar at the bottom.
-      extendBody: true,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        foregroundColor: Colors.white,
-        leading: GlassBack(onTap: () => Navigator.of(context).maybePop()),
-      ),
-      body: AnnotatedRegion<SystemUiOverlayStyle>(value: SystemUiOverlayStyle.light, child: body),
-      bottomNavigationBar: page == null || main == null
-          ? null
-          : _ActionBar(match: page.match, action: main, busy: _busy != null, onTap: (a) => _onMain(page, a)),
+    // The page runs under the glass bar at the bottom; the top bar turns to
+    // glass once the board has scrolled away.
+    return FadingHeaderScaffold(
+      title: page?.match.title,
+      body: body,
+      bottom: page == null || main == null ? null : _ActionBar(match: page.match, action: main, busy: _busy != null, onTap: (a) => _onMain(page, a)),
     );
   }
 }
