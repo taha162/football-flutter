@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/theme.dart';
+import 'design_system/turf_ball_switch.dart';
 import 'glass.dart';
 import 'icons.dart';
 import 'kit.dart';
@@ -276,16 +277,7 @@ class SwitchRow extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 12),
-            Switch.adaptive(
-              value: value,
-              onChanged: onChanged == null
-                  ? null
-                  : (v) {
-                      HapticFeedback.selectionClick();
-                      onChanged!(v);
-                    },
-              activeTrackColor: isApple(context) ? c.success : c.pitch,
-            ),
+            TurfBallSwitch(value: value, onChanged: onChanged),
           ],
         ),
       ),

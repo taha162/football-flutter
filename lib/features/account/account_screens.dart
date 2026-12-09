@@ -159,13 +159,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             selected: {?_skill},
             onChanged: (v) => setState(() => _skill = v.firstOrNull),
           ),
-          const T('ما تحب أن تلعبه', weight: FontWeight.w700),
-          Choice<String>(
-            multiple: true,
-            options: [for (final f in _formats) (f, f.replaceFirst('v', ' × '))],
-            selected: _formatsSel,
-            onChanged: (v) => setState(() => _formatsSel = v),
-          ),
           Field(label: 'نبذة (اختياري)', controller: _bio, maxLength: 500, lines: 4),
           PrimaryButton(label: _editing ? 'حفظ' : 'ابدأ', busy: _busy, onPressed: _name.text.trim().length < 2 ? null : _save),
         ],

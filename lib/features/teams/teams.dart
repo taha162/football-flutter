@@ -30,7 +30,6 @@ SupabaseClient get _db => Supabase.instance.client;
 
 const _positions = ['goalkeeper', 'defender', 'midfielder', 'forward'];
 const _skills = ['beginner', 'intermediate', 'advanced'];
-const _formats = ['5v5', '6v6', '7v7', '8v8', '9v9', '11v11'];
 
 /// Runs a team action and says how it went in the site's words.
 Future<({Tone tone, String text})> runTeamAction(Future<void> Function() run, String success) async {
@@ -118,7 +117,6 @@ class TeamTile extends StatelessWidget {
                   T(
                     [
                       st('teams.memberCount', {'count': team.members}),
-                      if (team.format != null) formatLabel(team.format!),
                       if (team.skill != null) st('enums.skill.${team.skill}'),
                       if (team.visibility == 'private') st('teams.private'),
                     ].join(' · '),
@@ -315,10 +313,6 @@ class _TeamsScreenState extends ConsumerState<TeamsScreen> {
                       );
                       if (picked != null) _filter(() => _city = picked.isEmpty ? null : picked);
                     }),
-                    for (final f in _formats) ...[
-                      const SizedBox(width: 8),
-                      _chip(formatLabel(f), _format == f, () => _filter(() => _format = _format == f ? null : f)),
-                    ],
                     for (final s in _skills) ...[
                       const SizedBox(width: 8),
                       _chip(st('enums.skill.$s'), _skill == s, () => _filter(() => _skill = _skill == s ? null : s)),
@@ -457,7 +451,6 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
                     spacing: 6,
                     runSpacing: 6,
                     children: [
-                      if (team.format != null) Tag(formatLabel(team.format!), onDark: true),
                       if (team.formation != null) Tag(team.formation!, onDark: true),
                       if (team.skill != null) Tag(st('enums.skill.${team.skill}'), onDark: true),
                       Tag(st('teamPage.visibility.${team.visibility}'), onDark: true),
@@ -953,16 +946,6 @@ class _TeamFormState extends State<TeamForm> {
           options: [('', st('teamForm.anyLevel')), for (final s in _skills) (s, st('enums.skill.$s'))],
           selected: {v.skill ?? ''},
           onChanged: (s) => setState(() => v.skill = s.first.isEmpty ? null : s.first),
-        ),
-        const SizedBox(height: 16),
-        T(st('teamForm.format'), weight: FontWeight.w600, size: 14),
-        const SizedBox(height: 8),
-        Choice<String>(
-          multiple: true,
-          options: [for (final f in _formats) (f, formatLabel(f))],
-          selected: {?v.format},
-          // One format at most: a tap on the chosen one clears it.
-          onChanged: (s) => setState(() => v.format = s.difference({?v.format}).firstOrNull),
         ),
         const SizedBox(height: 16),
         Field(

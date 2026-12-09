@@ -1,0 +1,148 @@
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/theme.dart';
+import '../icons.dart';
+import '../kit.dart';
+import 'football_painters.dart';
+
+/// A final step that takes a deliberate move: drag the football to the far
+/// end of the pill (leftwards in Arabic) to call [onConfirm]. Screen readers
+/// get an ordinary button that does the same.
+class SwipeToConfirmSlider extends StatefulWidget {
+  const SwipeToConfirmSlider({super.key, required this.label, required this.onConfirm, this.busy = false});
+
+  final String label;
+  final VoidCallback? onConfirm;
+  final bool busy;
+
+  @override
+  State<SwipeToConfirmSlider> createState() => _SwipeToConfirmSliderState();
+}
+
+class _SwipeToConfirmSliderState extends State<SwipeToConfirmSlider> with TickerProviderStateMixin {
+  static const _height = 62.0, _knob = 52.0;
+  double _drag = 0;
+  late final AnimationController _back = AnimationController(vsync: this, duration: const Duration(milliseconds: 320))
+    ..addListener(() => setState(() => _drag = _from * (1 - Curves.easeOutCubic.transform(_back.value))));
+  double _from = 0;
+  late final AnimationController _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400));
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.of(context).disableAnimations) {
+      _pulse.stop();
+    } else if (!_pulse.isAnimating) {
+      _pulse.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _back.dispose();
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  bool get _enabled => widget.onConfirm != null && !widget.busy;
+
+  void _release(double travel) {
+    if (_drag >= travel * 0.86 && _enabled) {
+      HapticFeedback.heavyImpact();
+      setState(() => _drag = travel);
+      widget.onConfirm!();
+      Future<void>.delayed(const Duration(milliseconds: 600), () {
+        if (mounted) _settle();
+      });
+      return;
+    }
+    _settle();
+  }
+
+  void _settle() {
+    _from = _drag;
+    _back.forward(from: 0);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    return Semantics(
+      button: true,
+      enabled: _enabled,
+      label: widget.label,
+      excludeSemantics: true,
+      onTap: _enabled ? widget.onConfirm : null,
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final travel = (box.maxWidth - _knob - 10).clamp(0.0, double.infinity);
+          final share = travel == 0 ? 0.0 : _drag / travel;
+          return Opacity(
+            opacity: _enabled || widget.busy ? 1 : 0.5,
+            child: Container(
+              height: _height,
+              decoration: BoxDecoration(color: c.cta, borderRadius: BorderRadius.circular(999)),
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  // The label fades as the ball covers the way.
+                  Opacity(
+                    opacity: (1 - share * 1.4).clamp(0.0, 1.0),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: _knob + 16),
+                      child: widget.busy
+                          ? SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2.4, color: c.onCta))
+                          : Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Flexible(
+                                  child: T(widget.label, weight: FontWeight.w800, size: 16, color: c.onCta, maxLines: 1),
+                                ),
+                                const SizedBox(width: 10),
+                                AnimatedBuilder(
+                                  animation: _pulse,
+                                  builder: (context, _) => Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      for (var i = 0; i < 3; i++)
+                                        Opacity(
+                                          opacity: (0.25 + 0.75 * (1 - ((_pulse.value * 3 - i) % 3 / 3))).clamp(0.25, 1.0),
+                                          child: Icon(rtl ? PhBold.caretLeft : PhBold.caretRight, size: 15, color: c.onCta),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                    ),
+                  ),
+                  PositionedDirectional(
+                    start: 5 + _drag,
+                    top: 5,
+                    child: GestureDetector(
+                      onHorizontalDragStart: _enabled ? (_) => _back.stop() : null,
+                      onHorizontalDragUpdate: _enabled ? (d) => setState(() => _drag = (_drag + (rtl ? -d.delta.dx : d.delta.dx)).clamp(0.0, travel)) : null,
+                      onHorizontalDragEnd: _enabled ? (_) => _release(travel) : null,
+                      child: Container(
+                        width: _knob,
+                        height: _knob,
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(color: c.ctaBadge, shape: BoxShape.circle),
+                        child: Transform.rotate(
+                          angle: (rtl ? -1 : 1) * share * 6.3,
+                          child: const CustomPaint(painter: FootballPainter()),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}

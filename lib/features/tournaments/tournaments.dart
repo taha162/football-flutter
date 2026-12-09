@@ -82,11 +82,7 @@ class TournamentCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         T(t.name, size: 17, weight: FontWeight.w700, color: Colors.white, maxLines: 1),
-                        T(
-                          '${st('tournament.structureShort.${t.structure}')} · ${formatLabel(t.format)}',
-                          size: 13,
-                          color: Colors.white.withValues(alpha: 0.73),
-                        ),
+                        T(st('tournament.structureShort.${t.structure}'), size: 13, color: Colors.white.withValues(alpha: 0.73)),
                       ],
                     ),
                   ),
@@ -768,7 +764,6 @@ class _TournamentScreenState extends ConsumerState<TournamentScreen> {
                     runSpacing: 6,
                     children: [
                       Tag(st('tournament.status.${t.status}'), tone: regOpen ? c.accent : null, onDark: !regOpen),
-                      Tag(formatLabel(t.format), onDark: true),
                       Tag(st('tournament.structureShort.${t.structure}'), tone: _gold),
                     ],
                   ),

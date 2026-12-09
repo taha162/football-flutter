@@ -19,7 +19,6 @@ import '../../ui/icons.dart';
 import '../../ui/kit.dart';
 import 'tournaments.dart';
 
-const _formats = ['5v5', '6v6', '7v7', '8v8', '9v9', '11v11'];
 final _times = [for (var i = 0; i < 36; i++) '${(6 + i ~/ 2).toString().padLeft(2, '0')}:${i.isEven ? '00' : '30'}'];
 
 /// What the organizer can do next, by the tournament's stage.
@@ -148,10 +147,6 @@ class _TournamentFormState extends State<TournamentForm> {
           value: v.venueId ?? '',
           onChanged: (x) => setState(() => v.venueId = x.isEmpty ? null : x),
         ),
-        gap,
-        T(st('tournamentForm.matchFormat'), weight: FontWeight.w600, size: 14),
-        const SizedBox(height: 8),
-        Choice<String>(options: [for (final f in _formats) (f, formatLabel(f))], selected: {v.format}, onChanged: (s) => setState(() => v.format = s.first)),
         gap,
         T(st('tournamentForm.structure'), weight: FontWeight.w600, size: 14),
         const SizedBox(height: 8),

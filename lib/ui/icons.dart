@@ -111,6 +111,7 @@ abstract final class PhFill {
 abstract final class PhBold {
   static const dotsThreeVertical = IconData(0xe206, fontFamily: 'PhosphorBold');
   static const arrowLeft = IconData(0xe058, fontFamily: 'PhosphorBold');
+  static const arrowRight = IconData(0xe06c, fontFamily: 'PhosphorBold');
   static const calendar = IconData(0xe108, fontFamily: 'PhosphorBold');
   static const camera = IconData(0xe10e, fontFamily: 'PhosphorBold');
   static const caretDown = IconData(0xe136, fontFamily: 'PhosphorBold');

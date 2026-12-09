@@ -695,7 +695,6 @@ class _Hero extends StatelessWidget {
             runSpacing: 6,
             children: [
               Tag(st('matchStatus.${m.status}'), tone: m.status == 'cancelled' ? c.danger : c.accent),
-              Tag(formatLabel(m.format), onDark: true),
               if (hasText('match.type.${m.matchType}')) Tag(st('match.type.${m.matchType}'), onDark: true),
               Tag(m.skillLevel != null ? st('enums.skill.${m.skillLevel}') : st('matchDetail.allLevels'), onDark: true),
               if (m.joinPolicy != 'open') Tag(st('matchDetail.policy.${m.joinPolicy}'), tone: c.warning),
