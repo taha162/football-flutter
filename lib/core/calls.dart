@@ -75,6 +75,10 @@ class CallEngine extends ChangeNotifier {
   String? _systemId;
   bool _systemAnswered = false;
 
+  /// A call answered on the phone's screen before the app knew of it (the
+  /// app was closed: the site's push rang the phone, migration 0054).
+  String? _answeredEarly;
+
   @visibleForTesting
   set debugSystemId(String id) => _systemId = id;
 
@@ -258,11 +262,23 @@ class CallEngine extends ChangeNotifier {
         _set(() => peer = CallPeer(id: caller, name: p?['display_name'] as String? ?? '', avatarUrl: publicUrl('avatars', p?['avatar_path'] as String?)));
       }
     } catch (_) {}
-    // Out of the app (or the screen locked): the phone's own ringing screen.
     final system = _system;
-    if (system != null && _current(gen) && phase == CallPhase.incoming && WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
-      _systemId = _callId;
-      unawaited(system.incoming(_callId!, name: peer?.name ?? '', avatarUrl: peer?.avatarUrl));
+    final callId = _callId;
+    if (system == null || callId == null || !_current(gen) || phase != CallPhase.incoming) return;
+    // The phone's ringing screen has the call's own id: the site's push may
+    // already show it (the app was closed), so answering or declining here
+    // also takes it away there.
+    _systemId = callId;
+    // Out of the app (or the screen locked): the phone's own ringing screen.
+    if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+      unawaited(system.incoming(callId, name: peer?.name ?? '', avatarUrl: peer?.avatarUrl));
+    }
+    // Answered there already: the call goes on at once.
+    final early = _answeredEarly == callId.toLowerCase() || (await system.answered()).contains(callId.toLowerCase());
+    if (early && _current(gen) && phase == CallPhase.incoming) {
+      _answeredEarly = null;
+      _systemAnswered = true;
+      unawaited(accept());
     }
   }
 
@@ -665,7 +681,19 @@ class CallEngine extends ChangeNotifier {
 
   /// The member answered, declined, ended or muted on the phone's screen.
   void _onSystem(SystemCallAction a) {
-    if (a.id != _systemId) return;
+    if (a.id != _systemId) {
+      // A call the app doesn't follow yet (rung by the site's push).
+      switch (a) {
+        case SystemAccept():
+          _answeredEarly = a.id.toLowerCase();
+          if (_me != null && phase == CallPhase.idle) unawaited(_checkWaiting());
+        case SystemDecline():
+          if (_isCallId(a.id)) unawaited(_endOnServer(a.id, 'decline'));
+        default:
+          break;
+      }
+      return;
+    }
     switch (a) {
       case SystemAccept():
         if (phase == CallPhase.incoming) {
@@ -688,6 +716,9 @@ class CallEngine extends ChangeNotifier {
         _setMuted(muted);
     }
   }
+
+  static final _uuid = RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', caseSensitive: false);
+  bool _isCallId(String id) => _uuid.hasMatch(id);
 
   void toggleSpeaker() {
     _set(() => speaker = !speaker);

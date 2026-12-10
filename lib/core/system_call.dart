@@ -69,6 +69,10 @@ abstract class SystemCalls {
   Future<void> mute(String id, bool muted);
 
   Future<void> ended(String id);
+
+  /// The calls already answered on the phone's screen (the app may have been
+  /// opened by that answer, before it knew of the call).
+  Future<Set<String>> answered();
 }
 
 class _CallKitCalls implements SystemCalls {
@@ -178,4 +182,17 @@ class _CallKitCalls implements SystemCalls {
 
   @override
   Future<void> ended(String id) => _try(() => FlutterCallkitIncoming.endCall(id));
+
+  @override
+  Future<Set<String>> answered() async {
+    try {
+      final calls = await FlutterCallkitIncoming.activeCalls();
+      return {
+        for (final c in calls)
+          if (c.isAccepted) c.id.toLowerCase(),
+      };
+    } catch (_) {
+      return const {};
+    }
+  }
 }
