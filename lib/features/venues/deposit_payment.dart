@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'dart:io';
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -7,6 +9,8 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show StorageException;
 
+import '../../core/site_api.dart';
+import '../../ui/design_system/swipe_to_confirm.dart';
 import '../../core/errors.dart';
 import '../../core/format.dart';
 import '../../core/texts.dart';
@@ -14,7 +18,6 @@ import '../../core/theme.dart';
 import '../../core/upload.dart';
 import '../../data/deposit.dart';
 import '../../data/repository.dart';
-import '../../ui/design_system/stadium_pill_button.dart';
 import '../../ui/form.dart';
 import '../../ui/glass.dart';
 import '../../ui/icons.dart';
@@ -31,11 +34,21 @@ class DepositBooking {
     required this.currency,
     this.sendBy,
     this.instructions,
+    this.create,
+    this.cancelHours,
   });
 
+  /// Empty until [create] makes the booking (a new one, paid on this page).
   final String id, venueId, venueName, currency;
   final num price, deposit;
   final String? sendBy, instructions;
+
+  /// A booking not made yet: made only once the receipt is in and the
+  /// payment confirmed, so the venue never sees an unpaid one. Its id.
+  final Future<String> Function()? create;
+
+  /// How long before the start it can still be cancelled (the deposit isn't returned).
+  final int? cancelHours;
 }
 
 /// Opens the deposit page; true when the deposit was sent.
@@ -114,19 +127,27 @@ class _DepositPaymentScreenState extends State<DepositPaymentScreen> {
       _busy = true;
       _error = null;
     });
+    var id = b.id;
+    var made = false;
     try {
+      if (id.isEmpty) {
+        id = await b.create!();
+        made = true;
+      }
       if (_withMethods) {
-        await submitDeposit(b.id, _receipt!, reference: _reference.text);
+        await submitDeposit(id, _receipt!, reference: _reference.text);
       } else {
-        await reportDeposit(b.id, _reference.text);
+        await reportDeposit(id, _reference.text);
       }
       HapticFeedback.mediumImpact();
       if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
+      // Made here but the receipt didn't go: the booking is withdrawn, as if never made.
+      if (made) unawaited(siteApi('/api/app/booking', {'op': 'cancel', 'booking_id': id}, withSession: true));
       if (mounted) {
         setState(() {
           _busy = false;
-          _error = errorText(e is StorageException ? 'upload_failed' : dbCode(e));
+          _error = errorText(e is SiteFailure ? e.code : (e is StorageException ? 'upload_failed' : dbCode(e)));
         });
       }
     }
@@ -191,19 +212,17 @@ class _DepositPaymentScreenState extends State<DepositPaymentScreen> {
                   Field(label: 'رقم العملية أو الرقم الذي حوّلت منه', controller: _reference, maxLength: 120),
                 ],
                 if (_error != null) ...[const SizedBox(height: 10), Notice(_error!)],
-                const SizedBox(height: 8),
-                T('بعد التأكيد يُبلَّغ الملعب فوراً، ويبقى موعدك محجوزاً حتى يتحقق من التحويل.', muted: true, size: 12, align: TextAlign.center),
+                if (b.cancelHours != null) ...[
+                  const SizedBox(height: 8),
+                  T(st('booking.cancellationRuleDeposit', {'hours': b.cancelHours!}), muted: true, size: 12, align: TextAlign.center),
+                ],
               ],
             ),
       bottomNavigationBar: _loading
           ? null
+          // Slid to the end to confirm: a payment isn't a tap away.
           : _StickyBar(
-              child: StadiumPillButton(
-                label: 'تأكيد الدفع • ${formatPrice(b.deposit, b.currency)}',
-                icon: PhBold.check,
-                busy: _busy,
-                onPressed: _ready && !_busy ? _send : null,
-              ),
+              child: SwipeToConfirmSlider(label: 'اسحب لتأكيد الدفع', busy: _busy, onConfirm: _ready && !_busy ? _send : null),
             ),
     );
   }
@@ -522,7 +541,6 @@ class _CardTransfer extends StatelessWidget {
           const SizedBox(height: 14),
           _CopyPill(label: 'نسخ رقم الحساب', value: methods.card!),
           const SizedBox(height: 10),
-          T('حوّل من تطبيق مصرفك، وبعدين ارفع صورة الوصل.', muted: true, size: 12, align: TextAlign.center),
         ],
       ),
     );
@@ -553,7 +571,6 @@ class _ZainCashTransfer extends StatelessWidget {
           T('حوّل $amount على زين كاش', weight: FontWeight.w800, size: 15, align: TextAlign.center),
           if (qr != null) ...[
             const SizedBox(height: 4),
-            T('أسهل طريقة للدفع: امسح الرمز من تطبيق زين كاش', muted: true, size: 12, align: TextAlign.center),
             const SizedBox(height: 14),
             Container(
               width: 214,
@@ -700,7 +717,6 @@ class _ReceiptZone extends StatelessWidget {
                     ),
                     const SizedBox(height: 10),
                     const T('ارفع صورة الوصل (سكرين شوت)', weight: FontWeight.w800),
-                    T('صورة واضحة يظهر فيها المبلغ والتاريخ', muted: true, size: 12),
                   ],
                 ),
               )

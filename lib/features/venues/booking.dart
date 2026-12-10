@@ -222,6 +222,41 @@ class _BookScreenState extends ConsumerState<BookScreen> {
     context.pushReplacement('/bookings', extra: true);
   }
 
+  /// The deposit page for the chosen time; the booking is made there once
+  /// the receipt is in and the payment confirmed.
+  Future<void> _payFirst(Quote q, num deposit, String instructions, int deadline) async {
+    final v = _venue!;
+    final field = _field!, start = '$_date $_time', duration = _duration;
+    final paid = await openDepositPayment(
+      context,
+      DepositBooking(
+        id: '',
+        venueId: v['id'] as String,
+        venueName: v['name'] as String? ?? '',
+        price: q.priceTotal,
+        deposit: deposit,
+        currency: q.currency,
+        instructions: instructions.isEmpty ? null : instructions,
+        cancelHours: deadline,
+        create: () async {
+          final res = await siteApi('/api/app/booking', {
+            'op': 'request',
+            'field_id': field,
+            'start': start,
+            'duration': duration,
+            'match_id': ?widget.matchId,
+          }, withSession: true);
+          final id = (res.data['data'] as Map?)?['booking_id'] as String?;
+          if (!res.ok || id == null) throw SiteFailure(res.error ?? 'generic');
+          return id;
+        },
+      ),
+    );
+    if (paid != true || !mounted) return;
+    HapticFeedback.heavyImpact();
+    context.pushReplacement('/bookings', extra: true);
+  }
+
   Widget _chip({required bool on, required Widget child, required VoidCallback onTap, String? label, double? width}) {
     final c = context.colors;
     return Semantics(
@@ -524,45 +559,17 @@ class _BookScreenState extends ConsumerState<BookScreen> {
                                     ),
                                   ],
                                 ),
-                                const SizedBox(height: 8),
                                 if (deposit != null && deposit > 0) ...[
-                                  T('${st('booking.depositTitle')}: ${formatPrice(deposit, q.currency)}', weight: FontWeight.w700),
-                                  T(st('booking.depositNote', {'minutes': q.depositHoldMinutes}), muted: true),
-                                  if (instructions.isNotEmpty) ...[
-                                    const SizedBox(height: 6),
-                                    Container(
-                                      padding: const EdgeInsets.all(10),
-                                      decoration: ShapeDecoration(
-                                        color: c.surface2,
-                                        shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(12)),
-                                      ),
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          T(st('booking.howToPay'), weight: FontWeight.w600),
-                                          SelectableText(
-                                            instructions,
-                                            style: TextStyle(fontFamily: Fonts.text, color: c.ink),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                  const SizedBox(height: 6),
-                                  T(st('booking.cancellationRuleDeposit', {'hours': deadline}), muted: true, size: 13),
-                                ] else ...[
-                                  T(autoConfirm ? st('booking.autoConfirmNote') : st('booking.requestNote'), muted: true),
-                                  T(st('booking.cancellationRule', {'hours': deadline}), muted: true, size: 13),
+                                  const SizedBox(height: 4),
+                                  T('${st('booking.depositTitle')}: ${formatPrice(deposit, q.currency)}', muted: true),
                                 ],
-                                const SizedBox(height: 12),
-                                Field(label: st('booking.note'), controller: _note, lines: 3, maxLength: 500),
-                                const SizedBox(height: 12),
+                                const SizedBox(height: 14),
+                                // With a deposit: straight to paying it; the booking is made there,
+                                // once it is paid. Without: booked here.
                                 PrimaryButton(
-                                  label: deposit != null && deposit > 0
-                                      ? st('booking.holdAndPay')
-                                      : (autoConfirm ? st('booking.bookNow') : st('booking.sendRequest')),
+                                  label: deposit != null && deposit > 0 ? 'ادفع العربون' : (autoConfirm ? st('booking.bookNow') : st('booking.sendRequest')),
                                   busy: _busy,
-                                  onPressed: atLimit ? null : _book,
+                                  onPressed: atLimit ? null : (deposit != null && deposit > 0 ? () => _payFirst(q, deposit, instructions, deadline) : _book),
                                 ),
                               ],
                             ),

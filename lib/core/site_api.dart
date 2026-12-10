@@ -50,3 +50,9 @@ class SiteError implements Exception {
   @override
   String toString() => code;
 }
+
+/// A site endpoint said no: its error code, for errorText.
+class SiteFailure implements Exception {
+  const SiteFailure(this.code);
+  final String code;
+}

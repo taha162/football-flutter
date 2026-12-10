@@ -34,8 +34,9 @@ class _SwipeToConfirmSliderState extends State<SwipeToConfirmSlider> with Ticker
     super.didChangeDependencies();
     if (MediaQuery.of(context).disableAnimations) {
       _pulse.stop();
-    } else if (!_pulse.isAnimating) {
-      _pulse.repeat();
+    } else if (!_pulse.isAnimating && _pulse.value == 0) {
+      // A hint, three times, then still: nothing on the screen moves for ever.
+      _pulse.repeat(count: 3);
     }
   }
 
