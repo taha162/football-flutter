@@ -9,6 +9,7 @@ import 'core/push.dart';
 import 'core/session.dart';
 import 'core/unread.dart';
 import 'core/theme.dart';
+import 'features/search/search_screen.dart';
 import 'features/account/account_screens.dart';
 import 'features/admin/admin_screen.dart';
 import 'features/auth/account_flow.dart';
@@ -101,6 +102,15 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/delete-account',
         builder: (_, _) => const Readable(child: DeleteAccountScreen()),
+      ),
+      GoRoute(
+        path: '/search',
+        pageBuilder: (_, state) => CustomTransitionPage(
+          key: state.pageKey,
+          child: const Readable(child: SearchScreen()),
+          transitionDuration: const Duration(milliseconds: 220),
+          transitionsBuilder: (_, anim, _, child) => FadeTransition(opacity: anim, child: child),
+        ),
       ),
       GoRoute(
         path: '/notifications',
@@ -267,7 +277,7 @@ class _Tabs extends ConsumerWidget {
   static const _items = [
     TabItem(label: 'الرئيسية', icon: PhRegular.house, activeIcon: PhFill.house),
     TabItem(label: 'المباريات', icon: PhRegular.soccerBall, activeIcon: PhFill.soccerBall),
-    TabItem(label: 'الملاعب', icon: PhRegular.mapPinArea, activeIcon: PhFill.mapPinArea),
+    TabItem(label: 'الملاعب', icon: PhRegular.court, activeIcon: PhFill.court),
     TabItem(label: 'الرسائل', icon: PhRegular.chatsCircle, activeIcon: PhFill.chatsCircle),
     TabItem(label: 'حسابي', icon: PhRegular.userCircle, activeIcon: PhFill.userCircle),
   ];

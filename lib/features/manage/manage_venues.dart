@@ -83,7 +83,7 @@ class _ManageVenuesScreenState extends ConsumerState<ManageVenuesScreen> {
             else if (rows.isEmpty)
               SliverFillRemaining(
                 hasScrollBody: false,
-                child: EmptyState(icon: PhFill.mapPinArea, title: st('venueDashboard.empty')),
+                child: EmptyState(icon: PhFill.court, title: st('venueDashboard.empty')),
               )
             else
               SliverPadding(
@@ -229,7 +229,16 @@ String? _trimmed(TextEditingController c) => c.text.trim().isEmpty ? null : c.te
 /// it has (one: its details come here); an existing one has its booking
 /// settings.
 class VenueForm extends StatefulWidget {
-  const VenueForm({super.key, required this.initial, this.settings, this.creating = false, required this.busy, this.error, required this.onSubmit});
+  const VenueForm({
+    super.key,
+    required this.initial,
+    this.settings,
+    this.creating = false,
+    required this.busy,
+    this.error,
+    required this.onSubmit,
+    this.showSubmit = true,
+  });
 
   final VenueInput initial;
   final BookingSettings? settings;
@@ -237,11 +246,15 @@ class VenueForm extends StatefulWidget {
   final String? error;
   final void Function(VenueInput v, VenueFormExtra extra) onSubmit;
 
+  /// False where the page has its own save button, which calls
+  /// [VenueFormState.submit].
+  final bool showSubmit;
+
   @override
-  State<VenueForm> createState() => _VenueFormState();
+  State<VenueForm> createState() => VenueFormState();
 }
 
-class _VenueFormState extends State<VenueForm> {
+class VenueFormState extends State<VenueForm> {
   late final _name = TextEditingController(text: widget.initial.name);
   late final _address = TextEditingController(text: widget.initial.address);
   late final _lat = TextEditingController(text: widget.initial.latitude?.toString());
@@ -286,11 +299,11 @@ class _VenueFormState extends State<VenueForm> {
     super.dispose();
   }
 
-  bool get _valid => _name.text.trim().length >= 2 && _city.isNotEmpty && (!widget.creating || _several || (int.tryParse(_price.text) ?? 0) > 0);
+  bool get valid => _name.text.trim().length >= 2 && _city.isNotEmpty && (!widget.creating || _several || (int.tryParse(_price.text) ?? 0) > 0);
 
   int _n(String k) => int.tryParse(_numbers[k]!.text) ?? 0;
 
-  void _submit() {
+  void submit() {
     FocusScope.of(context).unfocus();
     widget.onSubmit(
       VenueInput(
@@ -494,12 +507,14 @@ class _VenueFormState extends State<VenueForm> {
             ],
           ),
         ],
-        const SizedBox(height: 20),
-        PrimaryButton(
-          label: widget.creating ? st('venueForm.create') : st('venueForm.save'),
-          busy: widget.busy,
-          onPressed: _valid && !widget.busy ? _submit : null,
-        ),
+        if (widget.showSubmit) ...[
+          const SizedBox(height: 20),
+          PrimaryButton(
+            label: widget.creating ? st('venueForm.create') : st('venueForm.save'),
+            busy: widget.busy,
+            onPressed: valid && !widget.busy ? submit : null,
+          ),
+        ],
       ],
     );
   }

@@ -145,7 +145,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         (
           title: 'ملاعبي',
           items: [
-            (icon: PhFill.mapPinArea, label: 'إدارة ملاعبي والحجوزات', route: '/manage', count: 0),
+            (icon: PhFill.court, label: 'إدارة ملاعبي والحجوزات', route: '/manage', count: 0),
             (icon: PhFill.trophy, label: 'البطولات التي أنظّمها', route: '/tournaments?mine', count: 0),
           ],
         )

@@ -371,7 +371,7 @@ class _ReviewMatchScreenState extends ConsumerState<ReviewMatchScreen> {
             children: [
               Row(
                 children: [
-                  Icon(PhFill.mapPinArea, size: 26, color: c.accentText),
+                  Icon(PhFill.court, size: 26, color: c.accentText),
                   const SizedBox(width: 10),
                   Expanded(child: T(st('review.venueTitle', {'name': m.venueName ?? ''}), size: 17, weight: FontWeight.w700)),
                 ],

@@ -3,11 +3,11 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/errors.dart';
+import '../../core/site_api.dart' show SiteError;
 import '../../core/theme.dart';
 import '../../core/upload.dart';
 import '../../data/deposit.dart';
-import '../../data/repository.dart' show dbCode, publicUrl;
+import '../../data/repository.dart' show publicUrl;
 import '../../ui/bits.dart';
 import '../../ui/form.dart';
 
@@ -19,21 +19,21 @@ import '../../ui/kit.dart';
 /// For the venue's owners and managers: the card to receive deposits on (its
 /// number and holder) and the Zain Cash wallet (its number and QR picture).
 /// Whoever books sees them on the deposit page and copies them with a tap.
-/// Hidden where the database doesn't have them yet.
+/// Hidden where the database doesn't have them yet. Saved by the page's one
+/// save button, through [DepositMethodsEditorState.save].
 class DepositMethodsEditor extends StatefulWidget {
-  const DepositMethodsEditor({super.key, required this.venueId, required this.say});
+  const DepositMethodsEditor({super.key, required this.venueId});
 
   final String venueId;
-  final void Function(Tone, String) say;
 
   @override
-  State<DepositMethodsEditor> createState() => _DepositMethodsEditorState();
+  State<DepositMethodsEditor> createState() => DepositMethodsEditorState();
 }
 
-class _DepositMethodsEditorState extends State<DepositMethodsEditor> {
+class DepositMethodsEditorState extends State<DepositMethodsEditor> {
   final _card = TextEditingController(), _holder = TextEditingController(), _zain = TextEditingController();
   DepositMethods? _saved;
-  bool _loaded = false, _busy = false;
+  bool _loaded = false;
   String? _qr;
   XFile? _newQr;
 
@@ -66,26 +66,22 @@ class _DepositMethodsEditorState extends State<DepositMethodsEditor> {
     if (file != null && mounted) setState(() => _newQr = file);
   }
 
-  Future<void> _save() async {
-    FocusScope.of(context).unfocus();
-    setState(() => _busy = true);
+  /// Saves the card, holder, wallet and QR picture; nothing where the
+  /// database doesn't have them. Throws on failure, for the page to show.
+  Future<void> save() async {
+    if (!_loaded || _saved == null) return;
+    var qr = _qr;
     try {
-      var qr = _qr;
       if (_newQr != null) qr = await uploadDepositQr(widget.venueId, _newQr!);
-      await saveDepositMethods(widget.venueId, card: _card.text, holder: _holder.text, zainCash: _zain.text, qrPath: qr);
-      HapticFeedback.mediumImpact();
-      if (!mounted) return;
-      setState(() {
-        _qr = qr;
-        _newQr = null;
-        _busy = false;
-      });
-      widget.say(Tone.success, 'حُفظت طرق استلام العربون.');
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _busy = false);
-      widget.say(Tone.danger, errorText(e is StorageException ? 'upload_failed' : dbCode(e)));
+    } on StorageException {
+      throw const SiteError('upload_failed');
     }
+    await saveDepositMethods(widget.venueId, card: _card.text, holder: _holder.text, zainCash: _zain.text, qrPath: qr);
+    if (!mounted) return;
+    setState(() {
+      _qr = qr;
+      _newQr = null;
+    });
   }
 
   @override
@@ -144,7 +140,6 @@ class _DepositMethodsEditorState extends State<DepositMethodsEditor> {
             ),
           ],
         ),
-        PrimaryButton(label: 'حفظ طرق الاستلام', busy: _busy, onPressed: _save),
       ],
     );
   }

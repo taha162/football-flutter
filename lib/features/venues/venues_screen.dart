@@ -262,7 +262,7 @@ class _VenuesScreenState extends ConsumerState<VenuesScreen> {
             else if (items.isEmpty)
               SliverToBoxAdapter(
                 child: EmptyState(
-                  icon: PhFill.mapPinArea,
+                  icon: PhFill.court,
                   title: query.isNotEmpty ? st('venues.emptySearch', {'q': query}) : st('venues.empty'),
                   body: query.isNotEmpty ? st('venues.emptySearchBody') : st('venues.emptyBody'),
                 ),

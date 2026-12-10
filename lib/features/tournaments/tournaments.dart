@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/share.dart';
 import '../../core/errors.dart';
 import '../../core/format.dart';
 import '../../core/session.dart';
@@ -1034,6 +1035,18 @@ class _TournamentScreenState extends ConsumerState<TournamentScreen> {
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         leading: GlassBack(onTap: () => Navigator.of(context).maybePop()),
+        actions: [
+          if (page?.tournament != null)
+            Builder(
+              builder: (context) => GlassIconButton(
+                icon: PhBold.export,
+                label: 'مشاركة',
+                size: 40,
+                onTap: () => shareLink(context, path: '/tournaments/${widget.id}', title: page!.tournament!.name),
+              ),
+            ),
+          const SizedBox(width: 8),
+        ],
       ),
       body: AnnotatedRegion<SystemUiOverlayStyle>(value: SystemUiOverlayStyle.light, child: body),
     );

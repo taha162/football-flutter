@@ -144,8 +144,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: Tap(
-                onTap: () => context.go('/venues'),
-                label: 'ابحث عن ملعب',
+                onTap: () => context.push('/search'),
+                label: 'ابحث عن ملعب أو مباراة',
                 child: LiquidGlass(
                   radius: null,
                   child: SizedBox(
@@ -156,13 +156,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         Icon(PhRegular.magnifyingGlass, color: c.muted, size: 20),
                         const SizedBox(width: 10),
                         Expanded(child: T('ابحث عن ملعب أو مباراة…', muted: true, size: 15)),
-                        Container(
-                          width: 42,
-                          height: 42,
-                          margin: const EdgeInsetsDirectional.only(end: 5),
-                          decoration: BoxDecoration(color: c.accent, shape: BoxShape.circle),
-                          child: Icon(PhBold.slidersHorizontal, size: 18, color: c.accentInk),
-                        ),
                       ],
                     ),
                   ),
