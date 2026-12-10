@@ -191,10 +191,9 @@ class _NewGroupScreenState extends State<NewGroupScreen> {
         if (friends == null)
           for (var i = 0; i < 5; i++) const Skeleton(height: 60, radius: 16)
         else if (friends.isEmpty) ...[
-          EmptyState(icon: PhFill.users, title: st('groups.noFriends'), body: st('groups.noFriendsBody')),
+          EmptyState(icon: PhFill.users, title: st('groups.noFriends')),
           PrimaryButton(label: st('groups.toFriends'), onPressed: () => context.pushReplacement('/friends')),
         ] else ...[
-          T(st('groups.newDescription'), muted: true),
           if (_error != null) Notice(_error!),
           Field(label: st('groups.nameLabel'), placeholder: st('groups.namePlaceholder'), controller: _name, maxLength: 60),
           T(st('groups.pickLabel'), weight: FontWeight.w600, size: 14),
@@ -443,7 +442,6 @@ class _GroupInfoScreenState extends ConsumerState<GroupInfoScreen> {
                   ),
               ],
             ),
-            if (!admin) T(st('groups.adminsOnly'), muted: true, size: 12),
           ],
         ),
         if (admin) ...[

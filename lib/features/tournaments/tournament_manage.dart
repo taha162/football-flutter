@@ -171,7 +171,6 @@ class _TournamentFormState extends State<TournamentForm> {
             Expanded(child: _number(_minSize, st('tournamentForm.minTeamSize'))),
           ],
         ),
-        T(st('tournamentForm.minTeamSizeHint'), muted: true, size: 12),
         if (v.structure == 'groups_knockout') ...[
           gap,
           Row(
@@ -238,7 +237,7 @@ class _TournamentFormState extends State<TournamentForm> {
         gap,
         Field(
           label: st('tournamentForm.entryFee'),
-          hint: st('tournamentForm.entryFeeHint'),
+
           controller: _fee,
           keyboardType: TextInputType.number,
           formatters: [FilteringTextInputFormatter.digitsOnly],
@@ -246,7 +245,6 @@ class _TournamentFormState extends State<TournamentForm> {
         ),
         gap,
         T(st('tournamentForm.points'), weight: FontWeight.w600, size: 14),
-        T(st('tournamentForm.tiebreakers'), muted: true, size: 12),
         const SizedBox(height: 8),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -314,7 +312,6 @@ class _NewTournamentScreenState extends ConsumerState<NewTournamentScreen> {
   Widget build(BuildContext context) => FormPage(
     title: st('tournament.create'),
     children: [
-      T(st('tournamentForm.createDescription'), muted: true),
       if (_error != null) Notice(_error!),
       TournamentForm(values: _v, busy: _busy, onSubmit: _create),
     ],

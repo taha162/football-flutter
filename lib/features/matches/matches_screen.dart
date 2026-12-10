@@ -175,7 +175,7 @@ class _MatchesScreenState extends ConsumerState<MatchesScreen> {
               )
             else if (items.isEmpty)
               SliverToBoxAdapter(
-                child: EmptyState(icon: PhFill.soccerBall, title: st('discovery.emptyTitle'), body: st('discovery.emptyBody')),
+                child: EmptyState(icon: PhFill.soccerBall, title: st('discovery.emptyTitle')),
               )
             else
               SliverPadding(

@@ -293,7 +293,6 @@ class _VenueReviewScreenState extends State<VenueReviewScreen> {
   Widget build(BuildContext context) => FormPage(
     title: st('review.venueTitle', {'name': _name}),
     children: [
-      T(st('review.privacyNote'), muted: true),
       Panel(
         children: [VenueReviewForm(venueId: widget.venueId, bookingId: widget.bookingId, onDone: () => context.pop(true))],
       ),
@@ -366,9 +365,7 @@ class _ReviewMatchScreenState extends ConsumerState<ReviewMatchScreen> {
       title: st('review.title'),
       children: [
         T(m.title, size: 17, weight: FontWeight.w700, color: c.accentText),
-        T(st('review.description'), muted: true),
         if (!completed) Notice(st('review.notYet'), tone: Tone.info),
-        Notice(st('review.privacyNote'), tone: Tone.info),
         if (completed && venueId != null)
           Panel(
             children: [

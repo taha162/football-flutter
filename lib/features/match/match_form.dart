@@ -237,10 +237,7 @@ class _NewMatchScreenState extends ConsumerState<NewMatchScreen> {
     return FormPage(
       title: st('matchForm.createTitle'),
       gap: 14,
-      children: [
-        T(st('matchForm.createDescription'), muted: true),
-        MatchForm(values: _v, busy: _busy, error: _error, onSubmit: _submit),
-      ],
+      children: [MatchForm(values: _v, busy: _busy, error: _error, onSubmit: _submit)],
     );
   }
 }
@@ -512,7 +509,7 @@ class _MatchFormState extends ConsumerState<MatchForm> {
             Field(
               label: st('matchForm.title'),
               required: true,
-              hint: st('matchForm.titleHint'),
+
               placeholder: st('matchForm.titlePlaceholder'),
               controller: _title,
               maxLength: 100,
@@ -545,7 +542,7 @@ class _MatchFormState extends ConsumerState<MatchForm> {
         _part('when', st('matchForm.whenWhere'), PhFill.calendar, [
           Select<String>(
             label: 'اليوم',
-            hint: st('matchForm.startHint'),
+
             wheel: true,
             options: [for (final d in _days) (d.date, d.label)],
             value: v.day,
@@ -603,7 +600,7 @@ class _MatchFormState extends ConsumerState<MatchForm> {
             ),
           Select<String>(
             label: st('matchForm.venue'),
-            hint: st('matchForm.venueHint'),
+
             options: [('', st('matchForm.noVenue')), for (final x in _venues) (x.id, x.name)],
             value: v.venueId,
             onChanged: (id) => _set(() {
@@ -620,7 +617,7 @@ class _MatchFormState extends ConsumerState<MatchForm> {
               onChanged: (s) => _set(() => v.fieldId = s.first),
             ),
           ],
-          Field(label: st('matchForm.locationNote'), hint: st('matchForm.locationNoteHint'), controller: _note, maxLength: 300),
+          Field(label: st('matchForm.locationNote'), controller: _note, maxLength: 300),
           if (v.venueId.isEmpty)
             SwitchRow(label: st('matchForm.externalBooking'), value: v.externalBooking, onChanged: (b) => _set(() => v.externalBooking = b)),
         ]),
@@ -674,7 +671,6 @@ class _MatchFormState extends ConsumerState<MatchForm> {
         ]),
         const SizedBox(height: 14),
         _part('cost', st('matchForm.cost'), PhFill.money, [
-          T(st('matchForm.costIntro'), muted: true, size: 13),
           Field(
             label: st('matchForm.totalCost'),
             hint: st('matchForm.currencyHint'),
@@ -686,7 +682,7 @@ class _MatchFormState extends ConsumerState<MatchForm> {
           ),
           Field(
             label: st('matchForm.payingPlayers'),
-            hint: st('matchForm.payingPlayersHint'),
+
             placeholder: '${v.totalPlayers}',
             controller: _paying,
             keyboardType: TextInputType.number,
@@ -696,7 +692,7 @@ class _MatchFormState extends ConsumerState<MatchForm> {
           ),
           Field(
             label: st('matchForm.pricePerPlayer'),
-            hint: st('matchForm.pricePerPlayerHint'),
+
             controller: _price,
             keyboardType: TextInputType.number,
             formatters: digits,
@@ -740,7 +736,7 @@ class _MatchFormState extends ConsumerState<MatchForm> {
           ),
           Select<int>(
             label: st('matchForm.leaveDeadline'),
-            hint: st('matchForm.leaveDeadlineHint'),
+
             wheel: true,
             options: [for (final h in _deadlines) (h, '$h')],
             value: v.leaveDeadline,
@@ -750,7 +746,7 @@ class _MatchFormState extends ConsumerState<MatchForm> {
           if (!editing)
             Select<int>(
               label: st('matchForm.repeat'),
-              hint: st('matchForm.repeatHint'),
+
               wheel: true,
               options: [
                 for (var i = 0; i < 12; i++) (i, i == 0 ? st('matchForm.noRepeat') : st('matchForm.repeatWeeks', {'count': i})),

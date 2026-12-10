@@ -69,7 +69,6 @@ class _ManageVenuesScreenState extends ConsumerState<ManageVenuesScreen> {
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
               sliver: SliverList.list(
                 children: [
-                  T(st('venueDashboard.description'), muted: true),
                   const SizedBox(height: 12),
                   WideButton(icon: PhBold.plus, label: st('venueDashboard.add'), onTap: () => context.push('/manage/venue-new').then((_) => _load())),
                   if (_error != null) ...[const SizedBox(height: 12), Notice(_error!)],
@@ -84,7 +83,7 @@ class _ManageVenuesScreenState extends ConsumerState<ManageVenuesScreen> {
             else if (rows.isEmpty)
               SliverFillRemaining(
                 hasScrollBody: false,
-                child: EmptyState(icon: PhFill.mapPinArea, title: st('venueDashboard.empty'), body: st('venueDashboard.emptyBody')),
+                child: EmptyState(icon: PhFill.mapPinArea, title: st('venueDashboard.empty')),
               )
             else
               SliverPadding(
@@ -196,7 +195,6 @@ class _NewVenueScreenState extends ConsumerState<NewVenueScreen> {
     return FormPage(
       title: st('venueDashboard.newTitle'),
       children: [
-        T(st('venueDashboard.newDescription'), muted: true),
         Notice(st('venueDashboard.ownershipNote'), tone: Tone.info),
         VenueForm(
           creating: true,
@@ -425,7 +423,6 @@ class _VenueFormState extends State<VenueForm> {
             ),
           ],
         ),
-        T(st('venueForm.phoneHint'), muted: true, size: 12),
         gap,
         Field(label: st('venueForm.description'), controller: _description, lines: 4, maxLength: 2000, keyboardType: TextInputType.multiline),
         gap,
@@ -448,7 +445,6 @@ class _VenueFormState extends State<VenueForm> {
                 value: _several,
                 onChanged: (v) => setState(() => _several = v),
               ),
-              if (_several) T(st('venueForm.courtsSeveralHint'), muted: true, size: 13),
               if (!_several) ...[
                 T(st('venueForm.courtDetails'), weight: FontWeight.w700),
                 Field(
@@ -479,7 +475,6 @@ class _VenueFormState extends State<VenueForm> {
             gap: 14,
             children: [
               T(st('venueForm.bookingSettings'), weight: FontWeight.w700, size: 16),
-              T(st('venueForm.bookingInSite'), muted: true, size: 13),
               for (final (k, label, hint) in [
                 ('buffer', 'venueForm.buffer', 'venueForm.bufferHint'),
                 ('notice', 'venueForm.minNotice', null),

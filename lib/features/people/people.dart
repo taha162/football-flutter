@@ -595,37 +595,35 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                             );
                           },
                         ),
-                        T(st('player.statsNote', {'verified': stats['verified_results'] ?? 0}), muted: true, size: 12),
                       ],
                     ],
                   ),
-                  const SizedBox(height: 22),
-                  Section(
-                    title: st('player.reliability'),
-                    index: 2,
-                    children: [
-                      if (rep?['visible'] == true)
-                        Panel(
-                          children: [
-                            for (final k in ['reliability', 'punctuality', 'sportsmanship', if (rep?['organization'] != null) 'organization'])
-                              _Meter(label: st('player.rating.$k'), value: rep?[k] as num?),
-                          ],
-                        )
-                      else
-                        T(st('player.notEnoughReviews', {'count': rep?['count'] ?? 0}), muted: true),
-                      if (stats != null && ((stats['attendance_marked'] as num?) ?? 0) > 0)
-                        T(
-                          st('player.attendance', {
-                            'noShows': stats['no_shows'] ?? 0,
-                            'marked': stats['attendance_marked'] ?? 0,
-                            'late': stats['late_withdrawals'] ?? 0,
-                          }),
-                          muted: true,
-                          size: 12,
-                        ),
-                      T(st('player.reliabilityNote'), muted: true, size: 12),
-                    ],
-                  ),
+                  if (rep?['visible'] == true || (stats != null && ((stats['attendance_marked'] as num?) ?? 0) > 0)) ...[
+                    const SizedBox(height: 22),
+                    Section(
+                      title: st('player.reliability'),
+                      index: 2,
+                      children: [
+                        if (rep?['visible'] == true)
+                          Panel(
+                            children: [
+                              for (final k in ['reliability', 'punctuality', 'sportsmanship', if (rep?['organization'] != null) 'organization'])
+                                _Meter(label: st('player.rating.$k'), value: rep?[k] as num?),
+                            ],
+                          )
+                        else if (stats != null && ((stats['attendance_marked'] as num?) ?? 0) > 0)
+                          T(
+                            st('player.attendance', {
+                              'noShows': stats['no_shows'] ?? 0,
+                              'marked': stats['attendance_marked'] ?? 0,
+                              'late': stats['late_withdrawals'] ?? 0,
+                            }),
+                            muted: true,
+                            size: 12,
+                          ),
+                      ],
+                    ),
+                  ],
                   if (_teams.isNotEmpty) ...[
                     const SizedBox(height: 22),
                     Section(

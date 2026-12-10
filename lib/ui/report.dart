@@ -102,7 +102,6 @@ class _ReportSheetState extends State<_ReportSheet> {
               const SizedBox(height: 12),
               PrimaryButton(label: 'تم', onPressed: () => Navigator.pop(context)),
             ] else ...[
-              T(st('report.description'), muted: true),
               if (_error != null) ...[const SizedBox(height: 12), Notice(_error!)],
               const SizedBox(height: 14),
               T(st('report.category'), weight: FontWeight.w700),

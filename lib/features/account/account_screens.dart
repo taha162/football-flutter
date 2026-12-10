@@ -342,7 +342,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     ),
                   ],
                 ),
-                T(st('settings.deleteNote'), muted: true, size: 12),
               ],
             ),
           ],
@@ -400,7 +399,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 Panel(
                   gap: 0,
                   children: [
-                    T(st('settings.whatsappHint'), muted: true, size: 13),
                     SwitchRow(
                       label: st('settings.whatsappBookings'),
                       value: _whatsapp!.bookings,
@@ -420,7 +418,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         _rpc('set_my_whatsapp_settings', {'p_bookings': next.bookings, 'p_promos': next.promos});
                       },
                     ),
-                    T(st('settings.whatsappStopHint'), muted: true, size: 12),
                   ],
                 ),
               ],
@@ -588,7 +585,6 @@ class _SecurityScreenState extends State<SecurityScreen> {
                 Panel(
                   children: [
                     T(st('settings.secondFactorOffLabel'), weight: FontWeight.w600),
-                    T(st('settings.secondFactorOffHint'), muted: true, size: 13),
                     CodeField(controller: _code, length: 6, label: st('settings.secondFactorCodeLabel')),
                     _DangerButton(label: st('settings.secondFactorTurnOff'), busy: _busy, onTap: _code.text.length == 6 ? () => _run('off') : null),
                   ],

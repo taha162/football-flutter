@@ -135,7 +135,6 @@ class _Page extends StatelessWidget {
               ),
           ],
         ),
-      if (!page.bookable) Notice('${st('venuePage.notBookableTitle')}: ${st('venuePage.notBookableBody')}', tone: Tone.info),
       if ((v.description ?? '').trim().isNotEmpty) T(v.description!.trim(), muted: true, size: 15),
 
       Section(

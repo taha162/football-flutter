@@ -100,7 +100,6 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                           ClipRSuperellipse(borderRadius: BorderRadius.circular(22), child: Image.asset('assets/images/icon.png', width: 84, height: 84)),
                           const SizedBox(height: 10),
                           const T('الملعب', size: 28, weight: FontWeight.w700),
-                          const T('سجّل الدخول لتتابع مبارياتك ومحادثاتك', muted: true, align: TextAlign.center),
                         ],
                       ),
                     ),

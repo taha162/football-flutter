@@ -143,10 +143,6 @@ class _MatchScreenState extends ConsumerState<MatchScreen> {
       builder: (context) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (mode != 'change' && m.pricePerPlayer > 0)
-            Padding(padding: const EdgeInsets.fromLTRB(24, 0, 24, 8), child: T(st('matchDetail.costReminder'), muted: true)),
-          if (mode == 'join' && m.openSlots == 0)
-            Padding(padding: const EdgeInsets.fromLTRB(24, 0, 24, 8), child: T(st('matchDetail.waitlistExplain'), muted: true)),
           for (final p in [if (mode != 'change') null, ...positions])
             SheetOption(
               icon: positionIcon(p),
@@ -292,7 +288,7 @@ class _Page extends ConsumerWidget {
     final canReview = m.status == 'completed' && (isIn || me == m.organizerId) && !page.reviewed;
     final point = m.point;
 
-    ({IconData icon, String title, String body, Color tone})? myState;
+    ({IconData icon, String title, String? body, Color tone})? myState;
     if (isIn) {
       final pos = page.myParticipant?.position;
       myState = (
@@ -302,16 +298,11 @@ class _Page extends ConsumerWidget {
         tone: c.success,
       );
     } else if (page.myParticipant?.status == 'pending') {
-      myState = (icon: PhBold.timer, title: st('matchDetail.pendingTitle'), body: st('matchDetail.pendingBody'), tone: c.info);
+      myState = (icon: PhBold.timer, title: st('matchDetail.pendingTitle'), body: null, tone: c.info);
     } else if (page.waitlistPosition != null) {
-      myState = (
-        icon: PhBold.usersThree,
-        title: st('matchDetail.waitlistTitle', {'position': page.waitlistPosition}),
-        body: st('matchDetail.waitlistBody'),
-        tone: c.warning,
-      );
+      myState = (icon: PhBold.usersThree, title: st('matchDetail.waitlistTitle', {'position': page.waitlistPosition}), body: null, tone: c.warning);
     } else if (page.invitationId != null && joinable) {
-      myState = (icon: PhBold.ticket, title: st('matchDetail.invitedTitle'), body: st('matchDetail.invitedBody'), tone: c.accentText);
+      myState = (icon: PhBold.ticket, title: st('matchDetail.invitedTitle'), body: null, tone: c.accentText);
     }
 
     final sections = <Widget>[
@@ -347,17 +338,14 @@ class _Page extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           T(myState.title, size: 16, weight: FontWeight.w700),
-                          T(myState.body, muted: true),
+                          if (myState.body != null) T(myState.body!, muted: true),
                         ],
                       ),
                     ),
                   ],
                 ),
               ),
-              if (isIn && joinable) ...[
-                const SizedBox(height: 8),
-                T(st('matchDetail.leaveDeadlineInfo', {'time': formatDateTime(m.leaveDeadline.toUtc().toIso8601String())}), muted: true, size: 12),
-              ],
+              if (isIn && joinable) ...[const SizedBox(height: 8)],
               if (page.invitationId != null && joinable && !isIn) ...[
                 const SizedBox(height: 10),
                 Align(
@@ -577,7 +565,6 @@ class _Page extends ConsumerWidget {
                   ],
                 ),
               ),
-            T(st('roster.waitlistPolicy'), muted: true, size: 12),
           ],
         ],
       ),
