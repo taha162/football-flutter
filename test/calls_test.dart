@@ -108,6 +108,8 @@ class _FakeSystem implements SystemCalls {
   Future<void> mute(String id, bool muted) async => log.add('mute $id $muted');
   @override
   Future<void> ended(String id) async => log.add('ended $id');
+  @override
+  Future<Set<String>> answered() async => const {};
 }
 
 void systemCallTests() {
@@ -131,6 +133,17 @@ void systemCallTests() {
     expect(engine.note, CallNote.ended);
     // The phone already closed its screen: it isn't told again.
     expect(system.log.where((l) => l.startsWith('ended')), isEmpty);
+    engine.dispose();
+  });
+
+  test("an answer on the phone's screen for a call the app doesn't follow yet changes nothing until that call arrives", () async {
+    final system = _FakeSystem();
+    final engine = CallEngine(system: system);
+    system.send(const SystemAccept('7c9e6679-7425-40de-944b-e07fc1f90ae7'));
+    system.send(const SystemDecline('not-a-call'));
+    await Future<void>.delayed(Duration.zero);
+    expect(engine.phase, CallPhase.idle);
+    expect(system.log, isEmpty);
     engine.dispose();
   });
 

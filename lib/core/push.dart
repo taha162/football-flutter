@@ -17,6 +17,7 @@ import 'links.dart';
 
 const _channel = MethodChannel('malaab/push');
 const _tokenKey = 'malaab.pushToken';
+const _voipKey = 'malaab.voipToken';
 
 bool get _supported => !kIsWeb && (defaultTargetPlatform == TargetPlatform.iOS || defaultTargetPlatform == TargetPlatform.android);
 
@@ -35,6 +36,22 @@ Future<void> registerForPush() async {
   } catch (_) {
     // No notifications on this phone; everything else works.
   }
+  if (defaultTargetPlatform == TargetPlatform.iOS) {
+    try {
+      await _registerVoip(await _channel.invokeMethod<String>('voipToken'));
+    } catch (_) {}
+  }
+}
+
+/// iPhone: the PushKit token calls ring through with the app closed (the
+/// site's VoIP push, migration 0054). It can come before or after sign-in.
+Future<void> _registerVoip(String? token) async {
+  if (token == null || token.length < 20 || Supabase.instance.client.auth.currentSession == null) return;
+  try {
+    await Supabase.instance.client.rpc('register_push_device', params: {'p_token': token, 'p_platform': 'ios_voip'});
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_voipKey, token);
+  } catch (_) {}
 }
 
 /// Signing out: this phone stops receiving the member's notifications
@@ -43,10 +60,12 @@ Future<void> unregisterPush() async {
   if (!_supported) return;
   try {
     final prefs = await SharedPreferences.getInstance();
-    final token = prefs.getString(_tokenKey);
-    if (token == null) return;
-    await Supabase.instance.client.rpc('unregister_push_device', params: {'p_token': token});
-    await prefs.remove(_tokenKey);
+    for (final key in [_tokenKey, _voipKey]) {
+      final token = prefs.getString(key);
+      if (token == null) continue;
+      await Supabase.instance.client.rpc('unregister_push_device', params: {'p_token': token});
+      await prefs.remove(key);
+    }
   } catch (_) {}
 }
 
@@ -56,6 +75,7 @@ void listenToPushTaps(void Function(String route) open) {
   if (!_supported) return;
   _channel.setMethodCallHandler((call) async {
     if (call.method == 'tap' && call.arguments is String) open(screenFor(call.arguments as String));
+    if (call.method == 'voipToken' && call.arguments is String) await _registerVoip(call.arguments as String);
   });
   _channel.invokeMethod<String>('initialHref').then((href) {
     if (href != null && href.isNotEmpty) open(screenFor(href));

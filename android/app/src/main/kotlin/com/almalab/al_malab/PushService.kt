@@ -10,6 +10,8 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
+import com.hiennv.flutter_callkit_incoming.CallkitIncomingBroadcastReceiver
+import com.hiennv.flutter_callkit_incoming.Data
 
 /**
  * A notification that arrives while the app is open still shows (the
@@ -18,6 +20,13 @@ import com.google.firebase.messaging.RemoteMessage
  */
 class PushService : FirebaseMessagingService() {
   override fun onMessageReceived(message: RemoteMessage) {
+    // A call (the site's data message, migration 0054): Android's own
+    // incoming-call screen, even with the app closed; the app joins the call
+    // when it is answered. "call_end": it stopped ringing before that.
+    when (message.data["type"]) {
+      "call" -> return ring(message.data)
+      "call_end" -> return stopRinging(message.data["id"])
+    }
     val title = message.notification?.title ?: return
     val body = message.notification?.body.orEmpty()
     val href = message.data["href"]
@@ -43,6 +52,44 @@ class PushService : FirebaseMessagingService() {
     } catch (_: SecurityException) {
       // Notifications turned off for the app.
     }
+  }
+
+  private fun ring(data: Map<String, String>) {
+    val id = data["id"] ?: return
+    val caller = data["caller"].orEmpty().ifEmpty { "لاعب" }
+    val call = Data(
+        hashMapOf<String, Any?>(
+            "id" to id,
+            "nameCaller" to caller,
+            "appName" to "الملعب",
+            "avatar" to data["avatar"].orEmpty(),
+            "handle" to "مكالمة صوتية",
+            "type" to 0,
+            "duration" to 45000,
+            "extra" to hashMapOf<String, Any?>("callerId" to data["caller_id"], "conversationId" to data["conversation_id"]),
+            "missedCallNotification" to hashMapOf<String, Any?>("showNotification" to false),
+            "callingNotification" to hashMapOf<String, Any?>(
+                "showNotification" to true, "isShowCallback" to true, "subtitle" to "مكالمة جارية", "callbackText" to "إنهاء"),
+            "android" to hashMapOf<String, Any?>(
+                "isCustomNotification" to true,
+                "isShowLogo" to false,
+                "backgroundColor" to "#06120B",
+                "actionColor" to "#B8F23F",
+                "textColor" to "#FFFFFF",
+                "incomingCallNotificationChannelName" to "مكالمات واردة",
+                "missedCallNotificationChannelName" to "مكالمات فائتة",
+                "isShowFullLockedScreen" to true,
+                "isImportant" to true,
+                "textAccept" to "رد",
+                "textDecline" to "رفض"),
+        ))
+    call.from = "notification"
+    sendBroadcast(CallkitIncomingBroadcastReceiver.getIntentIncoming(this, call.toBundle()))
+  }
+
+  private fun stopRinging(id: String?) {
+    if (id == null) return
+    sendBroadcast(CallkitIncomingBroadcastReceiver.getIntentEnded(this, Data(hashMapOf<String, Any?>("id" to id)).toBundle()))
   }
 
   // The app sends the token again each time it opens after sign-in.

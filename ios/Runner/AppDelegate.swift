@@ -1,15 +1,112 @@
 import AVFoundation
+import CallKit
 import Flutter
+import PushKit
 import UIKit
 import UserNotifications
+import flutter_callkit_incoming
 
 @main
-@objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
+@objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate, PKPushRegistryDelegate, CallkitIncomingAppDelegate {
+  private var voip: PKPushRegistry?
+  /// Only when the call plugin isn't there yet: Apple requires every VoIP
+  /// push to show a call, or it stops waking the app.
+  private lazy var fallbackProvider = CXProvider(configuration: CXProviderConfiguration())
+
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
-    return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+    let launched = super.application(application, didFinishLaunchingWithOptions: launchOptions)
+    // Calls ring with the app closed (the site's VoIP push, migration 0054).
+    let registry = PKPushRegistry(queue: .main)
+    registry.delegate = self
+    registry.desiredPushTypes = [.voIP]
+    voip = registry
+    return launched
+  }
+
+  // MARK: PushKit
+
+  func pushRegistry(_ registry: PKPushRegistry, didUpdate credentials: PKPushCredentials, for type: PKPushType) {
+    guard type == .voIP else { return }
+    let token = credentials.token.map { String(format: "%02x", $0) }.joined()
+    SwiftFlutterCallkitIncomingPlugin.sharedInstance?.setDevicePushTokenVoIP(token)
+    MalaabPush.voipTokenChanged(token)
+  }
+
+  func pushRegistry(_ registry: PKPushRegistry, didInvalidatePushTokenFor type: PKPushType) {
+    guard type == .voIP else { return }
+    SwiftFlutterCallkitIncomingPlugin.sharedInstance?.setDevicePushTokenVoIP("")
+    MalaabPush.voipTokenChanged("")
+  }
+
+  /// A call: CallKit's incoming-call screen at once (Apple's rule), named
+  /// with the caller; the app joins the call when it is answered.
+  func pushRegistry(
+    _ registry: PKPushRegistry, didReceiveIncomingPushWith payload: PKPushPayload, for type: PKPushType,
+    completion: @escaping () -> Void
+  ) {
+    guard type == .voIP else { return completion() }
+    let p = payload.dictionaryPayload
+    let id = (p["id"] as? String) ?? UUID().uuidString
+    let named = (p["nameCaller"] as? String) ?? ""
+    let caller = named.isEmpty ? "لاعب" : named
+    guard let plugin = SwiftFlutterCallkitIncomingPlugin.sharedInstance else {
+      let uuid = UUID(uuidString: id) ?? UUID()
+      let update = CXCallUpdate()
+      update.localizedCallerName = caller
+      fallbackProvider.reportNewIncomingCall(with: uuid, update: update) { _ in
+        self.fallbackProvider.reportCall(with: uuid, endedAt: nil, reason: .failed)
+        completion()
+      }
+      return
+    }
+    let call = flutter_callkit_incoming.Data(id: id, nameCaller: caller, handle: caller, type: 0)
+    call.appName = "الملعب"
+    call.avatar = (p["avatar"] as? String) ?? ""
+    call.duration = 45000
+    call.extra = ["callerId": (p["callerId"] as? String) ?? "", "conversationId": (p["conversationId"] as? String) ?? ""] as NSDictionary
+    call.handleType = "generic"
+    call.supportsVideo = false
+    call.maximumCallGroups = 1
+    call.maximumCallsPerCallGroup = 1
+    call.supportsDTMF = false
+    call.supportsHolding = false
+    call.supportsGrouping = false
+    call.supportsUngrouping = false
+    call.includesCallsInRecents = true
+    call.configureAudioSession = true
+    call.audioSessionMode = "voiceChat"
+    call.isShowMissedCallNotification = false
+    plugin.showCallkitIncoming(call, fromPushKit: true) { completion() }
+  }
+
+  // MARK: CallKit ↔ WebRTC: the call's sound starts when CallKit hands over the audio session.
+
+  func onAccept(_ call: Call, _ action: CXAnswerCallAction) { action.fulfill() }
+  func onDecline(_ call: Call, _ action: CXEndCallAction) { action.fulfill() }
+  func onEnd(_ call: Call, _ action: CXEndCallAction) { action.fulfill() }
+  func onTimeOut(_ call: Call) {}
+  func providerDidReset() {}
+
+  func didActivateAudioSession(_ audioSession: AVAudioSession) {
+    webRTCAudio("audioSessionDidActivate:", audioSession, enabled: true)
+  }
+
+  func didDeactivateAudioSession(_ audioSession: AVAudioSession) {
+    webRTCAudio("audioSessionDidDeactivate:", audioSession, enabled: false)
+  }
+
+  /// WebRTC's RTCAudioSession, reached by name (the app doesn't link WebRTC itself).
+  private func webRTCAudio(_ selector: String, _ session: AVAudioSession, enabled: Bool) {
+    guard let type = NSClassFromString("RTCAudioSession") as? NSObject.Type,
+      let shared = type.perform(NSSelectorFromString("sharedInstance"))?.takeUnretainedValue() as? NSObject
+    else { return }
+    let sel = NSSelectorFromString(selector)
+    if shared.responds(to: sel) { shared.perform(sel, with: session) }
+    let toggle = NSSelectorFromString("setIsAudioEnabled:")
+    if shared.responds(to: toggle) { shared.setValue(enabled, forKey: "isAudioEnabled") }
   }
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
@@ -34,6 +131,13 @@ final class MalaabPush: NSObject, FlutterPlugin, UNUserNotificationCenterDelegat
   private var channel: FlutterMethodChannel?
   private var pendingToken: FlutterResult?
   private var initialHref: String?
+  private static let voipKey = "malaab.voipToken"
+
+  /// This iPhone's PushKit token changed: kept, and handed to the app.
+  static func voipTokenChanged(_ token: String) {
+    UserDefaults.standard.set(token, forKey: voipKey)
+    shared?.channel?.invokeMethod("voipToken", arguments: token)
+  }
 
   static func register(with registrar: FlutterPluginRegistrar) {
     let push = MalaabPush()
@@ -52,6 +156,8 @@ final class MalaabPush: NSObject, FlutterPlugin, UNUserNotificationCenterDelegat
     case "initialHref":
       result(initialHref)
       initialHref = nil
+    case "voipToken":
+      result(UserDefaults.standard.string(forKey: MalaabPush.voipKey))
     default:
       result(FlutterMethodNotImplemented)
     }
@@ -71,7 +177,7 @@ final class MalaabPush: NSObject, FlutterPlugin, UNUserNotificationCenterDelegat
     }
   }
 
-  func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+  func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Foundation.Data) {
     pendingToken?(deviceToken.map { String(format: "%02x", $0) }.joined())
     pendingToken = nil
   }
