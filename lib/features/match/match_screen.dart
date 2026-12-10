@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -11,6 +13,7 @@ import '../../core/theme.dart';
 import '../../data/match_detail.dart';
 import '../../data/repository.dart' show dbCode, publicUrl;
 import '../../ui/bits.dart';
+import '../../ui/celebration.dart';
 import '../../ui/fading_header.dart';
 import '../../ui/glass.dart';
 import '../../ui/icons.dart';
@@ -105,7 +108,24 @@ class _MatchScreenState extends ConsumerState<MatchScreen> {
       final result = data is Map ? data['result'] as String? : null;
       final textKey = result != null ? 'success.match_$result' : (success != null ? 'success.$success' : null);
       HapticFeedback.mediumImpact();
-      if (textKey != null && hasText(textKey)) _notice = (tone: Tone.success, text: st(textKey));
+      if (key == 'join' && mounted) {
+        // Joining is a moment of its own on the screen, not a line at the top.
+        final joined = result == null || result == 'joined';
+        unawaited(
+          showCelebration(
+            context,
+            title: switch (result) {
+              'pending' => 'أُرسل طلب انضمامك',
+              'waitlisted' || 'full' => 'أنت في قائمة الانتظار',
+              _ => 'أنت في المباراة!',
+            },
+            body: joined ? null : st(textKey ?? 'success.match_joined'),
+            big: joined,
+          ),
+        );
+      } else if (textKey != null && hasText(textKey)) {
+        _notice = (tone: Tone.success, text: st(textKey));
+      }
       await _reload();
     } catch (e) {
       HapticFeedback.heavyImpact();
@@ -220,13 +240,7 @@ class _MatchScreenState extends ConsumerState<MatchScreen> {
     } else if (page == null) {
       body = EmptyState(icon: PhFill.soccerBall, title: st('errors.match_not_found'));
     } else {
-      body = _Page(
-        page: page,
-        busy: _busy,
-        notice: _notice,
-        onRefresh: _reload,
-        onAct: _act,
-      );
+      body = _Page(page: page, busy: _busy, notice: _notice, onRefresh: _reload, onAct: _act);
     }
 
     final me = ref.watch(authProvider.select((a) => a.userId)) ?? '';
@@ -253,13 +267,7 @@ class _MatchScreenState extends ConsumerState<MatchScreen> {
 }
 
 class _Page extends ConsumerWidget {
-  const _Page({
-    required this.page,
-    required this.busy,
-    required this.notice,
-    required this.onRefresh,
-    required this.onAct,
-  });
+  const _Page({required this.page, required this.busy, required this.notice, required this.onRefresh, required this.onAct});
 
   final MatchPage page;
   final String? busy;
