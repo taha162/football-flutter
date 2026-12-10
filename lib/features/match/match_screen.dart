@@ -438,6 +438,7 @@ class _Page extends ConsumerWidget {
                       m.pricePerPlayer > 0 ? formatPrice(m.pricePerPlayer, m.currency) : st('match.free'),
                       style: TextStyle(
                         fontFamily: Fonts.score,
+                        fontFeatures: Fonts.tabular,
                         fontFamilyFallback: const [Fonts.text],
                         fontWeight: FontWeight.w700,
                         fontSize: 30,
@@ -566,7 +567,10 @@ class _Page extends ConsumerWidget {
             for (final r in pending)
               Container(
                 padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(color: c.surface2, borderRadius: BorderRadius.circular(18)),
+                decoration: ShapeDecoration(
+                  color: c.surface2,
+                  shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(18)),
+                ),
                 child: Row(
                   children: [
                     Avatar(name: r.person.name, url: publicUrl('avatars', r.person.avatarPath), size: 36),
@@ -596,7 +600,10 @@ class _Page extends ConsumerWidget {
             for (var i = 0; i < page.waitlist.length; i++)
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                decoration: BoxDecoration(color: c.surface2, borderRadius: BorderRadius.circular(14)),
+                decoration: ShapeDecoration(
+                  color: c.surface2,
+                  shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(14)),
+                ),
                 child: Row(
                   children: [
                     SizedBox(
@@ -605,6 +612,7 @@ class _Page extends ConsumerWidget {
                         '${i + 1}',
                         style: TextStyle(
                           fontFamily: Fonts.score,
+                          fontFeatures: Fonts.tabular,
                           fontFamilyFallback: const [Fonts.text],
                           fontWeight: FontWeight.w700,
                           fontSize: 18,
@@ -711,6 +719,7 @@ class _Hero extends StatelessWidget {
                       'VS',
                       style: TextStyle(
                         fontFamily: Fonts.score,
+                        fontFeatures: Fonts.tabular,
                         fontFamilyFallback: const [Fonts.text],
                         fontWeight: FontWeight.w700,
                         fontSize: 20,
@@ -734,6 +743,7 @@ class _Hero extends StatelessWidget {
                   time.first,
                   style: TextStyle(
                     fontFamily: Fonts.score,
+                    fontFeatures: Fonts.tabular,
                     fontFamilyFallback: const [Fonts.text],
                     fontWeight: FontWeight.w700,
                     fontSize: 56,
@@ -870,6 +880,7 @@ class _ResultBoard extends StatelessWidget {
                         semanticsLabel: '$home ${r.home}، $away ${r.away}',
                         style: const TextStyle(
                           fontFamily: Fonts.score,
+                          fontFeatures: Fonts.tabular,
                           fontFamilyFallback: [Fonts.text],
                           fontWeight: FontWeight.w700,
                           fontSize: 58,
@@ -1239,6 +1250,7 @@ class _ScoreRow extends StatelessWidget {
             semanticsLabel: '$label: $value',
             style: const TextStyle(
               fontFamily: Fonts.score,
+              fontFeatures: Fonts.tabular,
               fontFamilyFallback: [Fonts.text],
               fontWeight: FontWeight.w700,
               fontSize: 48,
@@ -1286,6 +1298,7 @@ class _ActionBar extends StatelessWidget {
                         m.pricePerPlayer > 0 ? formatPrice(m.pricePerPlayer, m.currency) : st('match.free'),
                         style: TextStyle(
                           fontFamily: Fonts.score,
+                          fontFeatures: Fonts.tabular,
                           fontFamilyFallback: const [Fonts.text],
                           fontWeight: FontWeight.w700,
                           fontSize: 24,

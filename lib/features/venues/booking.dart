@@ -384,6 +384,7 @@ class _BookScreenState extends ConsumerState<BookScreen> {
                                 parts.length > 1 ? parts[1] : '',
                                 style: TextStyle(
                                   fontFamily: Fonts.score,
+                                  fontFeatures: Fonts.tabular,
                                   fontFamilyFallback: const [Fonts.text],
                                   fontWeight: FontWeight.w700,
                                   fontSize: 22,
@@ -515,6 +516,7 @@ class _BookScreenState extends ConsumerState<BookScreen> {
                                       formatPrice(q.priceTotal, q.currency),
                                       style: TextStyle(
                                         fontFamily: Fonts.score,
+                                        fontFeatures: Fonts.tabular,
                                         fontFamilyFallback: const [Fonts.text],
                                         fontSize: 26,
                                         fontWeight: FontWeight.w700,
@@ -531,7 +533,10 @@ class _BookScreenState extends ConsumerState<BookScreen> {
                                     const SizedBox(height: 6),
                                     Container(
                                       padding: const EdgeInsets.all(10),
-                                      decoration: BoxDecoration(color: c.surface2, borderRadius: BorderRadius.circular(12)),
+                                      decoration: ShapeDecoration(
+                                        color: c.surface2,
+                                        shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(12)),
+                                      ),
                                       child: Column(
                                         crossAxisAlignment: CrossAxisAlignment.start,
                                         children: [

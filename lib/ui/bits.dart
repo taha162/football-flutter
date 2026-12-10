@@ -71,10 +71,12 @@ class Panel extends StatelessWidget {
     }
     return Container(
       padding: padding,
-      decoration: BoxDecoration(
+      decoration: ShapeDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: c.line),
+        shape: RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.circular(22),
+          side: BorderSide(color: c.line),
+        ),
       ),
       child: column,
     );
@@ -274,7 +276,10 @@ class SheetOption extends StatelessWidget {
         child: Container(
           constraints: const BoxConstraints(minHeight: 56),
           padding: const EdgeInsets.symmetric(horizontal: 12),
-          decoration: BoxDecoration(color: selected ? c.accent.withValues(alpha: 0.15) : Colors.transparent, borderRadius: BorderRadius.circular(16)),
+          decoration: ShapeDecoration(
+            color: selected ? c.accent.withValues(alpha: 0.15) : Colors.transparent,
+            shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(16)),
+          ),
           child: Row(
             children: [
               Icon(icon, size: 22, color: c.accentText),

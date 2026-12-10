@@ -35,7 +35,7 @@ class T extends StatelessWidget {
 
 /// Something to press: it sinks a little under the finger and springs back.
 class Tap extends StatefulWidget {
-  const Tap({super.key, required this.child, this.onTap, this.depth = 0.96, this.label, this.haptic = false});
+  const Tap({super.key, required this.child, this.onTap, this.depth = 0.97, this.label, this.haptic = false});
 
   final Widget child;
   final VoidCallback? onTap;
@@ -73,8 +73,8 @@ class _TapState extends State<Tap> {
               },
         child: AnimatedScale(
           scale: _down && !reduce ? widget.depth : 1,
-          duration: Duration(milliseconds: _down ? 90 : 220),
-          curve: _down ? Curves.easeOut : Curves.elasticOut,
+          duration: Duration(milliseconds: _down ? 100 : 200),
+          curve: Motion.easeOut,
           child: widget.child,
         ),
       ),
@@ -145,10 +145,12 @@ class Notice extends StatelessWidget {
       liveRegion: true,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: BoxDecoration(
+        decoration: ShapeDecoration(
           color: color.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: color.withValues(alpha: 0.35)),
+          shape: RoundedSuperellipseBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(color: color.withValues(alpha: 0.35)),
+          ),
         ),
         child: T(text, color: color, weight: FontWeight.w600, size: 14),
       ),
@@ -220,7 +222,10 @@ class _SkeletonState extends State<Skeleton> with SingleTickerProviderStateMixin
       child: Container(
         width: widget.width,
         height: widget.height,
-        decoration: BoxDecoration(color: c.surface3, borderRadius: BorderRadius.circular(widget.radius)),
+        decoration: ShapeDecoration(
+          color: c.surface3,
+          shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(widget.radius)),
+        ),
       ),
     );
   }
@@ -293,7 +298,10 @@ class EmptyState extends StatelessWidget {
           Container(
             width: 72,
             height: 72,
-            decoration: BoxDecoration(color: c.accent.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(24)),
+            decoration: ShapeDecoration(
+              color: c.accent.withValues(alpha: 0.2),
+              shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(24)),
+            ),
             child: Icon(icon, size: 36, color: c.accentText),
           ),
           const SizedBox(height: 14),

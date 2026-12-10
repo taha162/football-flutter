@@ -615,7 +615,7 @@ class ChatComposer extends StatelessWidget {
                   weight: FontWeight.w600,
                 ),
                 const SizedBox(height: 6),
-                ClipRRect(
+                ClipRSuperellipse(
                   borderRadius: BorderRadius.circular(3),
                   child: LinearProgressIndicator(value: progress, minHeight: 5, backgroundColor: c.line, color: c.accentText),
                 ),
@@ -731,7 +731,10 @@ class ChatComposer extends StatelessWidget {
                         Container(
                           width: 3,
                           height: 34,
-                          decoration: BoxDecoration(color: c.accent, borderRadius: BorderRadius.circular(2)),
+                          decoration: ShapeDecoration(
+                            color: c.accent,
+                            shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(2)),
+                          ),
                         ),
                         const SizedBox(width: 10),
                         Expanded(
@@ -789,7 +792,7 @@ class ChatBubble extends StatelessWidget {
         children: [
           GestureDetector(
             onTap: m.imageUrl == null ? null : () => openImage(context, m.fullUrl ?? m.imageUrl!),
-            child: ClipRRect(
+            child: ClipRSuperellipse(
               borderRadius: BorderRadius.circular(16),
               child: m.imageUrl == null
                   ? Container(

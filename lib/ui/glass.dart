@@ -295,7 +295,10 @@ Future<R?> showGlassSheet<R>(BuildContext context, {required Widget Function(Bui
               margin: const EdgeInsets.only(top: 10, bottom: 12),
               width: 40,
               height: 5,
-              decoration: BoxDecoration(color: context.colors.faint.withValues(alpha: 0.5), borderRadius: BorderRadius.circular(3)),
+              decoration: ShapeDecoration(
+                color: context.colors.faint.withValues(alpha: 0.5),
+                shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(3)),
+              ),
             ),
           ),
           Flexible(child: builder(context)),
@@ -341,7 +344,7 @@ Future<int?> showGlassAlert(
     transitionDuration: const Duration(milliseconds: 260),
     pageBuilder: (context, _, _) => _GlassAlert(title: title, message: message, actions: actions, field: field, placeholder: placeholder),
     transitionBuilder: (context, anim, _, child) {
-      final curve = CurvedAnimation(parent: anim, curve: Curves.easeOutBack, reverseCurve: Curves.easeIn);
+      final curve = CurvedAnimation(parent: anim, curve: Motion.easeOut, reverseCurve: Curves.easeIn);
       return FadeTransition(
         opacity: CurvedAnimation(parent: anim, curve: Curves.easeOut),
         child: ScaleTransition(scale: Tween(begin: 1.12, end: 1.0).animate(curve), child: child),
@@ -581,7 +584,10 @@ Future<int?> showGlassOptions(BuildContext context, {String? title, required Lis
                   child: Container(
                     constraints: const BoxConstraints(minHeight: 52),
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    decoration: BoxDecoration(color: i == checked ? c.accent.withValues(alpha: 0.22) : null, borderRadius: BorderRadius.circular(16)),
+                    decoration: ShapeDecoration(
+                      color: i == checked ? c.accent.withValues(alpha: 0.22) : null,
+                      shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(16)),
+                    ),
                     child: Row(
                       children: [
                         if (options[i].icon != null) ...[

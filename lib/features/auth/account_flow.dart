@@ -393,6 +393,7 @@ class CodeField extends StatelessWidget {
         onSubmitted: (_) => onDone?.call(),
         style: TextStyle(
           fontFamily: Fonts.score,
+          fontFeatures: Fonts.tabular,
           fontFamilyFallback: const [Fonts.text],
           fontSize: 30,
           letterSpacing: 8,
@@ -507,6 +508,7 @@ class _VerifyWhatsappScreenState extends ConsumerState<VerifyWhatsappScreen> {
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontFamily: Fonts.score,
+                        fontFeatures: Fonts.tabular,
                         fontFamilyFallback: const [Fonts.text],
                         fontSize: 38,
                         letterSpacing: 4,

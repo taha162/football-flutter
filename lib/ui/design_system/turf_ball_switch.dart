@@ -67,7 +67,7 @@ class TurfBallSwitch extends StatelessWidget {
                             ),
                           ],
                         ),
-                        child: ClipRRect(
+                        child: ClipRSuperellipse(
                           borderRadius: BorderRadius.circular(height / 2),
                           child: CustomPaint(painter: TurfPainter(reveal: t.clamp(0.0, 1.0))),
                         ),

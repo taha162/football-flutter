@@ -114,7 +114,7 @@ class TournamentCard extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 8),
-                  ClipRRect(
+                  ClipRSuperellipse(
                     borderRadius: BorderRadius.circular(3),
                     child: LinearProgressIndicator(
                       value: (t.approved / math.max(1, t.capacity)).clamp(0, 1).toDouble(),
@@ -240,8 +240,14 @@ class StandingsTable extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final rows = computeStandings(teamIds, fixtures.map((f) => f.result).toList(), rules: rules, order: order);
-    TextStyle cell([double size = 16]) =>
-        TextStyle(fontFamily: Fonts.score, fontFamilyFallback: const [Fonts.text], fontSize: size, fontWeight: FontWeight.w700, color: c.ink);
+    TextStyle cell([double size = 16]) => TextStyle(
+      fontFamily: Fonts.score,
+      fontFeatures: Fonts.tabular,
+      fontFamilyFallback: const [Fonts.text],
+      fontSize: size,
+      fontWeight: FontWeight.w700,
+      color: c.ink,
+    );
     Widget num(String v, [double size = 16]) => SizedBox(
       width: 32,
       child: Text(v, textAlign: TextAlign.center, style: cell(size)),
@@ -387,14 +393,23 @@ class FixtureList extends StatelessWidget {
                           Container(
                             constraints: const BoxConstraints(minWidth: 76),
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                            decoration: BoxDecoration(color: done ? const Color(0xFF0F3A1F) : c.surface3, borderRadius: BorderRadius.circular(12)),
+                            decoration: ShapeDecoration(
+                              color: done ? const Color(0xFF0F3A1F) : c.surface3,
+                              shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(12)),
+                            ),
                             child: Column(
                               children: [
                                 Directionality(
                                   textDirection: TextDirection.ltr,
                                   child: Text(
                                     f.homeScore != null && f.awayScore != null ? '${f.homeScore} – ${f.awayScore}' : 'VS',
-                                    style: TextStyle(fontFamily: Fonts.score, fontSize: 22, fontWeight: FontWeight.w700, color: done ? Colors.white : c.muted),
+                                    style: TextStyle(
+                                      fontFamily: Fonts.score,
+                                      fontFeatures: Fonts.tabular,
+                                      fontSize: 22,
+                                      fontWeight: FontWeight.w700,
+                                      color: done ? Colors.white : c.muted,
+                                    ),
                                   ),
                                 ),
                                 if (f.homePens != null)
@@ -528,7 +543,7 @@ class _ScoreSheetState extends State<_ScoreSheet> {
     keyboardType: TextInputType.number,
     formatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(2)],
     ltr: true,
-    style: big ? TextStyle(fontFamily: Fonts.score, fontSize: 26, fontWeight: FontWeight.w700, color: context.colors.ink) : null,
+    style: big ? TextStyle(fontFamily: Fonts.score, fontFeatures: Fonts.tabular, fontSize: 26, fontWeight: FontWeight.w700, color: context.colors.ink) : null,
   );
 
   @override

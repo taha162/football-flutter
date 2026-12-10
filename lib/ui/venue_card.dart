@@ -25,7 +25,7 @@ class VenueTile extends StatelessWidget {
     return Tap(
       onTap: onTap,
       label: venue.name,
-      child: ClipRRect(
+      child: ClipRSuperellipse(
         borderRadius: BorderRadius.circular(26),
         child: Stack(
           fit: StackFit.expand,

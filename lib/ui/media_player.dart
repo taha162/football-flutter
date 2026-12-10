@@ -105,7 +105,7 @@ class _VoiceNoteState extends State<VoiceNote> {
                 Semantics(
                   label: 'موضع التشغيل',
                   value: '${(share * 100).round()}٪',
-                  child: ClipRRect(
+                  child: ClipRSuperellipse(
                     borderRadius: BorderRadius.circular(2),
                     child: LinearProgressIndicator(value: share, minHeight: 4, backgroundColor: c.line, color: c.accentText),
                   ),
@@ -142,7 +142,7 @@ class VideoThumb extends StatelessWidget {
       excludeSemantics: true,
       child: Tap(
         onTap: () => openVideo(context, url),
-        child: ClipRRect(
+        child: ClipRSuperellipse(
           borderRadius: BorderRadius.circular(14),
           child: SizedBox(
             width: 220,

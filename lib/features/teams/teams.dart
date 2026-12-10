@@ -56,7 +56,7 @@ class TeamLogo extends StatelessWidget {
     final letters = name.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).take(2).map((w) => w.characters.first).join();
     final radius = BorderRadius.circular(size * 0.3);
     if (url != null) {
-      return ClipRRect(
+      return ClipRSuperellipse(
         borderRadius: radius,
         child: CachedNetworkImage(imageUrl: url, width: size, height: size, fit: BoxFit.cover, memCacheWidth: (size * 3).round()),
       );
@@ -652,6 +652,7 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
                                               '${m.result!['home_score']}–${m.result!['away_score']}',
                                               style: TextStyle(
                                                 fontFamily: Fonts.score,
+                                                fontFeatures: Fonts.tabular,
                                                 fontFamilyFallback: const [Fonts.text],
                                                 fontSize: 18,
                                                 fontWeight: FontWeight.w700,
@@ -738,6 +739,7 @@ class _Stat extends StatelessWidget {
             '$value',
             style: TextStyle(
               fontFamily: Fonts.score,
+              fontFeatures: Fonts.tabular,
               fontFamilyFallback: const [Fonts.text],
               fontSize: 30,
               height: 1.2,

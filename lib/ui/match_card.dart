@@ -64,7 +64,7 @@ class FillBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
+    return ClipRSuperellipse(
       borderRadius: BorderRadius.circular(3),
       child: LinearProgressIndicator(value: seats == 0 ? 0 : taken / seats, minHeight: 6, color: color, backgroundColor: context.colors.surface3),
     );
@@ -142,6 +142,7 @@ class MatchTicketCard extends StatelessWidget {
                       d.day,
                       style: TextStyle(
                         fontFamily: Fonts.score,
+                        fontFeatures: Fonts.tabular,
                         fontFamilyFallback: const [Fonts.text],
                         fontWeight: FontWeight.w700,
                         color: c.accent,
@@ -265,6 +266,7 @@ class MatchTicketSmall extends StatelessWidget {
                     d.day,
                     style: TextStyle(
                       fontFamily: Fonts.score,
+                      fontFeatures: Fonts.tabular,
                       fontFamilyFallback: const [Fonts.text],
                       fontWeight: FontWeight.w700,
                       color: c.accent,

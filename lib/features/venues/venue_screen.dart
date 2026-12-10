@@ -154,6 +154,7 @@ class _Page extends StatelessWidget {
                           st('venuePage.perHour', {'price': formatPrice(f.price, v.currency)}),
                           style: TextStyle(
                             fontFamily: Fonts.score,
+                            fontFeatures: Fonts.tabular,
                             fontFamilyFallback: const [Fonts.text],
                             fontWeight: FontWeight.w700,
                             fontSize: 22,
@@ -505,6 +506,7 @@ class _BookBar extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontFamily: Fonts.score,
+                            fontFeatures: Fonts.tabular,
                             fontFamilyFallback: const [Fonts.text],
                             fontWeight: FontWeight.w700,
                             fontSize: 20,

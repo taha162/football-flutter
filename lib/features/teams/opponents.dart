@@ -299,7 +299,10 @@ class _OpponentsScreenState extends ConsumerState<OpponentsScreen> {
                               height: 20,
                               padding: const EdgeInsets.symmetric(horizontal: 5),
                               alignment: Alignment.center,
-                              decoration: BoxDecoration(color: _tab == x ? c.accent : c.surface3, borderRadius: BorderRadius.circular(10)),
+                              decoration: ShapeDecoration(
+                                color: _tab == x ? c.accent : c.surface3,
+                                shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(10)),
+                              ),
                               child: T('${counts[x]}', size: 11, weight: FontWeight.w700, color: _tab == x ? c.accentInk : c.muted),
                             ),
                           ],

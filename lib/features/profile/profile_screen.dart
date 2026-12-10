@@ -363,6 +363,7 @@ class _PlayerCard extends ConsumerWidget {
                                       n.$1 == null ? '–' : '${n.$1}',
                                       style: const TextStyle(
                                         fontFamily: Fonts.score,
+                                        fontFeatures: Fonts.tabular,
                                         fontFamilyFallback: [Fonts.text],
                                         fontSize: 30,
                                         height: 1.2,
@@ -424,7 +425,10 @@ class _Group extends StatelessWidget {
                     Container(
                       width: 34,
                       height: 34,
-                      decoration: BoxDecoration(color: c.accent.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(11)),
+                      decoration: ShapeDecoration(
+                        color: c.accent.withValues(alpha: 0.18),
+                        shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(11)),
+                      ),
                       child: Icon(items[i].icon, size: 19, color: c.accentText),
                     ),
                     const SizedBox(width: 14),
@@ -435,7 +439,10 @@ class _Group extends StatelessWidget {
                         height: 22,
                         padding: const EdgeInsets.symmetric(horizontal: 6),
                         alignment: Alignment.center,
-                        decoration: BoxDecoration(color: c.danger, borderRadius: BorderRadius.circular(11)),
+                        decoration: ShapeDecoration(
+                          color: c.danger,
+                          shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(11)),
+                        ),
                         child: T(items[i].count > 99 ? '99+' : '${items[i].count}', size: 12, weight: FontWeight.w700, color: Colors.white),
                       ),
                     const SizedBox(width: 6),
