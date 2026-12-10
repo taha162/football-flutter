@@ -15,8 +15,8 @@ class TurfBallSwitch extends StatelessWidget {
   final bool value;
   final ValueChanged<bool>? onChanged;
 
-  // The iPhone switch's own size.
-  static const width = 51.0, height = 31.0;
+  // The iPhone switch's own size (iOS 26: wider and lower than before).
+  static const width = 63.0, height = 28.0;
 
   @override
   Widget build(BuildContext context) {
@@ -67,7 +67,8 @@ class TurfBallSwitch extends StatelessWidget {
                             ),
                           ],
                         ),
-                        child: ClipRSuperellipse(
+                        // A true capsule, as the iPhone's track.
+                        child: ClipRRect(
                           borderRadius: BorderRadius.circular(height / 2),
                           child: CustomPaint(painter: TurfPainter(reveal: t.clamp(0.0, 1.0))),
                         ),
