@@ -375,7 +375,7 @@ class _GroupInfoScreenState extends ConsumerState<GroupInfoScreen> {
           children: [
             Tap(
               label: 'عرض صورة المجموعة',
-              onTap: photo == null ? null : () => openImage(context, photo),
+              onTap: photo == null ? null : () => openPhoto(context, photo),
               child: Container(
                 width: 110,
                 height: 110,

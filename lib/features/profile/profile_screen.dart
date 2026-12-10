@@ -80,7 +80,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       ),
     );
     if (!mounted || choice == null) return;
-    if (choice == 'view') return openImage(context, photo!);
+    if (choice == 'view') return openPhoto(context, photo!);
     final source = choice as ImageSource;
     setState(() => _error = null);
     // The same checks as the site's (/api/app/avatar): a picture made small on the phone first.

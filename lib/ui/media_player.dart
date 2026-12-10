@@ -384,6 +384,43 @@ class _VideoScreenState extends State<_VideoScreen> {
   }
 }
 
+/// A profile or group photo, as it is shown (square, cropped), large over
+/// everything; no saving, for the person's privacy. Tap or swipe to close.
+void openPhoto(BuildContext context, String url) {
+  Navigator.of(context, rootNavigator: true).push(
+    PageRouteBuilder<void>(
+      opaque: false,
+      barrierColor: Colors.black,
+      pageBuilder: (context, _, _) => GestureDetector(
+        onTap: () => Navigator.of(context).pop(),
+        onVerticalDragEnd: (d) {
+          if ((d.primaryVelocity ?? 0).abs() > 300) Navigator.of(context).pop();
+        },
+        child: Stack(
+          children: [
+            Center(
+              child: AspectRatio(
+                aspectRatio: 1,
+                child: CachedNetworkImage(imageUrl: url, fit: BoxFit.cover),
+              ),
+            ),
+            SafeArea(
+              child: Align(
+                alignment: AlignmentDirectional.topStart,
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: GlassIconButton(icon: PhBold.x, label: 'إغلاق', onDark: true, onTap: () => Navigator.of(context).pop()),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+      transitionsBuilder: (_, anim, _, child) => FadeTransition(opacity: anim, child: child),
+    ),
+  );
+}
+
 /// A picture, whole, over everything: pinch to zoom, tap or swipe to close.
 void openImage(BuildContext context, String url, {FreshUrl? fresh, bool saveable = true}) {
   Navigator.of(context, rootNavigator: true).push(
