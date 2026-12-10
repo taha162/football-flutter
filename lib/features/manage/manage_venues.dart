@@ -83,7 +83,7 @@ class _ManageVenuesScreenState extends ConsumerState<ManageVenuesScreen> {
             else if (rows.isEmpty)
               SliverFillRemaining(
                 hasScrollBody: false,
-                child: EmptyState(icon: PhFill.mapPinArea, title: st('venueDashboard.empty')),
+                child: EmptyState(icon: PhFill.court, title: st('venueDashboard.empty')),
               )
             else
               SliverPadding(

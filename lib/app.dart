@@ -277,7 +277,7 @@ class _Tabs extends ConsumerWidget {
   static const _items = [
     TabItem(label: 'الرئيسية', icon: PhRegular.house, activeIcon: PhFill.house),
     TabItem(label: 'المباريات', icon: PhRegular.soccerBall, activeIcon: PhFill.soccerBall),
-    TabItem(label: 'الملاعب', icon: PhRegular.mapPinArea, activeIcon: PhFill.mapPinArea),
+    TabItem(label: 'الملاعب', icon: PhRegular.court, activeIcon: PhFill.court),
     TabItem(label: 'الرسائل', icon: PhRegular.chatsCircle, activeIcon: PhFill.chatsCircle),
     TabItem(label: 'حسابي', icon: PhRegular.userCircle, activeIcon: PhFill.userCircle),
   ];

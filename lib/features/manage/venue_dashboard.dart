@@ -152,7 +152,7 @@ class _ManageVenueScreenState extends ConsumerState<ManageVenueScreen> {
           runSpacing: 8,
           children: [
             Tag(data.role != null ? st('venueDashboard.role.${data.role}') : st('venueDashboard.role.platform'), tone: c.accentText),
-            SmallButton(icon: PhFill.mapPinArea, label: st('venueDashboard.viewPublic'), onTap: () => context.push('/venue/${v.id}')),
+            SmallButton(icon: PhFill.court, label: st('venueDashboard.viewPublic'), onTap: () => context.push('/venue/${v.id}')),
           ],
         ),
         if (moderating) Notice(st('venueDashboard.platformNote'), tone: Tone.info),

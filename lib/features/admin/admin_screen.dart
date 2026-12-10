@@ -881,7 +881,7 @@ class _VenuesState extends State<_Venues> {
       ),
       if (_error != null) Notice(_error!),
       if (rows == null && _error == null) const _Loading(),
-      if (rows != null && rows.isEmpty) EmptyState(icon: PhFill.mapPinArea, title: _a('noVenues')),
+      if (rows != null && rows.isEmpty) EmptyState(icon: PhFill.court, title: _a('noVenues')),
       if (rows != null)
         for (final (i, v) in rows.indexed)
           Rise(

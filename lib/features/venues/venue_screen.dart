@@ -76,7 +76,7 @@ class VenueScreen extends ConsumerWidget {
         ),
       );
     } else if (page == null) {
-      body = const EmptyState(icon: PhFill.mapPinArea, title: 'لم نجد هذا الملعب');
+      body = const EmptyState(icon: PhFill.court, title: 'لم نجد هذا الملعب');
     } else {
       body = _Page(page: page, onRefresh: reload);
     }

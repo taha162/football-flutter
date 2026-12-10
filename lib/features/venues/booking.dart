@@ -259,7 +259,7 @@ class _BookScreenState extends ConsumerState<BookScreen> {
         title: title,
         children: [
           if (_error != null) Notice(_error!),
-          const EmptyState(icon: PhFill.mapPinArea, title: 'لم نجد هذا الملعب'),
+          const EmptyState(icon: PhFill.court, title: 'لم نجد هذا الملعب'),
         ],
       );
     }

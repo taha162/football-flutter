@@ -4,6 +4,8 @@ import 'package:flutter/widgets.dart';
 // assets/fonts/phosphor/. Only the glyphs the app uses are named here.
 
 abstract final class PhRegular {
+  /// A pitch seen from above (Phosphor's court): the venues.
+  static const court = IconData(0xee36, fontFamily: 'Phosphor');
   static const arrowClockwise = IconData(0xe036, fontFamily: 'Phosphor');
   static const arrowRight = IconData(0xe06c, fontFamily: 'Phosphor');
   static const bell = IconData(0xe0ce, fontFamily: 'Phosphor');
@@ -49,6 +51,7 @@ abstract final class PhRegular {
 }
 
 abstract final class PhFill {
+  static const court = IconData(0xee36, fontFamily: 'PhosphorFill');
   static const eye = IconData(0xe220, fontFamily: 'PhosphorFill');
   static const receipt = IconData(0xe3ec, fontFamily: 'PhosphorFill');
   static const checkCircle = IconData(0xe184, fontFamily: 'PhosphorFill');

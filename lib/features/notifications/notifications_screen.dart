@@ -41,7 +41,7 @@ IconData notificationIcon(String type) {
   if (type.startsWith('tournament')) return PhFill.trophy;
   if (type.startsWith('team') || type.startsWith('recruitment')) return PhFill.usersThree;
   if (type.startsWith('review')) return PhFill.star;
-  if (type.startsWith('venue')) return PhFill.mapPinArea;
+  if (type.startsWith('venue')) return PhFill.court;
   if (type.contains('security') || type.endsWith('_changed')) return PhFill.shieldCheck;
   if (type.startsWith('group')) return PhFill.users;
   return PhFill.soccerBall;
