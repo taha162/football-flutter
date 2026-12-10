@@ -239,7 +239,6 @@ class _BookScreenState extends ConsumerState<BookScreen> {
             color: on ? c.accent : c.surface,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: on ? c.accent : c.line, width: on ? 1.5 : 1),
-            boxShadow: on ? [BoxShadow(color: c.accent.withValues(alpha: 0.35), blurRadius: 14, offset: const Offset(0, 4), spreadRadius: -6)] : null,
           ),
           child: child,
         ),

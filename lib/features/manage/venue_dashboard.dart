@@ -1251,6 +1251,7 @@ class _StaffTab extends StatefulWidget {
 
 class _StaffTabState extends State<_StaffTab> {
   List<({String userId, String role, String name, String? avatar})>? _staff;
+  bool _failed = false;
   final _q = TextEditingController();
   List<({String id, String name})>? _found;
   String _role = 'staff';
@@ -1270,9 +1271,14 @@ class _StaffTabState extends State<_StaffTab> {
   Future<void> _load() async {
     try {
       final s = await venueStaff(widget.venueId);
-      if (mounted) setState(() => _staff = s);
+      if (mounted) {
+        setState(() {
+          _staff = s;
+          _failed = false;
+        });
+      }
     } catch (_) {
-      if (mounted) setState(() => _staff = const []);
+      if (mounted && _staff == null) setState(() => _failed = true);
     }
   }
 
@@ -1287,6 +1293,14 @@ class _StaffTabState extends State<_StaffTab> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final staff = _staff;
+    if (staff == null && _failed) {
+      return LoadFailed(
+        onRetry: () {
+          setState(() => _failed = false);
+          _load();
+        },
+      );
+    }
     if (staff == null) return const Skeleton(height: 160, radius: 22);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
