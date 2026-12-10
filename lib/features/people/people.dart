@@ -287,7 +287,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   Map<String, dynamic>? _player;
   bool _loaded = false;
   String _relation = 'none';
-  String? _seen;
   Map<String, dynamic>? _stats, _rep;
   List<({String id, String name, String role})> _teams = const [];
   List<({String id, String title, String startsAt})> _history = const [];
@@ -321,14 +320,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
             .eq('status', 'confirmed')
             .order('joined_at', ascending: false)
             .limit(15),
-        _db
-            .rpc(
-              'last_seen',
-              params: {
-                'p_user_ids': [id],
-              },
-            )
-            .then<Object?>((v) => v, onError: (_) => null),
       ]);
       final p = r[0] as Map<String, dynamic>?;
       var relation = 'none';
@@ -358,7 +349,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                 startsAt: (h['match'] as Map)['starts_at'] as String,
               ),
         ];
-        _seen = (r[5] as List? ?? const []).whereType<Map>().firstOrNull?['last_seen_at'] as String?;
       });
     } catch (e) {
       if (mounted) {
@@ -439,11 +429,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
       final me = ref.watch(authProvider.select((a) => a.userId));
       final self = p['id'] == me;
       final name = p['display_name'] as String? ?? '';
-      final seen = _seen;
-      final activeNow = seen != null && DateTime.now().difference(DateTime.parse(seen)).inSeconds < 150;
       final place = [(p['area'] as Map?)?['name_ar'], (p['city'] as Map?)?['name_ar']].whereType<String>().join('، ');
       final positions = ((p['positions'] as List?) ?? const []).whereType<String>();
-      final formats = ((p['preferred_formats'] as List?) ?? const []).whereType<String>();
       final stats = _stats;
       final rep = _rep;
       final username = p['username'] as String?;
@@ -498,12 +485,12 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                   Rise(
                     child: Container(
                       padding: const EdgeInsets.all(4),
-                      decoration: BoxDecoration(shape: BoxShape.circle, color: activeNow ? c.accent : Colors.white.withValues(alpha: 0.15)),
+                      decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: 0.15)),
                       child: Tap(
                         label: 'عرض الصورة',
                         onTap: publicUrl('avatars', p['avatar_path'] as String?) == null
                             ? null
-                            : () => openImage(context, publicUrl('avatars', p['avatar_path'] as String?)!),
+                            : () => openPhoto(context, publicUrl('avatars', p['avatar_path'] as String?)!),
                         child: Avatar(name: name, url: publicUrl('avatars', p['avatar_path'] as String?), size: 104),
                       ),
                     ),
@@ -515,7 +502,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                       textDirection: TextDirection.ltr,
                       child: T('@$username', weight: FontWeight.w600, color: c.accent),
                     ),
-                  if (seen != null) T(activeNow ? '● نشط الآن' : 'نشط ${formatDay(seen)}', size: 13, color: Colors.white.withValues(alpha: 0.7)),
                   if (place.isNotEmpty) T(place, color: Colors.white.withValues(alpha: 0.7)),
                   const SizedBox(height: 10),
                   Wrap(
@@ -525,7 +511,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                     children: [
                       for (final x in positions) Tag(st('enums.position.$x'), tone: c.accent),
                       if (p['skill_level'] is String) Tag(st('player.selfReported', {'level': st('enums.skill.${p['skill_level']}')}), onDark: true),
-                      for (final f in formats) Tag(formatLabel(f), onDark: true),
                       if (p['status'] == 'suspended') Tag(st('player.suspended'), tone: c.danger),
                     ],
                   ),
@@ -595,37 +580,35 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                             );
                           },
                         ),
-                        T(st('player.statsNote', {'verified': stats['verified_results'] ?? 0}), muted: true, size: 12),
                       ],
                     ],
                   ),
-                  const SizedBox(height: 22),
-                  Section(
-                    title: st('player.reliability'),
-                    index: 2,
-                    children: [
-                      if (rep?['visible'] == true)
-                        Panel(
-                          children: [
-                            for (final k in ['reliability', 'punctuality', 'sportsmanship', if (rep?['organization'] != null) 'organization'])
-                              _Meter(label: st('player.rating.$k'), value: rep?[k] as num?),
-                          ],
-                        )
-                      else
-                        T(st('player.notEnoughReviews', {'count': rep?['count'] ?? 0}), muted: true),
-                      if (stats != null && ((stats['attendance_marked'] as num?) ?? 0) > 0)
-                        T(
-                          st('player.attendance', {
-                            'noShows': stats['no_shows'] ?? 0,
-                            'marked': stats['attendance_marked'] ?? 0,
-                            'late': stats['late_withdrawals'] ?? 0,
-                          }),
-                          muted: true,
-                          size: 12,
-                        ),
-                      T(st('player.reliabilityNote'), muted: true, size: 12),
-                    ],
-                  ),
+                  if (rep?['visible'] == true || (stats != null && ((stats['attendance_marked'] as num?) ?? 0) > 0)) ...[
+                    const SizedBox(height: 22),
+                    Section(
+                      title: st('player.reliability'),
+                      index: 2,
+                      children: [
+                        if (rep?['visible'] == true)
+                          Panel(
+                            children: [
+                              for (final k in ['reliability', 'punctuality', 'sportsmanship', if (rep?['organization'] != null) 'organization'])
+                                _Meter(label: st('player.rating.$k'), value: rep?[k] as num?),
+                            ],
+                          )
+                        else if (stats != null && ((stats['attendance_marked'] as num?) ?? 0) > 0)
+                          T(
+                            st('player.attendance', {
+                              'noShows': stats['no_shows'] ?? 0,
+                              'marked': stats['attendance_marked'] ?? 0,
+                              'late': stats['late_withdrawals'] ?? 0,
+                            }),
+                            muted: true,
+                            size: 12,
+                          ),
+                      ],
+                    ),
+                  ],
                   if (_teams.isNotEmpty) ...[
                     const SizedBox(height: 22),
                     Section(

@@ -120,7 +120,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
           maxLength: 20,
           keyboardType: TextInputType.visiblePassword,
           autofill: const [AutofillHints.newUsername],
-          hint: 'حروف إنجليزية وأرقام و _ ، يبحث به أصدقاؤك عنك.',
+          hint: 'حروف إنجليزية وأرقام و _',
           error: _err('username'),
           formatters: [_LowerNoAt()],
         ),
@@ -133,7 +133,6 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                 keyboardType: TextInputType.phone,
                 ltr: true,
                 autofill: const [AutofillHints.telephoneNumber],
-                hint: 'ترسل منه رمزاً لتفعيل الحساب.',
                 error: _err('phone'),
               )
             : Field(
@@ -275,7 +274,6 @@ class _ForgotScreenState extends State<ForgotScreen> {
                 placeholder: '07XXXXXXXXX',
                 keyboardType: TextInputType.phone,
                 ltr: true,
-                hint: 'ترسل منه رمزاً لتختار كلمة مرور جديدة.',
                 action: TextInputAction.go,
                 onSubmitted: (_) => _submit(),
               )
@@ -285,7 +283,6 @@ class _ForgotScreenState extends State<ForgotScreen> {
                 controller: _login,
                 keyboardType: TextInputType.emailAddress,
                 ltr: true,
-                hint: 'نرسل إليه رمزاً، إن كان لحساب في «الملعب».',
                 action: TextInputAction.go,
                 onSubmitted: (_) => _submit(),
               ),
@@ -353,7 +350,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
     return FormPage(
       title: _recovery ? 'رمز استعادة كلمة المرور' : 'تأكيد بريدك',
       children: [
-        T('أرسلنا رمزاً إلى ${widget.target.email}. اكتبه هنا. إن لم تجده، تفقّد مجلد الرسائل غير المرغوب فيها.', muted: true),
+        T('أرسلنا رمزاً إلى ${widget.target.email}.', muted: true),
         if (_message != null) Notice(_message!.text, tone: _message!.tone),
         CodeField(controller: _code, onDone: _submit),
         PrimaryButton(label: 'تأكيد', busy: _busy, onPressed: _code.text.replaceAll(RegExp(r'\D'), '').length < 6 ? null : _submit),
@@ -588,7 +585,6 @@ class _NewPasswordScreenState extends ConsumerState<NewPasswordScreen> {
     return FormPage(
       title: 'كلمة مرور جديدة',
       children: [
-        const T('اختر كلمة مرور جديدة لحسابك.', muted: true),
         if (_error != null) Notice(_error!),
         Field(label: 'كلمة المرور الجديدة', controller: _password, password: true, autofill: const [AutofillHints.newPassword], hint: '8 أحرف على الأقل.'),
         Field(label: 'أعد كتابتها', controller: _confirm, password: true, autofill: const [AutofillHints.newPassword], action: TextInputAction.done),

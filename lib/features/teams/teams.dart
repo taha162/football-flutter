@@ -279,13 +279,7 @@ class _TeamsScreenState extends ConsumerState<TeamsScreen> {
               else if (_mine == null)
                 const Skeleton(height: 86, radius: 22)
               else if (_mine!.isEmpty)
-                Panel(
-                  gap: 4,
-                  children: [
-                    T(st('teams.noneMine'), weight: FontWeight.w700),
-                    T(st('teams.noneMineBody'), muted: true),
-                  ],
-                )
+                Panel(gap: 4, children: [T(st('teams.noneMine'), weight: FontWeight.w700)])
               else
                 for (final m in _mine!) ...[TeamTile(team: m.team, role: m.role), const SizedBox(height: 10)],
               const SizedBox(height: 22),
@@ -558,7 +552,6 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
                           ],
                         ],
                       ),
-                      T(st('teamPage.recordNote'), muted: true, size: 12),
                     ],
                   ),
                   if (page.recruitment.isNotEmpty) ...[
@@ -948,7 +941,6 @@ class _TeamFormState extends State<TeamForm> {
         Field(label: st('teamForm.description'), controller: _description, lines: 4, maxLength: 1000),
         const SizedBox(height: 16),
         T(st('teamForm.visibility'), weight: FontWeight.w600, size: 14),
-        T(st('teamForm.visibilityHint'), muted: true, size: 12),
         const SizedBox(height: 8),
         Choice<String>(
           options: [('public', st('teamForm.public')), ('private', st('teamForm.private'))],
@@ -974,7 +966,7 @@ class _TeamFormState extends State<TeamForm> {
         const SizedBox(height: 16),
         Field(
           label: st('teamForm.formation'),
-          hint: st('teamForm.formationHint'),
+
           placeholder: '2-2-1',
           controller: _formation,
           ltr: true,
@@ -1039,7 +1031,6 @@ class _NewTeamScreenState extends ConsumerState<NewTeamScreen> {
   Widget build(BuildContext context) => FormPage(
     title: st('teams.create'),
     children: [
-      T(st('teamForm.createDescription'), muted: true),
       if (_error != null) Notice(_error!),
       TeamForm(values: _v, busy: _busy, onSubmit: _create),
     ],
@@ -1311,7 +1302,6 @@ class _ManageTeamScreenState extends ConsumerState<ManageTeamScreen> {
                   ),
               ],
             ),
-            T(st('teamManage.captainNote'), muted: true, size: 12),
           ],
         ),
         Section(
@@ -1480,7 +1470,6 @@ class _ManageTeamScreenState extends ConsumerState<ManageTeamScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           T(st('teamManage.logo'), weight: FontWeight.w700),
-                          T(st('teamManage.logoHint'), muted: true, size: 12),
                           const SizedBox(height: 6),
                           Wrap(
                             spacing: 8,

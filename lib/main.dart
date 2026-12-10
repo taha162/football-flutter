@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as lg;
@@ -10,8 +11,9 @@ import 'core/texts.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  // Apple's Liquid Glass (refraction, rim light) drawn by shaders, warmed up once.
-  await lg.LiquidGlassWidgets.initialize();
+  // Apple's Liquid Glass (refraction, rim light) drawn by shaders, warmed up
+  // once on iPhone. Android draws the same glass without shaders (below).
+  await lg.LiquidGlassWidgets.initialize(enablePerformanceMonitor: false, warmUpMode: _android ? lg.GlassWarmUpMode.never : lg.GlassWarmUpMode.auto);
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   await Texts.load();
   await _start();
@@ -37,7 +39,17 @@ Future<void> _start() async {
   runApp(
     lg.LiquidGlassWidgets.wrap(
       brightnessResolver: Theme.maybeBrightnessOf,
+      // Android: frosted glass (blur, tint, rim) with no refraction shader,
+      // which costs a frame's budget on most Android phones. Same shapes and
+      // colours; iPhone keeps Apple's refraction.
+      theme: _android ? const lg.GlassThemeData.minimal() : null,
+      adaptiveQuality: _android,
+      adaptiveConfig: _android
+          ? const lg.GlassAdaptiveScopeConfig(maxQuality: lg.GlassQuality.minimal, initialQuality: lg.GlassQuality.minimal, allowStepUp: false)
+          : null,
       child: const ProviderScope(child: MalaabApp()),
     ),
   );
 }
+
+bool get _android => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;

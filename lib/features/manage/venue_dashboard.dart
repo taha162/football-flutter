@@ -160,7 +160,7 @@ class _ManageVenueScreenState extends ConsumerState<ManageVenueScreen> {
           _Alert(
             color: v.verification == 'rejected' ? c.danger : c.info,
             title: st('venuePage.verification.${v.verification}'),
-            body: v.verificationNote ?? st('venueDashboard.verificationExplain'),
+            body: v.verificationNote,
             action: canManage && (v.verification == 'unverified' || v.verification == 'rejected')
                 ? SmallButton(
                     icon: PhFill.sealCheck,
@@ -174,7 +174,7 @@ class _ManageVenueScreenState extends ConsumerState<ManageVenueScreen> {
           _Alert(
             color: c.warning,
             title: st('venueDashboard.hoursMissingTitle'),
-            body: st('venueDashboard.hoursMissingBody'),
+
             action: canManage
                 ? SmallButton(
                     icon: PhFill.clock,
@@ -188,7 +188,7 @@ class _ManageVenueScreenState extends ConsumerState<ManageVenueScreen> {
           _Alert(
             color: c.warning,
             title: st('venueDashboard.depositMissingTitle'),
-            body: st('venueDashboard.depositMissingBody', {'amount': formatPrice(data.deposit, v.currency)}),
+
             action: canManage
                 ? SmallButton(
                     icon: PhFill.money,
@@ -225,10 +225,11 @@ class _ManageVenueScreenState extends ConsumerState<ManageVenueScreen> {
 
 /// Something the venue still needs, with what to do about it.
 class _Alert extends StatelessWidget {
-  const _Alert({required this.color, required this.title, required this.body, this.action});
+  const _Alert({required this.color, required this.title, this.body, this.action});
 
   final Color color;
-  final String title, body;
+  final String title;
+  final String? body;
   final Widget? action;
 
   @override
@@ -246,7 +247,7 @@ class _Alert extends StatelessWidget {
         children: [
           T(title, weight: FontWeight.w700),
           const SizedBox(height: 4),
-          T(body, muted: true),
+          if (body != null) T(body!, muted: true),
           if (action != null) ...[const SizedBox(height: 10), action!],
         ],
       ),
@@ -655,7 +656,6 @@ class _FieldsTabState extends State<_FieldsTab> {
           Panel(
             children: [
               T(st('venueDashboard.addField'), weight: FontWeight.w700, size: 16),
-              T(st('venueDashboard.firstCourtHint'), muted: true),
               _FieldForm(key: const ValueKey('new0'), venueId: v.id, act: widget.act),
             ],
           ),
@@ -682,7 +682,6 @@ class _FieldsTabState extends State<_FieldsTab> {
               : Panel(
                   children: [
                     T(st('venueDashboard.addField'), weight: FontWeight.w700, size: 16),
-                    if (single) T(st('venueDashboard.moreCourtsHint'), muted: true),
                     _FieldForm(key: ValueKey('new${v.fields.length}'), venueId: v.id, act: widget.act),
                   ],
                 ),
@@ -853,7 +852,6 @@ class _PricingFormState extends State<_PricingForm> {
           ),
           if (_open) ...[
             const SizedBox(height: 6),
-            T(st('venueDashboard.pricingHint'), muted: true, size: 12),
             for (final (i, r) in _rules.indexed) ...[
               const SizedBox(height: 10),
               Container(
@@ -960,7 +958,6 @@ class _HoursTabState extends State<_HoursTab> {
     return Panel(
       gap: 12,
       children: [
-        T(st('venueDashboard.hoursHint'), muted: true, size: 13),
         for (final d in _week)
           Container(
             padding: EdgeInsets.only(top: d == _week.first ? 0 : 10),
@@ -1126,7 +1123,6 @@ class _ProfileTabState extends State<_ProfileTab> {
           children: [
             Panel(
               children: [
-                T(st('venueDashboard.depositHint', {'amount': formatPrice(widget.deposit, v.currency)}), muted: true, size: 13),
                 Field(label: st('venueDashboard.depositTitle'), controller: _instructions, lines: 3, maxLength: 500, keyboardType: TextInputType.multiline),
                 PrimaryButton(
                   label: st('venueDashboard.depositSave'),
@@ -1182,7 +1178,6 @@ class _ProfileTabState extends State<_ProfileTab> {
             Panel(
               children: [
                 T(st('venueDashboard.uploadPhoto'), weight: FontWeight.w700),
-                T(st('venueDashboard.photoHint'), muted: true, size: 12),
                 SwitchRow(label: st('venueDashboard.useAsCover'), value: _asCover, onChanged: (v) => setState(() => _asCover = v)),
                 Wrap(
                   spacing: 8,
@@ -1351,7 +1346,6 @@ class _StaffTabState extends State<_StaffTab> {
           ),
         ),
         const SizedBox(height: 10),
-        T(st('venueDashboard.staffRoles'), muted: true, size: 12),
         if (widget.owner) ...[
           const SizedBox(height: 14),
           Panel(
@@ -1486,7 +1480,6 @@ class _ReportsTabState extends State<_ReportsTab> {
                 ),
               ),
               T(st('venueDashboard.stat.value'), weight: FontWeight.w600),
-              T(st('venueDashboard.stat.valueHint'), muted: true, size: 12),
             ],
           ),
         ],

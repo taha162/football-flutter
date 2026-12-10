@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -11,6 +13,7 @@ import '../../core/theme.dart';
 import '../../data/match_detail.dart';
 import '../../data/repository.dart' show dbCode, publicUrl;
 import '../../ui/bits.dart';
+import '../../ui/celebration.dart';
 import '../../ui/fading_header.dart';
 import '../../ui/glass.dart';
 import '../../ui/icons.dart';
@@ -105,7 +108,24 @@ class _MatchScreenState extends ConsumerState<MatchScreen> {
       final result = data is Map ? data['result'] as String? : null;
       final textKey = result != null ? 'success.match_$result' : (success != null ? 'success.$success' : null);
       HapticFeedback.mediumImpact();
-      if (textKey != null && hasText(textKey)) _notice = (tone: Tone.success, text: st(textKey));
+      if (key == 'join' && mounted) {
+        // Joining is a moment of its own on the screen, not a line at the top.
+        final joined = result == null || result == 'joined';
+        unawaited(
+          showCelebration(
+            context,
+            title: switch (result) {
+              'pending' => 'أُرسل طلب انضمامك',
+              'waitlisted' || 'full' => 'أنت في قائمة الانتظار',
+              _ => 'أنت في المباراة!',
+            },
+            body: joined ? null : st(textKey ?? 'success.match_joined'),
+            big: joined,
+          ),
+        );
+      } else if (textKey != null && hasText(textKey)) {
+        _notice = (tone: Tone.success, text: st(textKey));
+      }
       await _reload();
     } catch (e) {
       HapticFeedback.heavyImpact();
@@ -123,10 +143,6 @@ class _MatchScreenState extends ConsumerState<MatchScreen> {
       builder: (context) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (mode != 'change' && m.pricePerPlayer > 0)
-            Padding(padding: const EdgeInsets.fromLTRB(24, 0, 24, 8), child: T(st('matchDetail.costReminder'), muted: true)),
-          if (mode == 'join' && m.openSlots == 0)
-            Padding(padding: const EdgeInsets.fromLTRB(24, 0, 24, 8), child: T(st('matchDetail.waitlistExplain'), muted: true)),
           for (final p in [if (mode != 'change') null, ...positions])
             SheetOption(
               icon: positionIcon(p),
@@ -180,6 +196,8 @@ class _MatchScreenState extends ConsumerState<MatchScreen> {
     }
   }
 
+  bool _canLeave(MatchPage page) => page.myParticipant?.status == 'confirmed' && page.match.joinableStatus && !page.match.started();
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -218,15 +236,7 @@ class _MatchScreenState extends ConsumerState<MatchScreen> {
     } else if (page == null) {
       body = EmptyState(icon: PhFill.soccerBall, title: st('errors.match_not_found'));
     } else {
-      body = _Page(
-        page: page,
-        busy: _busy,
-        notice: _notice,
-        onRefresh: _reload,
-        onAct: _act,
-        onPosition: () => _pickPosition(page, 'change'),
-        onLeave: () => _confirmLeave(page.match),
-      );
+      body = _Page(page: page, busy: _busy, notice: _notice, onRefresh: _reload, onAct: _act);
     }
 
     final me = ref.watch(authProvider.select((a) => a.userId)) ?? '';
@@ -238,28 +248,28 @@ class _MatchScreenState extends ConsumerState<MatchScreen> {
     return FadingHeaderScaffold(
       title: page?.match.title,
       body: body,
-      bottom: page == null || main == null ? null : _ActionBar(match: page.match, action: main, busy: _busy != null, onTap: (a) => _onMain(page, a)),
+      bottom: page == null || main == null
+          ? null
+          : _ActionBar(
+              action: main,
+              busy: _busy,
+              onTap: (a) => _onMain(page, a),
+              // In the match and it hasn't started: the position and leaving sit beside the chat.
+              onPosition: _canLeave(page) ? () => _pickPosition(page, 'change') : null,
+              onLeave: _canLeave(page) ? () => _confirmLeave(page.match) : null,
+            ),
     );
   }
 }
 
 class _Page extends ConsumerWidget {
-  const _Page({
-    required this.page,
-    required this.busy,
-    required this.notice,
-    required this.onRefresh,
-    required this.onAct,
-    required this.onPosition,
-    required this.onLeave,
-  });
+  const _Page({required this.page, required this.busy, required this.notice, required this.onRefresh, required this.onAct});
 
   final MatchPage page;
   final String? busy;
   final ({Tone tone, String text})? notice;
   final Future<void> Function() onRefresh;
   final Future<void> Function(String key, Future<dynamic> Function() run, [String? success]) onAct;
-  final VoidCallback onPosition, onLeave;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -278,7 +288,7 @@ class _Page extends ConsumerWidget {
     final canReview = m.status == 'completed' && (isIn || me == m.organizerId) && !page.reviewed;
     final point = m.point;
 
-    ({IconData icon, String title, String body, Color tone})? myState;
+    ({IconData icon, String title, String? body, Color tone})? myState;
     if (isIn) {
       final pos = page.myParticipant?.position;
       myState = (
@@ -288,16 +298,11 @@ class _Page extends ConsumerWidget {
         tone: c.success,
       );
     } else if (page.myParticipant?.status == 'pending') {
-      myState = (icon: PhBold.timer, title: st('matchDetail.pendingTitle'), body: st('matchDetail.pendingBody'), tone: c.info);
+      myState = (icon: PhBold.timer, title: st('matchDetail.pendingTitle'), body: null, tone: c.info);
     } else if (page.waitlistPosition != null) {
-      myState = (
-        icon: PhBold.usersThree,
-        title: st('matchDetail.waitlistTitle', {'position': page.waitlistPosition}),
-        body: st('matchDetail.waitlistBody'),
-        tone: c.warning,
-      );
+      myState = (icon: PhBold.usersThree, title: st('matchDetail.waitlistTitle', {'position': page.waitlistPosition}), body: null, tone: c.warning);
     } else if (page.invitationId != null && joinable) {
-      myState = (icon: PhBold.ticket, title: st('matchDetail.invitedTitle'), body: st('matchDetail.invitedBody'), tone: c.accentText);
+      myState = (icon: PhBold.ticket, title: st('matchDetail.invitedTitle'), body: null, tone: c.accentText);
     }
 
     final sections = <Widget>[
@@ -333,26 +338,14 @@ class _Page extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           T(myState.title, size: 16, weight: FontWeight.w700),
-                          T(myState.body, muted: true),
+                          if (myState.body != null) T(myState.body!, muted: true),
                         ],
                       ),
                     ),
                   ],
                 ),
               ),
-              if (isIn && joinable) ...[
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    SmallButton(icon: PhBold.personSimpleRun, label: st('matchDetail.yourPosition'), busy: busy == 'position', onTap: onPosition),
-                    SmallButton(icon: PhBold.signOut, label: st('matchDetail.leave'), tone: ButtonTone.danger, busy: busy == 'leave', onTap: onLeave),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                T(st('matchDetail.leaveDeadlineInfo', {'time': formatDateTime(m.leaveDeadline.toUtc().toIso8601String())}), muted: true, size: 12),
-              ],
+              if (isIn && joinable) ...[const SizedBox(height: 8)],
               if (page.invitationId != null && joinable && !isIn) ...[
                 const SizedBox(height: 10),
                 Align(
@@ -370,50 +363,41 @@ class _Page extends ConsumerWidget {
         ),
       if (page.isOrganizer) T(st('matchDetail.youOrganize'), weight: FontWeight.w600, color: c.accentText),
 
-      // The facts.
+      // The facts, in one card.
       Rise(
         index: 1,
-        child: LayoutBuilder(
-          builder: (context, box) {
-            final half = (box.maxWidth - 10) / 2;
-            return Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              children: [
-                SizedBox(
-                  width: half,
-                  child: _Fact(
-                    icon: PhFill.calendar,
-                    label: st('matchDetail.when'),
-                    value: formatDateTime(m.startsAt),
-                    sub: st('matchDetail.until', {'time': formatTime(m.endsAt)}),
-                  ),
-                ),
-                SizedBox(
-                  width: half,
-                  child: _Fact(icon: PhFill.timer, label: st('matchDetail.duration'), value: st('matchDetail.minutes', {'count': m.minutes})),
-                ),
-                _Fact(
-                  icon: PhFill.mapPin,
-                  label: st('matchDetail.where'),
-                  value: m.venueName ?? (place.isEmpty ? '—' : place),
-                  sub: [
-                    m.fieldName,
-                    if (m.venueName != null && place.isNotEmpty) place,
-                    m.locationNote,
-                  ].whereType<String>().where((s) => s.isNotEmpty).join(' · '),
-                  onTap: m.venueId == null ? null : () => context.push('/venue/${m.venueId}'),
-                ),
-                _Fact(
-                  icon: PhFill.calendarCheck,
-                  label: st('matchDetail.bookingStatus'),
-                  value: st('match.booking.${m.bookingStatus}'),
-                  sub: st('matchDetail.bookingExplain.${m.bookingStatus}'),
-                  tone: m.bookingStatus == 'confirmed' ? c.success : null,
-                ),
-              ],
-            );
-          },
+        child: _Facts(
+          rows: [
+            _FactRow(
+              icon: PhFill.calendar,
+              label: st('matchDetail.when'),
+              value: formatDateTime(m.startsAt),
+              sub: st('matchDetail.until', {'time': formatTime(m.endsAt)}),
+            ),
+            _FactRow(icon: PhFill.timer, label: st('matchDetail.duration'), value: st('matchDetail.minutes', {'count': m.minutes})),
+            _FactRow(
+              icon: PhFill.mapPin,
+              label: st('matchDetail.where'),
+              value: m.venueName ?? (place.isEmpty ? '—' : place),
+              sub: [m.fieldName, if (m.venueName != null && place.isNotEmpty) place, m.locationNote].whereType<String>().where((s) => s.isNotEmpty).join(' · '),
+              onTap: m.venueId == null ? null : () => context.push('/venue/${m.venueId}'),
+            ),
+            _FactRow(
+              icon: PhFill.calendarCheck,
+              label: st('matchDetail.bookingStatus'),
+              value: st('match.booking.${m.bookingStatus}'),
+              tone: m.bookingStatus == 'confirmed' ? c.success : null,
+              // The organizer's booking (and its deposit, once due) is in their bookings.
+              onTap: page.isOrganizer && m.bookingStatus == 'requested' ? () => context.push('/bookings') : null,
+            ),
+            if (m.pricePerPlayer > 0)
+              _FactRow(
+                icon: PhFill.money,
+                label: st('matchDetail.costTitle'),
+                value: '${formatPrice(m.pricePerPlayer, m.currency)} ${st('match.perPlayer')}',
+                sub: st('matchDetail.collector.${m.paymentCollector}'),
+              ),
+          ],
         ),
       ),
       if (point != null && (isIn || page.isOrganizer))
@@ -421,49 +405,6 @@ class _Page extends ConsumerWidget {
           alignment: AlignmentDirectional.centerStart,
           child: SmallButton(icon: PhBold.navigationArrow, label: st('matchDetail.directions'), onTap: () => openDirections(point.lat, point.lng)),
         ),
-
-      // The cost.
-      Section(
-        index: 2,
-        title: st('matchDetail.costTitle'),
-        children: [
-          Panel(
-            children: [
-              Row(
-                children: [
-                  Icon(PhFill.money, size: 24, color: c.accentText),
-                  const SizedBox(width: 10),
-                  Flexible(
-                    child: Text(
-                      m.pricePerPlayer > 0 ? formatPrice(m.pricePerPlayer, m.currency) : st('match.free'),
-                      style: TextStyle(
-                        fontFamily: Fonts.score,
-                        fontFeatures: Fonts.tabular,
-                        fontFamilyFallback: const [Fonts.text],
-                        fontWeight: FontWeight.w700,
-                        fontSize: 30,
-                        color: c.ink,
-                        height: 1.2,
-                      ),
-                    ),
-                  ),
-                  if (m.pricePerPlayer > 0) ...[const SizedBox(width: 6), T(st('match.perPlayer'), muted: true)],
-                  const Spacer(),
-                  if (m.pricePerPlayer > 0)
-                    Tag(m.costIsEstimate ? st('matchDetail.estimate') : st('matchDetail.confirmedAmount'), tone: m.costIsEstimate ? c.warning : c.success),
-                ],
-              ),
-              if (m.totalCost != null)
-                Bullet(st('matchDetail.totalCost', {'amount': formatPrice(m.totalCost!, m.currency), 'players': m.payingPlayers ?? m.totalPlayers})),
-              // Who to pay: only when there is something to pay.
-              if (m.pricePerPlayer > 0 || (m.totalCost ?? 0) > 0) Bullet(st('matchDetail.collector.${m.paymentCollector}')),
-              if (m.paymentNotes != null && m.paymentNotes!.isNotEmpty) Bullet(m.paymentNotes!),
-              Bullet(st('matchDetail.leavePolicy', {'hours': m.leaveDeadlineHours})),
-              Bullet(st('matchDetail.noOnlinePayment')),
-            ],
-          ),
-        ],
-      ),
 
       if ((m.description ?? '').isNotEmpty || (m.rules ?? '').isNotEmpty)
         Section(
@@ -626,7 +567,6 @@ class _Page extends ConsumerWidget {
                   ],
                 ),
               ),
-            T(st('roster.waitlistPolicy'), muted: true, size: 12),
           ],
         ],
       ),
@@ -797,45 +737,64 @@ class _Hero extends StatelessWidget {
   }
 }
 
-class _Fact extends StatelessWidget {
-  const _Fact({required this.icon, required this.label, required this.value, this.sub, this.onTap, this.tone});
+/// One fact of the match: an icon, what it is, its value.
+class _FactRow {
+  const _FactRow({required this.icon, required this.label, required this.value, this.sub, this.onTap, this.tone});
 
   final IconData icon;
   final String label, value;
   final String? sub;
   final VoidCallback? onTap;
   final Color? tone;
+}
+
+/// The match's facts in one card, a hairline between them.
+class _Facts extends StatelessWidget {
+  const _Facts({required this.rows});
+
+  final List<_FactRow> rows;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Tap(
-      onTap: onTap,
-      depth: 0.98,
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: c.surface,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: c.line),
+    return Container(
+      decoration: ShapeDecoration(
+        color: c.surface,
+        shape: RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.circular(22),
+          side: BorderSide(color: c.line),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(icon, size: 18, color: c.accentText),
-                const SizedBox(width: 6),
-                Expanded(child: T(label, muted: true, size: 12)),
-                if (onTap != null) Icon(PhRegular.caretLeft, size: 14, color: c.faint),
-              ],
+      ),
+      child: Column(
+        children: [
+          for (var i = 0; i < rows.length; i++) ...[
+            if (i > 0) Divider(height: 1, thickness: 1, indent: 52, color: c.line),
+            Tap(
+              onTap: rows[i].onTap,
+              depth: 0.99,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                child: Row(
+                  children: [
+                    Icon(rows[i].icon, size: 22, color: c.accentText),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          T(rows[i].label, muted: true, size: 12),
+                          T(rows[i].value, weight: FontWeight.w700, color: rows[i].tone),
+                          if (rows[i].sub != null && rows[i].sub!.isNotEmpty) T(rows[i].sub!, muted: true, size: 12),
+                        ],
+                      ),
+                    ),
+                    if (rows[i].onTap != null) Icon(PhRegular.caretLeft, size: 14, color: c.faint),
+                  ],
+                ),
+              ),
             ),
-            const SizedBox(height: 6),
-            T(value, weight: FontWeight.w700, color: tone),
-            if (sub != null && sub!.isNotEmpty) T(sub!, muted: true, size: 12),
           ],
-        ),
+        ],
       ),
     );
   }
@@ -1276,19 +1235,39 @@ class _ScoreRow extends StatelessWidget {
 }
 
 /// The main action, always at hand: the price and places on one side, the action on the other.
+/// The bar at the bottom: the main action; for a member who is in, the chat
+/// with their position and leaving beside it.
 class _ActionBar extends StatelessWidget {
-  const _ActionBar({required this.match, required this.action, required this.busy, required this.onTap});
+  const _ActionBar({required this.action, required this.busy, required this.onTap, this.onPosition, this.onLeave});
 
-  final MatchDetail match;
   final MainAction action;
-  final bool busy;
+  final String? busy;
   final ValueChanged<ActionButton> onTap;
+  final VoidCallback? onPosition, onLeave;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final m = match;
     final a = action;
+    Widget side(IconData icon, String label, VoidCallback? tap, {bool danger = false, bool working = false}) => Tap(
+      onTap: working || busy != null ? null : tap,
+      haptic: true,
+      label: label,
+      child: SizedBox(
+        width: 64,
+        height: 52,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            working
+                ? SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2.2, color: danger ? c.danger : c.ink))
+                : Icon(icon, size: 22, color: danger ? c.danger : c.ink),
+            const SizedBox(height: 2),
+            T(label, size: 11, weight: FontWeight.w600, color: danger ? c.danger : c.ink, maxLines: 1),
+          ],
+        ),
+      ),
+    );
     return SafeArea(
       top: false,
       child: Padding(
@@ -1296,47 +1275,41 @@ class _ActionBar extends StatelessWidget {
         child: LiquidGlass(
           radius: 30,
           child: Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(18, 10, 10, 10),
+            padding: const EdgeInsets.all(8),
             child: Row(
               children: [
                 Expanded(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        m.pricePerPlayer > 0 ? formatPrice(m.pricePerPlayer, m.currency) : st('match.free'),
-                        style: TextStyle(
-                          fontFamily: Fonts.score,
-                          fontFeatures: Fonts.tabular,
-                          fontFamilyFallback: const [Fonts.text],
-                          fontWeight: FontWeight.w700,
-                          fontSize: 24,
-                          height: 1.15,
-                          color: c.ink,
-                        ),
+                  child: switch (a) {
+                    ActionButton() => Tap(
+                      onTap: busy != null ? null : () => onTap(a),
+                      haptic: true,
+                      label: a.label,
+                      child: Container(
+                        height: 52,
+                        padding: const EdgeInsets.symmetric(horizontal: 18),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(color: a.ghost ? c.surface2 : c.accent, borderRadius: BorderRadius.circular(999)),
+                        child: busy != null && busy != 'position' && !(onLeave != null && busy == 'leave')
+                            ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5, color: a.ghost ? c.ink : c.accentInk))
+                            : Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (a.kind == 'chat') ...[Icon(PhFill.chatsCircle, size: 20, color: c.accentInk), const SizedBox(width: 8)],
+                                  Flexible(
+                                    child: T(a.label, size: 16, weight: FontWeight.w700, color: a.ghost ? c.ink : c.accentInk, maxLines: 1),
+                                  ),
+                                ],
+                              ),
                       ),
-                      T(m.openSlots > 0 ? st('matchDetail.spotsOpen', {'count': m.openSlots}) : st('matchDetail.noSpots'), muted: true, size: 12),
-                    ],
-                  ),
-                ),
-                switch (a) {
-                  ActionButton() => Tap(
-                    onTap: busy ? null : () => onTap(a),
-                    haptic: true,
-                    label: a.label,
-                    child: Container(
-                      height: 52,
-                      padding: const EdgeInsets.symmetric(horizontal: 22),
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(color: a.ghost ? c.surface2 : c.accent, borderRadius: BorderRadius.circular(999)),
-                      child: busy
-                          ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5, color: a.ghost ? c.ink : c.accentInk))
-                          : T(a.label, size: 16, weight: FontWeight.w700, color: a.ghost ? c.ink : c.accentInk),
                     ),
-                  ),
-                  ActionNote() => Flexible(flex: 2, child: T(a.text, muted: true, size: 13)),
-                },
+                    ActionNote() => Padding(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8), child: T(a.text, muted: true, size: 13)),
+                  },
+                ),
+                if (onPosition != null) ...[
+                  const SizedBox(width: 4),
+                  side(PhBold.personSimpleRun, st('matchDetail.yourPosition'), onPosition, working: busy == 'position'),
+                ],
+                if (onLeave != null) side(PhBold.signOut, 'مغادرة', onLeave, danger: true, working: busy == 'leave'),
               ],
             ),
           ),

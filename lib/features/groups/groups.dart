@@ -15,6 +15,7 @@ import '../../data/repository.dart' show dbCode, publicUrl;
 import '../../ui/bits.dart';
 import '../../ui/form.dart';
 import '../../ui/glass.dart';
+import '../../ui/image_editor.dart';
 import '../../ui/media_player.dart';
 import '../../ui/icons.dart';
 import '../../ui/kit.dart';
@@ -191,10 +192,9 @@ class _NewGroupScreenState extends State<NewGroupScreen> {
         if (friends == null)
           for (var i = 0; i < 5; i++) const Skeleton(height: 60, radius: 16)
         else if (friends.isEmpty) ...[
-          EmptyState(icon: PhFill.users, title: st('groups.noFriends'), body: st('groups.noFriendsBody')),
+          EmptyState(icon: PhFill.users, title: st('groups.noFriends')),
           PrimaryButton(label: st('groups.toFriends'), onPressed: () => context.pushReplacement('/friends')),
         ] else ...[
-          T(st('groups.newDescription'), muted: true),
           if (_error != null) Notice(_error!),
           Field(label: st('groups.nameLabel'), placeholder: st('groups.namePlaceholder'), controller: _name, maxLength: 60),
           T(st('groups.pickLabel'), weight: FontWeight.w600, size: 14),
@@ -295,7 +295,9 @@ class _GroupInfoScreenState extends ConsumerState<GroupInfoScreen> {
   }
 
   Future<void> _photo(ImageSource? source) async {
-    final picked = source == null ? null : await pickPicture(source, max: 800);
+    final raw = source == null ? null : await pickPicture(source, max: 800);
+    if (source != null && (raw == null || !mounted)) return;
+    final picked = raw == null ? null : await editPicture(context, raw, square: true, action: 'استخدام الصورة');
     if (source != null && (picked == null || !mounted)) return;
     setState(() => _uploading = true);
     final res = await siteUpload(
@@ -376,7 +378,7 @@ class _GroupInfoScreenState extends ConsumerState<GroupInfoScreen> {
           children: [
             Tap(
               label: 'عرض صورة المجموعة',
-              onTap: photo == null ? null : () => openImage(context, photo),
+              onTap: photo == null ? null : () => openPhoto(context, photo),
               child: Container(
                 width: 110,
                 height: 110,
@@ -443,7 +445,6 @@ class _GroupInfoScreenState extends ConsumerState<GroupInfoScreen> {
                   ),
               ],
             ),
-            if (!admin) T(st('groups.adminsOnly'), muted: true, size: 12),
           ],
         ),
         if (admin) ...[

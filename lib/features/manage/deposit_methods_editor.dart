@@ -98,7 +98,6 @@ class _DepositMethodsEditorState extends State<DepositMethodsEditor> {
     return Panel(
       children: [
         const T('طرق استلام العربون', weight: FontWeight.w800, size: 16),
-        T('تظهر لمن يحجز مع زر نسخ، ثم يرفع صورة الوصل وتصلك لتتحقق منها.', muted: true, size: 13),
         Field(label: 'رقم البطاقة (ماستركارد / كي كارد)', controller: _card, keyboardType: TextInputType.number, formatters: digits, maxLength: 24),
         Field(label: 'اسم صاحب البطاقة', controller: _holder, maxLength: 80),
         Field(label: 'رقم زين كاش', controller: _zain, keyboardType: TextInputType.phone, formatters: digits, maxLength: 15),

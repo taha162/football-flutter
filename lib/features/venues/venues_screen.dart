@@ -186,7 +186,6 @@ class _VenuesScreenState extends ConsumerState<VenuesScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Semantics(header: true, child: T(st('venues.title'), size: 30, weight: FontWeight.w700)),
-                    T(st('venues.bookDescription'), muted: true),
                     const SizedBox(height: 12),
                     TextField(
                       controller: _search,

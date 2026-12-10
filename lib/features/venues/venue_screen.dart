@@ -110,9 +110,9 @@ class _Page extends StatelessWidget {
           spacing: 6,
           runSpacing: 6,
           children: [
-            page.bookable ? Tag(st('venues.bookable'), tone: c.accentText) : Tag(st('venues.notBookableYet')),
-            if (v.verification != 'verified') Tag(st('venuePage.verification.${v.verification}'), tone: c.warning),
-            if (page.ratingAverage != null) Tag(ratingLabel(page.ratingAverage!, page.ratingCount), tone: c.success),
+            page.bookable ? Tag(st('venues.bookable')) : Tag(st('venues.notBookableYet')),
+            if (v.verification != 'verified') Tag(st('venuePage.verification.${v.verification}')),
+            if (page.ratingAverage != null) Tag(ratingLabel(page.ratingAverage!, page.ratingCount)),
             if (v.minPrice != null) Tag(st('venues.fromPrice', {'price': formatPrice(v.minPrice!, v.currency)})),
           ],
         ),
@@ -122,7 +122,11 @@ class _Page extends StatelessWidget {
           children: [
             if (lat != null && lng != null)
               Expanded(
-                child: WideButton(icon: PhFill.navigationArrow, label: st('venuePage.directions'), onTap: () => openDirections(lat, lng)),
+                child: WideButton(
+                  icon: PhFill.mapPin,
+                  label: 'الموقع على الخريطة',
+                  onTap: () => openInMaps(lat, lng, name: v.name),
+                ),
               ),
             if (lat != null && lng != null && page.staff) const SizedBox(width: 10),
             if (page.staff)
@@ -131,7 +135,6 @@ class _Page extends StatelessWidget {
               ),
           ],
         ),
-      if (!page.bookable) Notice('${st('venuePage.notBookableTitle')}: ${st('venuePage.notBookableBody')}', tone: Tone.info),
       if ((v.description ?? '').trim().isNotEmpty) T(v.description!.trim(), muted: true, size: 15),
 
       Section(
@@ -142,14 +145,14 @@ class _Page extends StatelessWidget {
           for (final f in fields)
             Panel(
               children: [
+                if (fields.length > 1) T(f.name, size: 16, weight: FontWeight.w700),
+                // The price at the start of the line, where Arabic reading begins.
                 Row(
                   children: [
-                    Expanded(child: fields.length > 1 ? T(f.name, size: 16, weight: FontWeight.w700) : const SizedBox()),
                     Flexible(
-                      flex: 2,
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
-                        alignment: AlignmentDirectional.centerEnd,
+                        alignment: AlignmentDirectional.centerStart,
                         child: Text(
                           st('venuePage.perHour', {'price': formatPrice(f.price, v.currency)}),
                           style: TextStyle(
@@ -171,8 +174,8 @@ class _Page extends StatelessWidget {
                   children: [
                     if (f.surface != null && hasText('venuePage.surface.${f.surface}')) Tag(st('venuePage.surface.${f.surface}')),
                     for (final x in f.formats) Tag(formatLabel(x)),
-                    if (f.covered) Tag(st('venuePage.covered'), tone: c.info),
-                    if (f.lights) Tag(st('venuePage.lights'), tone: c.info),
+                    if (f.covered) Tag(st('venuePage.covered')),
+                    if (f.lights) Tag(st('venuePage.lights')),
                   ],
                 ),
                 for (final r in f.rules) T(ruleLine(r, v.currency), muted: true, size: 13),
@@ -421,9 +424,10 @@ class _PhotosState extends State<_Photos> {
             ),
           ),
           if (photos.length > 1)
+            // At the top, level with the back button on the other side.
             PositionedDirectional(
               end: 16,
-              top: MediaQuery.of(context).padding.top + 14,
+              top: MediaQuery.of(context).padding.top - kToolbarHeight + 14,
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.45), borderRadius: BorderRadius.circular(999)),

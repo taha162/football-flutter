@@ -184,7 +184,6 @@ class _TournamentsScreenState extends ConsumerState<TournamentsScreen> {
       title: 'البطولات',
       gap: 12,
       children: [
-        T(st('tournament.directoryDescription'), muted: true),
         PrimaryButton(label: st('tournament.create'), onPressed: () => context.push('/tournament-new')),
         Segmented<String>(
           options: [('current', st('tournament.showCurrent')), ('past', st('tournament.showPast')), ('mine', st('tournament.mine'))],
@@ -924,7 +923,6 @@ class _TournamentScreenState extends ConsumerState<TournamentScreen> {
                           ]
                         else
                           StandingsTable(teamIds: order, fixtures: groupFixtures, names: names, rules: t.points, order: order),
-                        T(st('tournament.tiebreakNote'), muted: true, size: 12),
                       ],
                     ),
                   ],
@@ -986,7 +984,6 @@ class _TournamentScreenState extends ConsumerState<TournamentScreen> {
                                 Expanded(child: T(v, weight: FontWeight.w600)),
                               ],
                             ),
-                          if (t.entryFee != null && t.entryFee! > 0) T(st('tournament.feeNote'), muted: true, size: 12),
                         ],
                       ),
                     ],

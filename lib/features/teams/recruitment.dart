@@ -75,7 +75,6 @@ class _RecruitmentScreenState extends State<RecruitmentScreen> {
       title: st('teams.recruiting'),
       gap: 12,
       children: [
-        T(st('recruitment.description'), muted: true),
         Choice<String>(
           options: [('', st('recruitment.any')), for (final p in _positions) (p, st('enums.position.$p'))],
           selected: {_position ?? ''},

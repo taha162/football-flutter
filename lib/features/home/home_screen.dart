@@ -281,10 +281,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       ),
                       child: const Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          T('لا مباريات مفتوحة الآن في مدينتك', weight: FontWeight.w700),
-                          T('كن أول من يبدأ: أنشئ مباراة وادعُ أصدقاءك.', muted: true),
-                        ],
+                        children: [T('لا مباريات مفتوحة الآن في مدينتك', weight: FontWeight.w700)],
                       ),
                     ),
                 ],

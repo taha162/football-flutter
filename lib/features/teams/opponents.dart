@@ -246,13 +246,11 @@ class _OpponentsScreenState extends ConsumerState<OpponentsScreen> {
       title: st('opponents.title'),
       gap: 16,
       children: [
-        T(st('opponents.description'), muted: true),
         if (_notice != null) Notice(_notice!.text, tone: _notice!.tone),
         if (teams.isEmpty)
           Panel(
             children: [
               T(st('opponents.needTeamTitle'), weight: FontWeight.w700),
-              T(st('opponents.needTeamBody'), muted: true),
               Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: SmallButton(icon: PhBold.plus, label: st('opponents.createTeam'), tone: ButtonTone.accent, onTap: () => context.push('/team-new')),
@@ -318,7 +316,7 @@ class _OpponentsScreenState extends ConsumerState<OpponentsScreen> {
         ),
         if (_tab == 'open')
           if (_open.isEmpty)
-            EmptyState(icon: PhFill.sword, title: st('opponents.noOpenRequests'), body: st('opponents.noOpenRequestsBody'))
+            EmptyState(icon: PhFill.sword, title: st('opponents.noOpenRequests'))
           else
             for (final r in _open)
               Panel(

@@ -220,7 +220,7 @@ void main() {
             await tester.pump();
             await tester.tap(rules);
             await tester.pump(const Duration(milliseconds: 300));
-            expect(find.text(st('venueDashboard.pricingHint')), findsOneWidget);
+            expect(find.text(st('venueDashboard.savePricing')), findsOneWidget);
             await tester.pump(const Duration(milliseconds: 300));
           }
           await tester.drag(find.byType(Scrollable).first, const Offset(0, -3000), warnIfMissed: false);

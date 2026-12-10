@@ -270,13 +270,13 @@ class _BookScreenState extends ConsumerState<BookScreen> {
     if (!bookable) {
       return FormPage(
         title: title,
-        children: [EmptyState(icon: PhFill.calendarX, title: st('booking.notBookableTitle'), body: st('booking.notBookableBody'))],
+        children: [EmptyState(icon: PhFill.calendarX, title: st('booking.notBookableTitle'))],
       );
     }
     if ((v['hours'] as List? ?? const []).isEmpty) {
       return FormPage(
         title: title,
-        children: [EmptyState(icon: PhFill.clock, title: st('booking.noHoursTitle'), body: st('booking.noHoursBody'))],
+        children: [EmptyState(icon: PhFill.clock, title: st('booking.noHoursTitle'))],
       );
     }
     final courts = _courts;
@@ -552,7 +552,6 @@ class _BookScreenState extends ConsumerState<BookScreen> {
                                   T(st('booking.cancellationRuleDeposit', {'hours': deadline}), muted: true, size: 13),
                                 ] else ...[
                                   T(autoConfirm ? st('booking.autoConfirmNote') : st('booking.requestNote'), muted: true),
-                                  T(st('booking.paymentNote'), muted: true, size: 13),
                                   T(st('booking.cancellationRule', {'hours': deadline}), muted: true, size: 13),
                                 ],
                                 const SizedBox(height: 12),
@@ -830,7 +829,13 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> {
                       ),
                       T(formatPrice(b.price, b.currency), muted: true),
                       if (b.depositStatus != null) T(st('bookings.depositStatus.${b.depositStatus}'), muted: true, size: 13),
-                      if (awaiting && b.depositAmount != null) ...[
+                      // A match's booking: its deposit is asked for when the match fills (held until the match till then).
+                      if (awaiting &&
+                          b.depositAmount != null &&
+                          b.expiresAt != null &&
+                          DateTime.parse(b.expiresAt!).isAtSameMomentAs(DateTime.parse(b.startsAt)))
+                        const T('العربون يُطلب عند اكتمال المباراة', muted: true)
+                      else if (awaiting && b.depositAmount != null) ...[
                         const SizedBox(height: 8),
                         T(
                           '${st('bookings.awaitingTitle')} · ${st('bookings.depositAmount', {'amount': formatPrice(b.depositAmount!, b.currency)})}',

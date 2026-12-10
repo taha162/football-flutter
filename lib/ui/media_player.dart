@@ -1,6 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:video_player/video_player.dart';
 
 import '../core/audio_focus.dart';
@@ -269,7 +270,8 @@ class _VideoScreenState extends State<_VideoScreen> {
   Widget build(BuildContext context) {
     final player = _player;
     final v = player?.value ?? const VideoPlayerValue.uninitialized();
-    final total = v.duration;
+    // Some files state a length shorter than they play: never less than where it is.
+    final total = v.position > v.duration ? v.position : v.duration;
     final share = total > Duration.zero ? (v.position.inMilliseconds / total.inMilliseconds).clamp(0.0, 1.0) : 0.0;
     return Scaffold(
       backgroundColor: Colors.black,
@@ -290,6 +292,15 @@ class _VideoScreenState extends State<_VideoScreen> {
                         TextButton(
                           onPressed: _open,
                           child: const T('أعد المحاولة', color: Colors.white, weight: FontWeight.w700),
+                        ),
+                        // A format this phone's player can't decode (an older iPhone video on
+                        // some Android phones): the phone's own video app may.
+                        TextButton(
+                          onPressed: () async {
+                            final link = await widget.fresh?.call() ?? widget.url;
+                            await launchUrl(Uri.parse(link), mode: LaunchMode.externalApplication);
+                          },
+                          child: const T('فتح في مشغّل الفيديو', color: Colors.white70),
                         ),
                       ],
                     )
@@ -327,34 +338,38 @@ class _VideoScreenState extends State<_VideoScreen> {
                     alignment: Alignment.bottomCenter,
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                      child: LiquidGlass(
-                        radius: 28,
-                        backdrop: true,
-                        onDark: true,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                          child: Row(
-                            children: [
-                              IconButton(
-                                tooltip: v.isPlaying ? 'إيقاف مؤقت' : 'تشغيل',
-                                onPressed: () => v.isPlaying ? player.pause() : player.play(),
-                                icon: Icon(v.isPlaying ? PhFill.pause : PhFill.play, color: Colors.white),
-                              ),
-                              Expanded(
-                                child: Directionality(
-                                  // Time runs left to right, as on every player.
-                                  textDirection: TextDirection.ltr,
-                                  child: Slider(
-                                    value: share,
-                                    activeColor: Colors.white,
-                                    inactiveColor: Colors.white24,
-                                    onChanged: (x) => player.seekTo(total * x),
+                      // A bar of its own height: glass fills whatever room it is given.
+                      child: SizedBox(
+                        height: 56,
+                        child: LiquidGlass(
+                          radius: null,
+                          backdrop: true,
+                          onDark: true,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                            child: Row(
+                              children: [
+                                IconButton(
+                                  tooltip: v.isPlaying ? 'إيقاف مؤقت' : 'تشغيل',
+                                  onPressed: () => v.isPlaying ? player.pause() : player.play(),
+                                  icon: Icon(v.isPlaying ? PhFill.pause : PhFill.play, color: Colors.white),
+                                ),
+                                Expanded(
+                                  child: Directionality(
+                                    // Time runs left to right, as on every player.
+                                    textDirection: TextDirection.ltr,
+                                    child: Slider(
+                                      value: share,
+                                      activeColor: Colors.white,
+                                      inactiveColor: Colors.white24,
+                                      onChanged: (x) => player.seekTo(total * x),
+                                    ),
                                   ),
                                 ),
-                              ),
-                              T('${_clock(v.position)} / ${_clock(total)}', size: 12, color: Colors.white),
-                              const SizedBox(width: 6),
-                            ],
+                                T('${_clock(v.position)} / ${_clock(total)}', size: 12, color: Colors.white),
+                                const SizedBox(width: 6),
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -367,6 +382,43 @@ class _VideoScreenState extends State<_VideoScreen> {
       ),
     );
   }
+}
+
+/// A profile or group photo, as it is shown (square, cropped), large over
+/// everything; no saving, for the person's privacy. Tap or swipe to close.
+void openPhoto(BuildContext context, String url) {
+  Navigator.of(context, rootNavigator: true).push(
+    PageRouteBuilder<void>(
+      opaque: false,
+      barrierColor: Colors.black,
+      pageBuilder: (context, _, _) => GestureDetector(
+        onTap: () => Navigator.of(context).pop(),
+        onVerticalDragEnd: (d) {
+          if ((d.primaryVelocity ?? 0).abs() > 300) Navigator.of(context).pop();
+        },
+        child: Stack(
+          children: [
+            Center(
+              child: AspectRatio(
+                aspectRatio: 1,
+                child: CachedNetworkImage(imageUrl: url, fit: BoxFit.cover),
+              ),
+            ),
+            SafeArea(
+              child: Align(
+                alignment: AlignmentDirectional.topStart,
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: GlassIconButton(icon: PhBold.x, label: 'إغلاق', onDark: true, onTap: () => Navigator.of(context).pop()),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+      transitionsBuilder: (_, anim, _, child) => FadeTransition(opacity: anim, child: child),
+    ),
+  );
 }
 
 /// A picture, whole, over everything: pinch to zoom, tap or swipe to close.
