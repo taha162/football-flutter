@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import '../../core/chat_types.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -88,7 +90,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
           .from('notifications')
           .select('id, type, payload, read_at, created_at')
           .eq('user_id', me)
-          .neq('type', 'new_message')
+          .not('type', 'in', chatNotificationTypes)
           .order('created_at', ascending: false)
           .order('id', ascending: false)
           .range(page * _size, page * _size + _size);

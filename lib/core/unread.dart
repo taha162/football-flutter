@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'chat_types.dart';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
@@ -72,7 +74,7 @@ class UnreadCounts extends ChangeNotifier {
       // «new message» ones (the Messages tab counts those).
       final results = await Future.wait<dynamic>([
         db.rpc('unread_counts'),
-        db.from('notifications').select('id').eq('user_id', _userId).isFilter('read_at', null).neq('type', 'new_message').limit(100),
+        db.from('notifications').select('id').eq('user_id', _userId).isFilter('read_at', null).not('type', 'in', chatNotificationTypes).limit(100),
       ]);
       final data = results[0];
       if (_disposed || data is! Map) return;
