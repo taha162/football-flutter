@@ -139,7 +139,7 @@ struct PlayersChip: View {
 struct NoMatchView: View {
   var body: some View {
     VStack(spacing: 4) {
-      Image(systemName: "soccerball").font(.title2).foregroundColor(lime).widgetAccentable()
+      Image(systemName: "soccerball").font(.title2).foregroundColor(lime).widgetAccentable().accessibilityHidden(true)
       Text("لا مباريات قادمة").font(.subheadline.weight(.bold)).foregroundColor(.white)
       Text("اضغط للبحث عن مباراة").font(.caption2).foregroundColor(.white.opacity(0.75))
     }
@@ -185,7 +185,7 @@ struct MediumView: View {
       .frame(maxWidth: .infinity, alignment: .leading)
       // The kick-off board: time, day, countdown.
       VStack(spacing: 2) {
-        Text(match.time).font(.system(size: 26, weight: .heavy)).foregroundColor(.white)
+        Text(match.time).font(.title.weight(.heavy)).foregroundColor(.white)
           .minimumScaleFactor(0.6).lineLimit(1)
         Text(match.date).font(.caption2).foregroundColor(.white.opacity(0.85)).lineLimit(1)
           .minimumScaleFactor(0.8)
@@ -216,12 +216,12 @@ struct LockScreenView: View {
         AccessoryWidgetBackground()
         if let m = entry.match {
           VStack(spacing: 0) {
-            Image(systemName: "soccerball").font(.caption)
+            Image(systemName: "soccerball").font(.caption).accessibilityHidden(true)
             Text(m.time.components(separatedBy: " ").first ?? m.time)
-              .font(.system(size: 13, weight: .bold)).minimumScaleFactor(0.6)
+              .font(.footnote.weight(.bold)).minimumScaleFactor(0.6)
           }
         } else {
-          Image(systemName: "soccerball")
+          Image(systemName: "soccerball").accessibilityLabel("لا مباريات قادمة")
         }
       }
     default:
