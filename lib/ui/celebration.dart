@@ -20,7 +20,10 @@ Future<void> showCelebration(BuildContext context, {required String title, Strin
       barrierColor: Colors.transparent,
       transitionDuration: Duration.zero,
       reverseTransitionDuration: const Duration(milliseconds: 220),
-      pageBuilder: (_, _, _) => Material(type: MaterialType.transparency, child: _Celebration(title: title, body: body, big: big)),
+      pageBuilder: (_, _, _) => Material(
+        type: MaterialType.transparency,
+        child: _Celebration(title: title, body: body, big: big),
+      ),
       transitionsBuilder: (_, _, secondary, child) => child,
     ),
   );
