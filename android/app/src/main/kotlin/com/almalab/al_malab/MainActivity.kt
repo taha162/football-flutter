@@ -3,6 +3,8 @@ package com.almalab.al_malab
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.media.MediaMetadataRetriever
 import android.os.Build
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -11,6 +13,9 @@ import com.google.firebase.messaging.FirebaseMessaging
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.io.File
+import java.io.FileOutputStream
+import java.util.UUID
 
 /**
  * The app, and its notifications' side (the channel «malaab/push»): this
@@ -35,6 +40,33 @@ class MainActivity : FlutterActivity() {
           else -> result.notImplemented()
         }
       }
+    }
+    // A video picked to send: a still of its first half second (the video stays as it is).
+    MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "malaab/video").setMethodCallHandler { call, result ->
+      val path = call.argument<String>("path")
+      if (call.method != "prepare" || path == null) {
+        result.notImplemented()
+        return@setMethodCallHandler
+      }
+      Thread {
+        val answer = hashMapOf("path" to path)
+        val retriever = MediaMetadataRetriever()
+        try {
+          retriever.setDataSource(path)
+          val frame = retriever.getFrameAtTime(500_000, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+          if (frame != null) {
+            val scale = minOf(1f, 720f / maxOf(frame.width, frame.height))
+            val small = if (scale < 1f) Bitmap.createScaledBitmap(frame, (frame.width * scale).toInt(), (frame.height * scale).toInt(), true) else frame
+            val out = File(cacheDir, "poster-${UUID.randomUUID()}.jpg")
+            FileOutputStream(out).use { small.compress(Bitmap.CompressFormat.JPEG, 80, it) }
+            answer["poster"] = out.path
+          }
+        } catch (_: Exception) {
+        } finally {
+          try { retriever.release() } catch (_: Exception) {}
+        }
+        runOnUiThread { result.success(answer) }
+      }.start()
     }
   }
 

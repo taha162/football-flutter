@@ -14,6 +14,7 @@ import '../../data/repository.dart' show dbCode, publicUrl;
 import '../../ui/bits.dart';
 import '../../ui/form.dart';
 import '../../ui/glass.dart';
+import '../../ui/media_player.dart';
 import '../../ui/icons.dart';
 import '../../ui/kit.dart';
 import '../../ui/report.dart';
@@ -498,7 +499,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                     child: Container(
                       padding: const EdgeInsets.all(4),
                       decoration: BoxDecoration(shape: BoxShape.circle, color: activeNow ? c.accent : Colors.white.withValues(alpha: 0.15)),
-                      child: Avatar(name: name, url: publicUrl('avatars', p['avatar_path'] as String?), size: 104),
+                      child: Tap(
+                        label: 'عرض الصورة',
+                        onTap: publicUrl('avatars', p['avatar_path'] as String?) == null
+                            ? null
+                            : () => openImage(context, publicUrl('avatars', p['avatar_path'] as String?)!),
+                        child: Avatar(name: name, url: publicUrl('avatars', p['avatar_path'] as String?), size: 104),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 8),

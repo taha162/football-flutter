@@ -7,8 +7,10 @@ import 'package:al_malab/data/models.dart';
 import 'package:al_malab/features/auth/sign_in_screen.dart';
 import 'package:al_malab/ui/glass.dart';
 import 'package:al_malab/ui/glass_tab_bar.dart';
+import 'package:al_malab/ui/icons.dart';
 import 'package:al_malab/ui/layout.dart';
 import 'package:al_malab/ui/match_card.dart';
+import 'package:al_malab/ui/media_player.dart';
 import 'package:al_malab/ui/scoreboard.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -172,5 +174,29 @@ void main() {
     await tester.drag(find.byType(Scrollable).first, const Offset(0, 600));
     await tester.pumpAndSettle();
     expect(titleOpacity(), 0);
+  });
+
+  testWidgets('a picture opened full screen can be saved to the photos, or not where saving makes no sense', (tester) async {
+    for (final saveable in [true, false]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildTheme(Palette.darkPalette),
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () => openImage(context, 'https://example.invalid/p.jpg', saveable: saveable),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byIcon(PhBold.x), findsOneWidget);
+      expect(find.byIcon(PhBold.downloadSimple), saveable ? findsOneWidget : findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    }
   });
 }

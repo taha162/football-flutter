@@ -791,7 +791,7 @@ class ChatBubble extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           GestureDetector(
-            onTap: m.imageUrl == null ? null : () => openImage(context, m.fullUrl ?? m.imageUrl!),
+            onTap: m.imageUrl == null ? null : () => openImage(context, m.fullUrl ?? m.imageUrl!, fresh: () => signedFile('message-images', m.imagePath!)),
             child: ClipRSuperellipse(
               borderRadius: BorderRadius.circular(16),
               child: m.imageUrl == null
@@ -822,12 +822,16 @@ class ChatBubble extends StatelessWidget {
         ],
       );
     } else if (m.voicePath != null) {
-      content = m.voiceUrl != null ? VoiceNote(url: m.voiceUrl!, mine: mine) : _Label(icon: PhFill.microphone, text: st('messages.voice'));
+      content = m.voiceUrl != null
+          ? VoiceNote(url: m.voiceUrl!, mine: mine, fresh: () => signedFile('message-voice', m.voicePath!))
+          : _Label(icon: PhFill.microphone, text: st('messages.voice'));
     } else if (m.videoPath != null) {
       content = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          m.videoUrl != null ? VideoThumb(url: m.videoUrl!, poster: m.posterUrl) : _Label(icon: PhFill.videoCamera, text: st('messages.video')),
+          m.videoUrl != null
+              ? VideoThumb(url: m.videoUrl!, poster: m.posterUrl, fresh: () => signedFile('message-videos', m.videoPath!))
+              : _Label(icon: PhFill.videoCamera, text: st('messages.video')),
           if (m.body.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: T(m.body)),
         ],
       );

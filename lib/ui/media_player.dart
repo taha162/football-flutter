@@ -3,20 +3,64 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
+import '../core/audio_focus.dart';
+import '../core/media.dart';
 import '../core/theme.dart';
 import 'glass.dart';
 import 'icons.dart';
 import 'kit.dart';
+import 'toast.dart';
+
+/// A signed link to a private file, made again (they last an hour; a chat
+/// may stay open longer). Null when it can't be.
+typedef FreshUrl = Future<String?> Function();
+
+VideoPlayerOptions get _options => VideoPlayerOptions(mixWithOthers: callAudioActive.value);
+
+/// Opens [url] as a player, or a freshly signed link when the old one fails.
+Future<VideoPlayerController?> _openPlayer(String url, FreshUrl? fresh) async {
+  for (final attempt in [url, null]) {
+    final link = attempt ?? await fresh?.call();
+    if (link == null) return null;
+    final p = VideoPlayerController.networkUrl(Uri.parse(link), videoPlayerOptions: _options);
+    try {
+      await p.initialize().timeout(const Duration(seconds: 25));
+      return p;
+    } catch (_) {
+      await p.dispose();
+      if (fresh == null) return null;
+    }
+  }
+  return null;
+}
+
+/// Saves a chat's picture or video to the phone's photos, and says how it went.
+Future<void> _save(BuildContext context, String url, FreshUrl? fresh, {required bool video}) async {
+  HapticFeedback.selectionClick();
+  showToast(context, video ? 'جارٍ حفظ الفيديو…' : 'جارٍ حفظ الصورة…');
+  var error = await saveToPhotos(url, video: video);
+  if (error == 'save_failed' && fresh != null) {
+    final again = await fresh();
+    if (again != null) error = await saveToPhotos(again, video: video);
+  }
+  if (!context.mounted) return;
+  showToast(context, switch (error) {
+    null => video ? 'حُفظ الفيديو في الصور' : 'حُفظت الصورة في الصور',
+    'photos_denied' => 'اسمح للتطبيق بالوصول إلى الصور من الإعدادات',
+    _ => 'تعذّر الحفظ. حاول مجدداً',
+  }, tone: error == null ? Tone.success : Tone.danger);
+}
 
 String _clock(Duration d) => '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
 
 /// A voice note: play or pause, how far along, and its length. The player
 /// is made on the first tap (a long chat holds many notes).
 class VoiceNote extends StatefulWidget {
-  const VoiceNote({super.key, required this.url, this.mine = false});
+  const VoiceNote({super.key, required this.url, this.mine = false, this.fresh});
 
   final String url;
   final bool mine;
+  final FreshUrl? fresh;
 
   @override
   State<VoiceNote> createState() => _VoiceNoteState();
@@ -37,11 +81,8 @@ class _VoiceNoteState extends State<VoiceNote> {
     var p = _player;
     if (p == null) {
       setState(() => _loading = true);
-      p = VideoPlayerController.networkUrl(Uri.parse(widget.url), videoPlayerOptions: VideoPlayerOptions(mixWithOthers: false));
-      try {
-        await p.initialize();
-      } catch (_) {
-        await p.dispose();
+      p = await _openPlayer(widget.url, widget.fresh);
+      if (p == null) {
         if (mounted) {
           setState(() {
             _loading = false;
@@ -128,10 +169,11 @@ class _VoiceNoteState extends State<VoiceNote> {
 /// A video in a chat: its still with a play button of glass; a tap opens it
 /// full screen.
 class VideoThumb extends StatelessWidget {
-  const VideoThumb({super.key, required this.url, this.poster});
+  const VideoThumb({super.key, required this.url, this.poster, this.fresh});
 
   final String url;
   final String? poster;
+  final FreshUrl? fresh;
 
   @override
   Widget build(BuildContext context) {
@@ -141,7 +183,7 @@ class VideoThumb extends StatelessWidget {
       label: 'تشغيل الفيديو',
       excludeSemantics: true,
       child: Tap(
-        onTap: () => openVideo(context, url),
+        onTap: () => openVideo(context, url, fresh: fresh),
         child: ClipRSuperellipse(
           borderRadius: BorderRadius.circular(14),
           child: SizedBox(
@@ -174,11 +216,11 @@ class VideoThumb extends StatelessWidget {
 
 /// A video full screen: play, pause, the time and where it is; a tap shows
 /// or hides the controls; close with the glass button or a swipe down.
-void openVideo(BuildContext context, String url) {
+void openVideo(BuildContext context, String url, {FreshUrl? fresh}) {
   Navigator.of(context, rootNavigator: true).push(
     PageRouteBuilder<void>(
       opaque: true,
-      pageBuilder: (_, _, _) => _VideoScreen(url: url),
+      pageBuilder: (_, _, _) => _VideoScreen(url: url, fresh: fresh),
       transitionsBuilder: (_, anim, _, child) => SlideTransition(
         position: Tween(begin: const Offset(0, 1), end: Offset.zero).animate(CurvedAnimation(parent: anim, curve: Curves.easeOutCubic)),
         child: child,
@@ -188,34 +230,45 @@ void openVideo(BuildContext context, String url) {
 }
 
 class _VideoScreen extends StatefulWidget {
-  const _VideoScreen({required this.url});
+  const _VideoScreen({required this.url, this.fresh});
 
   final String url;
+  final FreshUrl? fresh;
 
   @override
   State<_VideoScreen> createState() => _VideoScreenState();
 }
 
 class _VideoScreenState extends State<_VideoScreen> {
-  late final VideoPlayerController _player = VideoPlayerController.networkUrl(Uri.parse(widget.url));
+  VideoPlayerController? _player;
   bool _controls = true, _failed = false;
 
   @override
   void initState() {
     super.initState();
-    _player.addListener(() => mounted ? setState(() {}) : null);
-    _player.initialize().then((_) => _player.play(), onError: (_) => mounted ? setState(() => _failed = true) : null);
+    _open();
+  }
+
+  Future<void> _open() async {
+    setState(() => _failed = false);
+    final p = await _openPlayer(widget.url, widget.fresh);
+    if (!mounted) return p?.dispose();
+    if (p == null) return setState(() => _failed = true);
+    p.addListener(() => mounted ? setState(() {}) : null);
+    setState(() => _player = p);
+    await p.play();
   }
 
   @override
   void dispose() {
-    _player.dispose();
+    _player?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final v = _player.value;
+    final player = _player;
+    final v = player?.value ?? const VideoPlayerValue.uninitialized();
     final total = v.duration;
     final share = total > Duration.zero ? (v.position.inMilliseconds / total.inMilliseconds).clamp(0.0, 1.0) : 0.0;
     return Scaffold(
@@ -230,9 +283,18 @@ class _VideoScreenState extends State<_VideoScreen> {
           children: [
             Center(
               child: _failed
-                  ? const T('تعذّر تشغيل الفيديو', color: Colors.white)
-                  : v.isInitialized
-                  ? AspectRatio(aspectRatio: v.aspectRatio, child: VideoPlayer(_player))
+                  ? Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const T('تعذّر تشغيل الفيديو', color: Colors.white),
+                        TextButton(
+                          onPressed: _open,
+                          child: const T('أعد المحاولة', color: Colors.white, weight: FontWeight.w700),
+                        ),
+                      ],
+                    )
+                  : v.isInitialized && player != null
+                  ? AspectRatio(aspectRatio: v.aspectRatio, child: VideoPlayer(player))
                   : const CircularProgressIndicator.adaptive(),
             ),
             if (_controls) ...[
@@ -245,7 +307,21 @@ class _VideoScreenState extends State<_VideoScreen> {
                   ),
                 ),
               ),
-              if (v.isInitialized)
+              SafeArea(
+                child: Align(
+                  alignment: AlignmentDirectional.topEnd,
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: GlassIconButton(
+                      icon: PhBold.downloadSimple,
+                      label: 'حفظ في الصور',
+                      onDark: true,
+                      onTap: () => _save(context, widget.url, widget.fresh, video: true),
+                    ),
+                  ),
+                ),
+              ),
+              if (v.isInitialized && player != null)
                 SafeArea(
                   child: Align(
                     alignment: Alignment.bottomCenter,
@@ -261,7 +337,7 @@ class _VideoScreenState extends State<_VideoScreen> {
                             children: [
                               IconButton(
                                 tooltip: v.isPlaying ? 'إيقاف مؤقت' : 'تشغيل',
-                                onPressed: () => v.isPlaying ? _player.pause() : _player.play(),
+                                onPressed: () => v.isPlaying ? player.pause() : player.play(),
                                 icon: Icon(v.isPlaying ? PhFill.pause : PhFill.play, color: Colors.white),
                               ),
                               Expanded(
@@ -272,7 +348,7 @@ class _VideoScreenState extends State<_VideoScreen> {
                                     value: share,
                                     activeColor: Colors.white,
                                     inactiveColor: Colors.white24,
-                                    onChanged: (x) => _player.seekTo(total * x),
+                                    onChanged: (x) => player.seekTo(total * x),
                                   ),
                                 ),
                               ),
@@ -294,8 +370,8 @@ class _VideoScreenState extends State<_VideoScreen> {
 }
 
 /// A picture, whole, over everything: pinch to zoom, tap or swipe to close.
-void openImage(BuildContext context, String url) {
-  Navigator.of(context).push(
+void openImage(BuildContext context, String url, {FreshUrl? fresh, bool saveable = true}) {
+  Navigator.of(context, rootNavigator: true).push(
     PageRouteBuilder<void>(
       opaque: false,
       barrierColor: Colors.black,
@@ -317,13 +393,27 @@ void openImage(BuildContext context, String url) {
             SafeArea(
               child: Align(
                 alignment: AlignmentDirectional.topStart,
-                child: IconButton(
-                  tooltip: 'إغلاق',
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(PhBold.x, color: Colors.white),
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: GlassIconButton(icon: PhBold.x, label: 'إغلاق', onDark: true, onTap: () => Navigator.of(context).pop()),
                 ),
               ),
             ),
+            if (saveable)
+              SafeArea(
+                child: Align(
+                  alignment: AlignmentDirectional.topEnd,
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: GlassIconButton(
+                      icon: PhBold.downloadSimple,
+                      label: 'حفظ في الصور',
+                      onDark: true,
+                      onTap: () => _save(context, url, fresh, video: false),
+                    ),
+                  ),
+                ),
+              ),
           ],
         ),
       ),

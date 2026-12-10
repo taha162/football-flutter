@@ -8,6 +8,8 @@
 	<string>لإرسال موقعك في محادثة عندما تطلب ذلك، ولتحديد موقع ملعبك عند إضافته.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>لتختار صورة لملفك أو لترسلها في المحادثات.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>لحفظ الصور والفيديوهات من المحادثات في صورك.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>لتلتقط صورة لملفك أو لترسلها في المحادثات.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>

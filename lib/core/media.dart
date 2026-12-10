@@ -7,6 +7,9 @@ library;
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
+import 'package:gal/gal.dart';
+
 import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
@@ -109,19 +112,77 @@ class VoiceRecorder {
 Future<SiteResult> sendVoice(String conversationId, ({XFile file, int seconds}) note) =>
     sendAttachment(conversationId, field: 'voice', file: note.file, fields: {'voice_seconds': '${note.seconds}'});
 
-/// A video picked to send: its file, type, size and length.
-typedef PickedVideo = ({XFile file, String type, int size, int? seconds});
+/// A video picked to send: its file, type, size, length and still.
+typedef PickedVideo = ({XFile file, String type, int size, int? seconds, XFile? poster});
+
+const _video = MethodChannel('malaab/video');
+
+/// Readies a picked video on the phone's native side: on iPhone it becomes an
+/// H.264 MP4 of at most 720p (an iPhone films HEVC, often HDR, which many
+/// Android phones and browsers can't play, and which is large); on both
+/// systems a still of its first second comes with it. Anything that fails
+/// leaves the video as it was, without a still.
+Future<({XFile file, String type, XFile? poster})> _prepare(XFile file, String type) async {
+  try {
+    final r = await _video.invokeMapMethod<String, dynamic>('prepare', {'path': file.path}).timeout(const Duration(minutes: 4));
+    final path = r?['path'] as String?, poster = r?['poster'] as String?;
+    final converted = path != null && path != file.path && File(path).existsSync();
+    return (
+      file: converted ? XFile(path, mimeType: 'video/mp4', name: 'video.mp4') : file,
+      type: converted ? 'video/mp4' : type,
+      poster: poster != null && File(poster).existsSync() ? XFile(poster, mimeType: 'image/jpeg', name: 'poster.jpg') : null,
+    );
+  } catch (_) {
+    return (file: file, type: type, poster: null);
+  }
+}
+
+/// Saves a picture or a video from the chat to the phone's photos. Null when
+/// saved, else why not ('photos_denied', 'save_failed').
+Future<String?> saveToPhotos(String url, {required bool video}) async {
+  File? temp;
+  try {
+    if (!await Gal.hasPermission() && !await Gal.requestPermission()) return 'photos_denied';
+    final res = await http.get(Uri.parse(url)).timeout(const Duration(minutes: 3));
+    if (res.statusCode != 200 || res.bodyBytes.isEmpty) return 'save_failed';
+    final type = res.headers['content-type'] ?? '';
+    final ext = video
+        ? (type.contains('quicktime')
+              ? 'mov'
+              : type.contains('webm')
+              ? 'webm'
+              : 'mp4')
+        : (type.contains('png')
+              ? 'png'
+              : type.contains('webp')
+              ? 'webp'
+              : 'jpg');
+    final dir = await getTemporaryDirectory();
+    temp = File('${dir.path}/malaab_${DateTime.now().millisecondsSinceEpoch}.$ext');
+    await temp.writeAsBytes(res.bodyBytes, flush: true);
+    video ? await Gal.putVideo(temp.path) : await Gal.putImage(temp.path);
+    return null;
+  } on GalException catch (e) {
+    return e.type == GalExceptionType.permissionDenied ? 'photos_denied' : 'save_failed';
+  } catch (_) {
+    return 'save_failed';
+  } finally {
+    if (temp != null) unawaited(temp.delete().catchError((_) => temp!));
+  }
+}
 
 /// A video from the gallery or the camera. Null when cancelled; an error
 /// code when the site won't take it (its kind, its size).
 Future<({PickedVideo? video, String? error})> pickVideo(ImageSource source) async {
   try {
-    final file = await ImagePicker().pickVideo(source: source, maxDuration: const Duration(minutes: 3));
-    if (file == null) return (video: null, error: null);
-    final type = (file.mimeType != null && _videoTypes.values.contains(file.mimeType))
-        ? file.mimeType!
-        : videoTypeOf(file.name.isNotEmpty ? file.name : file.path);
-    if (type == null) return (video: null, error: 'video_type_not_allowed');
+    final picked = await ImagePicker().pickVideo(source: source, maxDuration: const Duration(minutes: 3));
+    if (picked == null) return (video: null, error: null);
+    final pickedType = (picked.mimeType != null && _videoTypes.values.contains(picked.mimeType))
+        ? picked.mimeType!
+        : videoTypeOf(picked.name.isNotEmpty ? picked.name : picked.path);
+    if (pickedType == null) return (video: null, error: 'video_type_not_allowed');
+    final ready = await _prepare(picked, pickedType);
+    final (file, type) = (ready.file, ready.type);
     final size = await file.length();
     if (size > maxVideoBytes) return (video: null, error: 'video_too_large');
     int? seconds;
@@ -135,7 +196,7 @@ Future<({PickedVideo? video, String? error})> pickVideo(ImageSource source) asyn
     } finally {
       unawaited(probe.dispose());
     }
-    return (video: (file: file, type: type, size: size, seconds: seconds), error: null);
+    return (video: (file: file, type: type, size: size, seconds: seconds, poster: ready.poster), error: null);
   } catch (_) {
     return (video: null, error: null);
   }
@@ -189,6 +250,7 @@ class VideoUpload {
     return siteUpload(
       '/api/app/video',
       field: 'poster',
+      file: video.poster,
       fields: {'op': 'send', 'conversation_id': conversationId, 'video_path': path, 'body': body, 'video_seconds': ?video.seconds?.toString()},
     );
   }

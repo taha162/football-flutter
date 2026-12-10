@@ -15,6 +15,7 @@ import '../../data/repository.dart' show dbCode, publicUrl;
 import '../../ui/bits.dart';
 import '../../ui/form.dart';
 import '../../ui/glass.dart';
+import '../../ui/media_player.dart';
 import '../../ui/icons.dart';
 import '../../ui/kit.dart';
 
@@ -373,12 +374,18 @@ class _GroupInfoScreenState extends ConsumerState<GroupInfoScreen> {
       children: [
         Column(
           children: [
-            Container(
-              width: 110,
-              height: 110,
-              clipBehavior: Clip.antiAlias,
-              decoration: BoxDecoration(shape: BoxShape.circle, color: c.surface3),
-              child: photo == null ? Icon(PhFill.users, size: 52, color: c.muted) : CachedNetworkImage(imageUrl: photo, fit: BoxFit.cover, memCacheWidth: 330),
+            Tap(
+              label: 'عرض صورة المجموعة',
+              onTap: photo == null ? null : () => openImage(context, photo),
+              child: Container(
+                width: 110,
+                height: 110,
+                clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(shape: BoxShape.circle, color: c.surface3),
+                child: photo == null
+                    ? Icon(PhFill.users, size: 52, color: c.muted)
+                    : CachedNetworkImage(imageUrl: photo, fit: BoxFit.cover, memCacheWidth: 330),
+              ),
             ),
             const SizedBox(height: 10),
             T(title, size: 24, weight: FontWeight.w700, align: TextAlign.center),

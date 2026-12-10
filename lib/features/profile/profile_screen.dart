@@ -15,6 +15,7 @@ import '../../data/repository.dart';
 import '../../data/venues.dart' show cities;
 import '../../ui/bits.dart';
 import '../../ui/glass.dart';
+import '../../ui/media_player.dart';
 import '../../ui/glass_tab_bar.dart';
 import '../../ui/icons.dart';
 import '../../ui/kit.dart';
@@ -66,17 +67,21 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   String? _error;
 
   Future<void> _changePicture() async {
-    final source = await showSheet<ImageSource>(
+    final photo = publicUrl('avatars', ref.read(authProvider).profile?.avatarPath);
+    final choice = await showSheet<Object>(
       context,
       title: 'صورتك الشخصية',
       builder: (context) => Column(
         children: [
+          if (photo != null) SheetOption(icon: PhFill.eye, label: 'عرض الصورة', onTap: () => Navigator.pop(context, 'view')),
           SheetOption(icon: PhFill.image, label: 'اختر من المعرض', onTap: () => Navigator.pop(context, ImageSource.gallery)),
           SheetOption(icon: PhFill.camera, label: 'التقط صورة', onTap: () => Navigator.pop(context, ImageSource.camera)),
         ],
       ),
     );
-    if (source == null) return;
+    if (!mounted || choice == null) return;
+    if (choice == 'view') return openImage(context, photo!);
+    final source = choice as ImageSource;
     setState(() => _error = null);
     // The same checks as the site's (/api/app/avatar): a picture made small on the phone first.
     final picked = await pickPicture(source, max: 800);
