@@ -1,3 +1,4 @@
+import AVFoundation
 import Flutter
 import UIKit
 import UserNotifications
@@ -15,6 +16,9 @@ import UserNotifications
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "MalaabPush") {
       MalaabPush.register(with: registrar)
+    }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "MalaabVideo") {
+      MalaabVideo.register(with: registrar)
     }
   }
 }
@@ -97,5 +101,54 @@ final class MalaabPush: NSObject, FlutterPlugin, UNUserNotificationCenterDelegat
       channel?.invokeMethod("tap", arguments: href)
     }
     completionHandler()
+  }
+}
+
+/// A video picked to send (the channel «malaab/video»): an iPhone films HEVC,
+/// often HDR, which many Android phones and browsers can't play. It becomes
+/// an H.264 MP4 of at most 720p (smaller too), with a still of its first
+/// half second. Whatever fails leaves the original as it was.
+final class MalaabVideo: NSObject, FlutterPlugin {
+  static func register(with registrar: FlutterPluginRegistrar) {
+    let channel = FlutterMethodChannel(name: "malaab/video", binaryMessenger: registrar.messenger())
+    registrar.addMethodCallDelegate(MalaabVideo(), channel: channel)
+  }
+
+  func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    guard call.method == "prepare", let args = call.arguments as? [String: Any], let path = args["path"] as? String else {
+      result(FlutterMethodNotImplemented)
+      return
+    }
+    let asset = AVURLAsset(url: URL(fileURLWithPath: path))
+    let dir = FileManager.default.temporaryDirectory
+    let stamp = UUID().uuidString
+    var answer: [String: String] = ["path": path]
+
+    let still = AVAssetImageGenerator(asset: asset)
+    still.appliesPreferredTrackTransform = true
+    still.maximumSize = CGSize(width: 720, height: 720)
+    if let frame = try? still.copyCGImage(at: CMTime(seconds: 0.5, preferredTimescale: 600), actualTime: nil),
+       let jpeg = UIImage(cgImage: frame).jpegData(compressionQuality: 0.8) {
+      let url = dir.appendingPathComponent("poster-\(stamp).jpg")
+      if (try? jpeg.write(to: url)) != nil { answer["poster"] = url.path }
+    }
+
+    guard let export = AVAssetExportSession(asset: asset, presetName: AVAssetExportPreset1280x720) else {
+      result(answer)
+      return
+    }
+    let out = dir.appendingPathComponent("video-\(stamp).mp4")
+    export.outputURL = out
+    export.outputFileType = .mp4
+    export.shouldOptimizeForNetworkUse = true
+    let original = answer
+    export.exportAsynchronously {
+      let done = export.status == .completed
+      DispatchQueue.main.async {
+        var reply = original
+        if done { reply["path"] = out.path }
+        result(reply)
+      }
+    }
   }
 }

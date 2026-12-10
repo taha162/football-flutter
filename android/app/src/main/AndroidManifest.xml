@@ -12,7 +12,10 @@
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
     <!-- Notifications (Android 13+ asks the member). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- Saving chat pictures and videos to the gallery on Android 10 and older. -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29"/>
     <application
+        android:requestLegacyExternalStorage="true"
         android:enableOnBackInvokedCallback="true"
         android:label="الملعب"
         android:name="${applicationName}"

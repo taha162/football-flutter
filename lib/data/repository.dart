@@ -203,6 +203,9 @@ Future<Map<String, String>> _sign(String bucket, List<String> paths) async {
   }
 }
 
+/// One private file's link, signed again (a chat's links last an hour).
+Future<String?> signedFile(String bucket, String path) async => (await _sign(bucket, [path]))[path];
+
 /// The files are private: signed links for an hour, made with the member's
 /// own session (the storage rules let only the conversation's members sign
 /// them). Pictures show their small copy when there is one; videos their

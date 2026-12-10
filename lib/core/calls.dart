@@ -10,6 +10,8 @@
 /// is open; otherwise the person called gets a missed-call notification.
 library;
 
+import 'audio_focus.dart';
+
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -102,6 +104,7 @@ class CallEngine extends ChangeNotifier {
   void _set(void Function() change) {
     if (_disposed) return;
     change();
+    callAudioActive.value = phase == CallPhase.outgoing || phase == CallPhase.connecting || phase == CallPhase.active;
     notifyListeners();
   }
 

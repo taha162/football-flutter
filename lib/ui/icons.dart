@@ -49,6 +49,7 @@ abstract final class PhRegular {
 }
 
 abstract final class PhFill {
+  static const eye = IconData(0xe220, fontFamily: 'PhosphorFill');
   static const receipt = IconData(0xe3ec, fontFamily: 'PhosphorFill');
   static const checkCircle = IconData(0xe184, fontFamily: 'PhosphorFill');
   static const bell = IconData(0xe0ce, fontFamily: 'PhosphorFill');
@@ -115,6 +116,7 @@ abstract final class PhFill {
 }
 
 abstract final class PhBold {
+  static const downloadSimple = IconData(0xe20c, fontFamily: 'PhosphorBold');
   static const arrowBendUpLeft = IconData(0xe024, fontFamily: 'PhosphorBold');
   static const receipt = IconData(0xe3ec, fontFamily: 'PhosphorBold');
   static const dotsThreeVertical = IconData(0xe206, fontFamily: 'PhosphorBold');
