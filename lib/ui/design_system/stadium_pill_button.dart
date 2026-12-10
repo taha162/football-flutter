@@ -86,7 +86,7 @@ class _StadiumPillButtonState extends State<StadiumPillButton> {
       offset: const Offset(0, 6),
       spreadRadius: -10,
     );
-    if (isApple(context)) {
+    if (useGlass(context)) {
       return DecoratedBox(
         decoration: BoxDecoration(borderRadius: BorderRadius.circular(999), boxShadow: [shadow]),
         child: SizedBox(
@@ -109,7 +109,7 @@ Widget ctaBadge(BuildContext context, Widget child, {double size = 46}) {
   final c = context.colors;
   return SizedBox.square(
     dimension: size,
-    child: isApple(context)
+    child: useGlass(context)
         ? LiquidGlass(
             radius: null,
             tint: c.ctaBadge,

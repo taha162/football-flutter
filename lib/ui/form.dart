@@ -319,10 +319,9 @@ class FormPage extends StatelessWidget {
         actions: actions,
         flexibleSpace: LiquidGlass(
           radius: 0,
-          backdrop: isApple(context),
+          backdrop: true,
           shadow: false,
           rim: false,
-          opacity: isApple(context) ? null : 0.97,
           child: DecoratedBox(
             decoration: BoxDecoration(
               border: Border(bottom: BorderSide(color: c.line.withValues(alpha: 0.8), width: 0.5)),

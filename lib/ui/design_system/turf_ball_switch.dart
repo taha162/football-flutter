@@ -15,7 +15,8 @@ class TurfBallSwitch extends StatelessWidget {
   final bool value;
   final ValueChanged<bool>? onChanged;
 
-  static const width = 58.0, height = 34.0;
+  // The iPhone switch's own size.
+  static const width = 51.0, height = 31.0;
 
   @override
   Widget build(BuildContext context) {
@@ -44,10 +45,10 @@ class TurfBallSwitch extends StatelessWidget {
               duration: reduce ? Duration.zero : const Duration(milliseconds: 420),
               curve: Curves.easeOutBack,
               builder: (context, t, _) {
-                const ball = height - 6;
-                final travel = width - ball - 6;
+                const ball = height - 4;
+                final travel = width - ball - 4;
                 // On sits at the far end: the left in Arabic.
-                final x = 3 + (rtl ? travel * (1 - t) : travel * t);
+                final x = 2 + (rtl ? travel * (1 - t) : travel * t);
                 return Stack(
                   children: [
                     Positioned.fill(
@@ -74,7 +75,7 @@ class TurfBallSwitch extends StatelessWidget {
                     ),
                     Positioned(
                       left: x,
-                      top: 3,
+                      top: 2,
                       width: ball,
                       height: ball,
                       // The ball turns as it rolls (a full turn across).

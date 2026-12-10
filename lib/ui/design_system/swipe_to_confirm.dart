@@ -155,7 +155,7 @@ class _Track extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    if (isApple(context)) {
+    if (useGlass(context)) {
       return SizedBox(
         height: _SwipeToConfirmSliderState._height,
         child: LiquidGlass(radius: null, tint: c.cta, tintStrength: 0.96, child: child),

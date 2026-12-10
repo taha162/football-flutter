@@ -56,8 +56,7 @@ class FadingHeaderScaffoldScaffoldState extends State<FadingHeaderScaffold> {
                   radius: 0,
                   rim: false,
                   shadow: false,
-                  backdrop: isApple(context),
-                  opacity: isApple(context) ? null : 0.97,
+                  backdrop: true,
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       border: Border(bottom: BorderSide(color: c.line)),

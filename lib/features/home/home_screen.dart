@@ -364,7 +364,7 @@ class _Tile extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     const pad = EdgeInsets.symmetric(vertical: 14, horizontal: 6);
-    if (isApple(context)) {
+    if (useGlass(context)) {
       return LiquidGlass(
         radius: 22,
         opacity: c.dark ? 0.6 : 0.9,
@@ -624,7 +624,7 @@ class _RoundButton extends StatelessWidget {
         children: [
           SizedBox.square(
             dimension: 44,
-            child: isApple(context)
+            child: useGlass(context)
                 ? LiquidGlass(
                     radius: null,
                     child: Center(child: Icon(count > 0 ? PhFill.bell : icon, size: 22, color: c.ink)),

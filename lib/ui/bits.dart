@@ -62,7 +62,7 @@ class Panel extends StatelessWidget {
       ],
     );
     // On iPhone a pane of Liquid Glass (drawn, not blurred: cheap in a list).
-    if (isApple(context)) {
+    if (useGlass(context)) {
       return LiquidGlass(
         radius: 22,
         opacity: c.dark ? 0.62 : 0.92,

@@ -344,13 +344,16 @@ class _MalaabAppState extends ConsumerState<MalaabApp> {
         final dark = Theme.of(context).brightness == Brightness.dark;
         return MediaQuery.withClampedTextScaling(
           maxScaleFactor: 1.35,
-          child: MediaQuery(
-            data: MediaQuery.of(context).copyWith(platformBrightness: dark ? Brightness.dark : Brightness.light),
-            child: DefaultTextStyle.merge(
-              style: const TextStyle(fontFamily: Fonts.text),
-              // The call screen over every page (a call carries on as the member moves).
-              child: KeyboardHelper(
-                child: Stack(fit: StackFit.expand, children: [child!, const CallOverlay()]),
+          // One shared read of the screen for every piece of glass.
+          child: BackdropGroup(
+            child: MediaQuery(
+              data: MediaQuery.of(context).copyWith(platformBrightness: dark ? Brightness.dark : Brightness.light),
+              child: DefaultTextStyle.merge(
+                style: const TextStyle(fontFamily: Fonts.text),
+                // The call screen over every page (a call carries on as the member moves).
+                child: KeyboardHelper(
+                  child: Stack(fit: StackFit.expand, children: [child!, const CallOverlay()]),
+                ),
               ),
             ),
           ),
