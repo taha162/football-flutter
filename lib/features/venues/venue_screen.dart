@@ -403,6 +403,18 @@ class _PhotosState extends State<_Photos> {
                     style: const TextStyle(fontFamily: Fonts.text, fontSize: 28, fontWeight: FontWeight.w700, color: Colors.white, height: 1.4),
                   ),
                   if (v.place.isNotEmpty) T(v.place, color: Colors.white.withValues(alpha: 0.8), maxLines: 2),
+                  if (v.minPrice != null) ...[
+                    const SizedBox(height: 10),
+                    // The price on the photo, in a drop of glass.
+                    LiquidGlass(
+                      radius: null,
+                      onDark: true,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                        child: T('${formatPrice(v.minPrice!, v.currency)} / ساعة', weight: FontWeight.w800, size: 14, color: c.accent),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),

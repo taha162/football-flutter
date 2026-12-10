@@ -139,6 +139,37 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         void openMatch(MatchCard m) => context.push('/match/${m.id}');
 
         children.addAll([
+          // A search field, as on booking apps: it opens the venues to search.
+          Rise(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Tap(
+                onTap: () => context.go('/venues'),
+                label: 'ابحث عن ملعب',
+                child: LiquidGlass(
+                  radius: null,
+                  child: SizedBox(
+                    height: 52,
+                    child: Row(
+                      children: [
+                        const SizedBox(width: 16),
+                        Icon(PhRegular.magnifyingGlass, color: c.muted, size: 20),
+                        const SizedBox(width: 10),
+                        Expanded(child: T('ابحث عن ملعب أو مباراة…', muted: true, size: 15)),
+                        Container(
+                          width: 42,
+                          height: 42,
+                          margin: const EdgeInsetsDirectional.only(end: 5),
+                          decoration: BoxDecoration(color: c.accent, shape: BoxShape.circle),
+                          child: Icon(PhBold.slidersHorizontal, size: 18, color: c.accentInk),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
           Rise(
             index: 1,
             child: Padding(
@@ -263,19 +294,34 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           if (data.venues.isNotEmpty)
             _Section(
               index: 6,
-              title: 'ملاعب في مدينتك',
-              child: SizedBox(
-                height: 180,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  itemCount: data.venues.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 12),
-                  itemBuilder: (_, i) => SizedBox(
-                    width: 270,
-                    child: VenueTile(venue: data.venues[i], onTap: () => context.push('/venue/${data.venues[i].id}')),
+              title: 'مقترح لك',
+              child: Column(
+                children: [
+                  // The first venue large, the others in a row under it.
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: SizedBox(
+                      height: 210,
+                      child: VenueTile(venue: data.venues.first, onTap: () => context.push('/venue/${data.venues.first.id}')),
+                    ),
                   ),
-                ),
+                  if (data.venues.length > 1) ...[
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      height: 150,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        itemCount: data.venues.length - 1,
+                        separatorBuilder: (_, _) => const SizedBox(width: 12),
+                        itemBuilder: (_, i) => SizedBox(
+                          width: 220,
+                          child: VenueTile(venue: data.venues[i + 1], onTap: () => context.push('/venue/${data.venues[i + 1].id}')),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ),
           Rise(
