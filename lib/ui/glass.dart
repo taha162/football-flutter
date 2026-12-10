@@ -12,6 +12,9 @@ bool isApple(BuildContext context) => switch (Theme.of(context).platform) {
   _ => false,
 };
 
+/// Liquid Glass on every phone: iPhone's own look, imitated on Android.
+bool useGlass(BuildContext context) => true;
+
 /// A colour matrix that makes what is behind the glass more vivid, as
 /// Apple's Liquid Glass does (the blur alone turns colours grey).
 List<double> saturation(double s) {
@@ -27,12 +30,10 @@ List<double> saturation(double s) {
 
 /// The filter behind floating glass: blur and vivid colour on Apple devices,
 /// a lighter plain blur elsewhere.
-ImageFilter glassFilter({required bool apple, double blur = 18}) => apple
-    ? ImageFilter.compose(
-        outer: ImageFilter.blur(sigmaX: blur, sigmaY: blur, tileMode: TileMode.mirror),
-        inner: ColorFilter.matrix(saturation(1.8)),
-      )
-    : ImageFilter.blur(sigmaX: blur * 0.7, sigmaY: blur * 0.7, tileMode: TileMode.mirror);
+ImageFilter glassFilter({required bool apple, double blur = 18}) => ImageFilter.compose(
+  outer: ImageFilter.blur(sigmaX: apple ? blur : blur * 0.8, sigmaY: apple ? blur : blur * 0.8, tileMode: TileMode.mirror),
+  inner: ColorFilter.matrix(saturation(apple ? 1.8 : 1.6)),
+);
 
 /// A surface of Liquid Glass, on iPhone and Android alike: a sheen on its
 /// upper half, a rim that catches the light at its edges, a soft shadow.
@@ -99,7 +100,7 @@ class LiquidGlass extends StatelessWidget {
     final base = onDark ? Colors.black : (dark ? const Color(0xFF141B16) : Colors.white);
     // Floating glass lets more through; glass in a page is nearly the page's
     // surface, so it reads as a raised piece of the same material.
-    final cover = opacity ?? (onDark ? 0.3 : (backdrop ? (apple ? (dark ? 0.5 : 0.55) : (dark ? 0.8 : 0.84)) : (dark ? 0.55 : 0.72)));
+    final cover = opacity ?? (onDark ? 0.28 : (backdrop ? (dark ? 0.48 : 0.5) : (dark ? 0.5 : 0.62)));
     final fill = tint != null ? Color.alphaBlend(tint!.withValues(alpha: tintStrength), base.withValues(alpha: cover)) : base.withValues(alpha: cover);
 
     Widget glass = DecoratedBox(
@@ -111,10 +112,12 @@ class LiquidGlass extends StatelessWidget {
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            stops: const [0, 0.55],
+            stops: const [0, 0.48, 1],
             colors: [
-              Colors.white.withValues(alpha: dark ? 0.08 : (tint != null ? 0.22 : 0.4)),
+              Colors.white.withValues(alpha: dark ? 0.16 : (tint != null ? 0.36 : 0.7)),
               Colors.white.withValues(alpha: 0),
+              // Light passing through gathers again at the bottom edge.
+              Colors.white.withValues(alpha: dark ? 0.05 : (tint != null ? 0.12 : 0.25)),
             ],
           ),
         ),
@@ -129,7 +132,9 @@ class LiquidGlass extends StatelessWidget {
     if (backdrop) {
       glass = ClipPath(
         clipper: ShapeBorderClipper(shape: shape),
-        child: BackdropFilter(
+        // Grouped: every piece of glass on the page shares one read of what
+        // is behind it (cheap enough for Android too).
+        child: BackdropFilter.grouped(
           filter: glassFilter(apple: apple, blur: blur),
           child: glass,
         ),
@@ -197,13 +202,32 @@ class _Rim extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
-    final path = shape.getInnerPath(rect.deflate(0.5));
-    final strong = dark ? 0.3 : 0.9;
+    // The thickness of the glass: a soft band just inside the edge, lit at
+    // the top and shaded at the bottom, as light bends through a lens.
+    canvas.drawPath(
+      shape.getInnerPath(rect.deflate(2.5)),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 4
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5)
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          stops: const [0, 0.45, 1],
+          colors: [
+            Colors.white.withValues(alpha: dark ? 0.12 : 0.55),
+            Colors.white.withValues(alpha: 0),
+            (dark ? Colors.white : Colors.black).withValues(alpha: dark ? 0.06 : 0.05),
+          ],
+        ).createShader(rect),
+    );
+    final path = shape.getInnerPath(rect.deflate(0.6));
+    final strong = dark ? 0.5 : 1.0;
     canvas.drawPath(
       path,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1
+        ..strokeWidth = 1.2
         ..shader = LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -275,8 +299,7 @@ class _GlassIconButtonState extends State<GlassIconButton> {
             child: LiquidGlass(
               radius: null,
               onDark: widget.onDark,
-              backdrop: isApple(context),
-              opacity: isApple(context) || widget.onDark ? null : 0.92,
+              backdrop: true,
               child: Center(
                 child: Icon(widget.icon, size: widget.size * 0.45, color: widget.onDark ? Colors.white : c.ink),
               ),
@@ -344,8 +367,7 @@ class _GlassBarDelegate extends SliverPersistentHeaderDelegate {
               radius: 0,
               shadow: false,
               rim: false,
-              backdrop: isApple(context),
-              opacity: isApple(context) ? null : 0.96,
+              backdrop: true,
               // A hairline under the bar, as iOS draws it.
               child: DecoratedBox(
                 decoration: BoxDecoration(

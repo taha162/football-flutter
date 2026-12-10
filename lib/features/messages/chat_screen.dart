@@ -430,7 +430,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     return Scaffold(
       appBar: _ChatHeader(
         title: widget.title ?? st('messages.untitled'),
-        subtitle: _kind.isEmpty || !hasText('messages.kind.$_kind') ? null : st('messages.kind.$_kind'),
+        // The name or the photo opens their page (a group: its information).
+        onOpen: _peer != null ? () => context.push('/player/${_peer!.id}') : (_kind == 'group' ? () => context.push('/group/${widget.conversationId}') : null),
         avatarUrl: _peer?.avatarUrl,
         group: _kind.isNotEmpty && _kind != 'direct',
         actions: [
@@ -751,8 +752,7 @@ class ChatComposer extends StatelessWidget {
             // One floating dock of glass holding the whole bar.
             LiquidGlass(
               radius: 30,
-              backdrop: isApple(context),
-              opacity: isApple(context) ? null : (c.dark ? 0.9 : 0.94),
+              backdrop: true,
               child: Padding(padding: const EdgeInsets.all(5), child: bar),
             ),
           ],
@@ -1002,10 +1002,11 @@ class _Label extends StatelessWidget {
 /// conversation it is), then round buttons for a call and the options. Glass
 /// over the messages with a hairline under it.
 class _ChatHeader extends StatelessWidget implements PreferredSizeWidget {
-  const _ChatHeader({required this.title, this.subtitle, this.avatarUrl, this.group = false, this.actions = const []});
+  const _ChatHeader({required this.title, this.avatarUrl, this.group = false, this.actions = const [], this.onOpen});
 
   final String title;
-  final String? subtitle, avatarUrl;
+  final String? avatarUrl;
+  final VoidCallback? onOpen;
   final bool group;
   final List<Widget> actions;
 
@@ -1022,8 +1023,7 @@ class _ChatHeader extends StatelessWidget implements PreferredSizeWidget {
         radius: 0,
         rim: false,
         shadow: false,
-        backdrop: isApple(context),
-        opacity: isApple(context) ? null : 0.97,
+        backdrop: true,
         child: DecoratedBox(
           decoration: BoxDecoration(
             border: Border(bottom: BorderSide(color: c.line)),
@@ -1034,23 +1034,30 @@ class _ChatHeader extends StatelessWidget implements PreferredSizeWidget {
               children: [
                 GlassIconButton(icon: PhBold.caretRight, label: 'رجوع', size: 40, onTap: () => Navigator.of(context).maybePop()),
                 const SizedBox(width: 10),
-                group
-                    ? Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(color: c.accent.withValues(alpha: 0.22), shape: BoxShape.circle),
-                        child: Icon(PhFill.usersThree, size: 20, color: c.accentText),
-                      )
-                    : Avatar(name: title, url: avatarUrl, size: 40),
-                const SizedBox(width: 10),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      T(title, weight: FontWeight.w700, size: 16, maxLines: 1),
-                      if (subtitle != null) T(subtitle!, muted: true, size: 12, maxLines: 1),
-                    ],
+                  child: Tap(
+                    onTap: onOpen,
+                    label: title,
+                    child: Row(
+                      children: [
+                        group
+                            ? Container(
+                                width: 40,
+                                height: 40,
+                                decoration: BoxDecoration(color: c.accent.withValues(alpha: 0.22), shape: BoxShape.circle),
+                                child: Icon(PhFill.usersThree, size: 20, color: c.accentText),
+                              )
+                            : Avatar(name: title, url: avatarUrl, size: 40),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [T(title, weight: FontWeight.w700, size: 16, maxLines: 1)],
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
                 for (final a in actions) ...[const SizedBox(width: 8), a],

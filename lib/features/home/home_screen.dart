@@ -139,6 +139,37 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         void openMatch(MatchCard m) => context.push('/match/${m.id}');
 
         children.addAll([
+          // A search field, as on booking apps: it opens the venues to search.
+          Rise(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Tap(
+                onTap: () => context.go('/venues'),
+                label: 'ابحث عن ملعب',
+                child: LiquidGlass(
+                  radius: null,
+                  child: SizedBox(
+                    height: 52,
+                    child: Row(
+                      children: [
+                        const SizedBox(width: 16),
+                        Icon(PhRegular.magnifyingGlass, color: c.muted, size: 20),
+                        const SizedBox(width: 10),
+                        Expanded(child: T('ابحث عن ملعب أو مباراة…', muted: true, size: 15)),
+                        Container(
+                          width: 42,
+                          height: 42,
+                          margin: const EdgeInsetsDirectional.only(end: 5),
+                          decoration: BoxDecoration(color: c.accent, shape: BoxShape.circle),
+                          child: Icon(PhBold.slidersHorizontal, size: 18, color: c.accentInk),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
           Rise(
             index: 1,
             child: Padding(
@@ -263,19 +294,34 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           if (data.venues.isNotEmpty)
             _Section(
               index: 6,
-              title: 'ملاعب في مدينتك',
-              child: SizedBox(
-                height: 222,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  itemCount: data.venues.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 12),
-                  itemBuilder: (_, i) => SizedBox(
-                    width: 170,
-                    child: VenueTile(venue: data.venues[i], onTap: () => context.push('/venue/${data.venues[i].id}')),
+              title: 'مقترح لك',
+              child: Column(
+                children: [
+                  // The first venue large, the others in a row under it.
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: SizedBox(
+                      height: 210,
+                      child: VenueTile(venue: data.venues.first, onTap: () => context.push('/venue/${data.venues.first.id}')),
+                    ),
                   ),
-                ),
+                  if (data.venues.length > 1) ...[
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      height: 150,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        itemCount: data.venues.length - 1,
+                        separatorBuilder: (_, _) => const SizedBox(width: 12),
+                        itemBuilder: (_, i) => SizedBox(
+                          width: 220,
+                          child: VenueTile(venue: data.venues[i + 1], onTap: () => context.push('/venue/${data.venues[i + 1].id}')),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ),
           Rise(
@@ -364,7 +410,7 @@ class _Tile extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     const pad = EdgeInsets.symmetric(vertical: 14, horizontal: 6);
-    if (isApple(context)) {
+    if (useGlass(context)) {
       return LiquidGlass(
         radius: 22,
         opacity: c.dark ? 0.6 : 0.9,
@@ -624,7 +670,7 @@ class _RoundButton extends StatelessWidget {
         children: [
           SizedBox.square(
             dimension: 44,
-            child: isApple(context)
+            child: useGlass(context)
                 ? LiquidGlass(
                     radius: null,
                     child: Center(child: Icon(count > 0 ? PhFill.bell : icon, size: 22, color: c.ink)),

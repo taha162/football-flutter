@@ -294,7 +294,7 @@ class _MethodTile extends StatelessWidget {
     final c = context.colors;
     final border = Border.all(color: selected ? (c.dark ? c.accent : c.pitch) : c.line, width: selected ? 1.6 : 1);
     const pad = EdgeInsets.symmetric(horizontal: 16, vertical: 14);
-    if (isApple(context)) {
+    if (useGlass(context)) {
       return DecoratedBox(
         position: DecorationPosition.foreground,
         decoration: BoxDecoration(borderRadius: BorderRadius.circular(20), border: selected ? border : null),
@@ -766,7 +766,7 @@ class _Card extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    if (isApple(context)) {
+    if (useGlass(context)) {
       return LiquidGlass(
         radius: 24,
         opacity: c.dark ? 0.62 : 0.92,
@@ -801,8 +801,7 @@ class _StickyBar extends StatelessWidget {
       radius: 0,
       rim: false,
       shadow: false,
-      backdrop: isApple(context),
-      opacity: isApple(context) ? null : 0.96,
+      backdrop: true,
       child: Padding(padding: EdgeInsets.fromLTRB(18, 12, 18, bottom > 0 ? bottom : 14), child: child),
     );
   }
