@@ -15,6 +15,7 @@ import '../../data/repository.dart';
 import '../../data/venues.dart' show cities;
 import '../../ui/bits.dart';
 import '../../ui/glass.dart';
+import '../../ui/image_editor.dart';
 import '../../ui/media_player.dart';
 import '../../ui/glass_tab_bar.dart';
 import '../../ui/icons.dart';
@@ -84,7 +85,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final source = choice as ImageSource;
     setState(() => _error = null);
     // The same checks as the site's (/api/app/avatar): a picture made small on the phone first.
-    final picked = await pickPicture(source, max: 800);
+    final raw = await pickPicture(source, max: 800);
+    if (raw == null || !mounted) return;
+    final picked = await editPicture(context, raw, square: true, action: 'استخدام الصورة');
     if (picked == null || !mounted) return;
     setState(() => _uploading = true);
     final res = await siteUpload('/api/app/avatar', field: 'avatar', file: picked);

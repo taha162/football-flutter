@@ -12,6 +12,7 @@ import '../../core/calls.dart';
 import '../../core/errors.dart';
 import '../../core/format.dart';
 import '../../core/media.dart';
+import '../../core/upload.dart' show pickPicture;
 import '../../core/session.dart';
 import '../../core/site_api.dart';
 import '../../core/texts.dart';
@@ -24,6 +25,7 @@ import '../../data/repository.dart';
 import '../../ui/kit.dart';
 import '../../ui/bits.dart';
 import '../../ui/glass.dart';
+import '../../ui/image_editor.dart';
 import '../../ui/media_player.dart';
 import '../../ui/report.dart';
 import '../../ui/toast.dart';
@@ -166,11 +168,20 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     HapticFeedback.lightImpact();
   }
 
+  /// A picture: seen and cropped first, then sent.
+  Future<void> _sendPicture(ImageSource source) async {
+    final picked = await pickPicture(source, max: 1600);
+    if (picked == null || !mounted) return;
+    final ready = await editPicture(context, picked);
+    if (ready == null || !mounted) return;
+    await _sent(sendAttachment(widget.conversationId, file: ready));
+  }
+
   Future<void> _attach(BuildContext source) async {
     FocusScope.of(context).unfocus();
     final choices = <(GlassAction, Future<void> Function())>[
-      (const GlassAction('صورة من المعرض', icon: PhFill.image), () => _sent(sendPicture(widget.conversationId, ImageSource.gallery))),
-      (const GlassAction('التقاط صورة', icon: PhFill.camera), () => _sent(sendPicture(widget.conversationId, ImageSource.camera))),
+      (const GlassAction('صورة من المعرض', icon: PhFill.image), () => _sendPicture(ImageSource.gallery)),
+      (const GlassAction('التقاط صورة', icon: PhFill.camera), () => _sendPicture(ImageSource.camera)),
       (const GlassAction('فيديو من المعرض', icon: PhFill.videoCamera), () => _sendVideo(ImageSource.gallery)),
       (const GlassAction('تصوير فيديو', icon: PhFill.videoCamera), () => _sendVideo(ImageSource.camera)),
       (GlassAction(st('messages.shareLocation'), icon: PhFill.mapPin), () => _sent(sendLocation(widget.conversationId))),

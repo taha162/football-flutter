@@ -15,6 +15,7 @@ import '../../data/repository.dart' show dbCode, publicUrl;
 import '../../ui/bits.dart';
 import '../../ui/form.dart';
 import '../../ui/glass.dart';
+import '../../ui/image_editor.dart';
 import '../../ui/media_player.dart';
 import '../../ui/icons.dart';
 import '../../ui/kit.dart';
@@ -294,7 +295,9 @@ class _GroupInfoScreenState extends ConsumerState<GroupInfoScreen> {
   }
 
   Future<void> _photo(ImageSource? source) async {
-    final picked = source == null ? null : await pickPicture(source, max: 800);
+    final raw = source == null ? null : await pickPicture(source, max: 800);
+    if (source != null && (raw == null || !mounted)) return;
+    final picked = raw == null ? null : await editPicture(context, raw, square: true, action: 'استخدام الصورة');
     if (source != null && (picked == null || !mounted)) return;
     setState(() => _uploading = true);
     final res = await siteUpload(
