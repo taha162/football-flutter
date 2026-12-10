@@ -247,7 +247,7 @@ class _BookScreenState extends ConsumerState<BookScreen> {
             'match_id': ?widget.matchId,
           }, withSession: true);
           final id = (res.data['data'] as Map?)?['booking_id'] as String?;
-          if (!res.ok || id == null) throw SiteFailure(res.error ?? 'generic');
+          if (!res.ok || id == null) throw SiteError(res.error ?? 'generic');
           return id;
         },
       ),

@@ -1055,6 +1055,29 @@ class _ProfileTabState extends State<_ProfileTab> {
   late final _instructions = TextEditingController(text: widget.venue.depositInstructions);
   late bool _asCover = widget.venue.coverPath == null;
   bool _uploading = false, _busy = false;
+  final _form = GlobalKey<VenueFormState>();
+  final _methods = GlobalKey<DepositMethodsEditorState>();
+  (VenueInput, VenueFormExtra)? _filled;
+
+  /// The tab's one save: the venue's details and booking settings, the
+  /// deposit instructions and the ways to receive the deposit, together.
+  Future<void> _saveAll() async {
+    final form = _form.currentState;
+    if (form == null) return;
+    if (!form.valid) return widget.say(Tone.danger, 'اكتب اسم الملعب واختر المدينة.');
+    _filled = null;
+    form.submit();
+    final filled = _filled;
+    if (filled == null) return;
+    final (input, extra) = filled;
+    setState(() => _busy = true);
+    await widget.act(() async {
+      await VenueActions.update(widget.venue.id, input, extra.settings!);
+      await VenueActions.deposit(widget.venue.id, _instructions.text.trim());
+      await _methods.currentState?.save();
+    }, 'venue_saved');
+    if (mounted) setState(() => _busy = false);
+  }
 
   @override
   void dispose() {
@@ -1119,26 +1142,6 @@ class _ProfileTabState extends State<_ProfileTab> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Section(
-          title: st('venueDashboard.depositTitle'),
-          children: [
-            Panel(
-              children: [
-                Field(label: st('venueDashboard.depositTitle'), controller: _instructions, lines: 3, maxLength: 500, keyboardType: TextInputType.multiline),
-                PrimaryButton(
-                  label: st('venueDashboard.depositSave'),
-                  onPressed: () {
-                    FocusScope.of(context).unfocus();
-                    widget.act(() => VenueActions.deposit(v.id, _instructions.text.trim()), 'deposit_instructions_saved');
-                  },
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            DepositMethodsEditor(venueId: v.id, say: widget.say),
-          ],
-        ),
-        const SizedBox(height: 22),
-        Section(
           title: st('venueDashboard.photos'),
           children: [
             LayoutBuilder(
@@ -1194,9 +1197,24 @@ class _ProfileTabState extends State<_ProfileTab> {
         ),
         const SizedBox(height: 22),
         Section(
+          title: st('venueDashboard.depositTitle'),
+          children: [
+            Panel(
+              children: [
+                Field(label: st('venueDashboard.depositTitle'), controller: _instructions, lines: 3, maxLength: 500, keyboardType: TextInputType.multiline),
+              ],
+            ),
+            const SizedBox(height: 12),
+            DepositMethodsEditor(key: _methods, venueId: v.id),
+          ],
+        ),
+        const SizedBox(height: 22),
+        Section(
           title: st('venueDashboard.details'),
           children: [
             VenueForm(
+              key: _form,
+              showSubmit: false,
               initial: VenueInput(
                 name: v.name,
                 cityId: v.cityId,
@@ -1218,14 +1236,12 @@ class _ProfileTabState extends State<_ProfileTab> {
                 cancellationPolicy: v.cancellationPolicy,
               ),
               busy: _busy,
-              onSubmit: (input, extra) async {
-                setState(() => _busy = true);
-                await widget.act(() => VenueActions.update(v.id, input, extra.settings!), 'venue_saved');
-                if (mounted) setState(() => _busy = false);
-              },
+              onSubmit: (input, extra) => _filled = (input, extra),
             ),
           ],
         ),
+        const SizedBox(height: 22),
+        PrimaryButton(label: 'حفظ التغييرات', busy: _busy, onPressed: _busy ? null : _saveAll),
       ],
     );
   }

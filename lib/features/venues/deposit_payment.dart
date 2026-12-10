@@ -147,7 +147,7 @@ class _DepositPaymentScreenState extends State<DepositPaymentScreen> {
       if (mounted) {
         setState(() {
           _busy = false;
-          _error = errorText(e is SiteFailure ? e.code : (e is StorageException ? 'upload_failed' : dbCode(e)));
+          _error = errorText(e is StorageException ? 'upload_failed' : dbCode(e));
         });
       }
     }
