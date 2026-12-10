@@ -1104,6 +1104,7 @@ class _InviteBox extends StatefulWidget {
 class _InviteBoxState extends State<_InviteBox> {
   final _q = TextEditingController();
   List<Person>? _found;
+  bool _searchFailed = false;
   final _sent = <String>{};
   bool _searching = false;
 
@@ -1115,12 +1116,20 @@ class _InviteBoxState extends State<_InviteBox> {
 
   Future<void> _search() async {
     if (_q.text.trim().length < 2) return;
-    setState(() => _searching = true);
+    setState(() {
+      _searching = true;
+      _searchFailed = false;
+    });
     try {
       final found = await searchInvitees(_q.text.trim(), widget.exclude);
       if (mounted) setState(() => _found = found);
     } catch (_) {
-      if (mounted) setState(() => _found = const []);
+      if (mounted) {
+        setState(() {
+          _found = null;
+          _searchFailed = true;
+        });
+      }
     }
     if (mounted) setState(() => _searching = false);
   }
@@ -1149,6 +1158,7 @@ class _InviteBoxState extends State<_InviteBox> {
             SmallButton(icon: PhBold.magnifyingGlass, label: st('organizer.search'), busy: _searching, onTap: _search),
           ],
         ),
+        if (_searchFailed) const Notice('تعذّر البحث. تحقّق من الاتصال وأعد المحاولة.'),
         if (_found != null && _found!.isEmpty) T(st('organizer.noPlayersFound'), muted: true),
         for (final p in _found ?? const <Person>[])
           Row(

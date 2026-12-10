@@ -1001,6 +1001,7 @@ class _ContentState extends State<_Content> {
   final _q = TextEditingController();
   String _search = '';
   List<ContentRow>? _rows;
+  bool _failed = false;
 
   @override
   void initState() {
@@ -1017,9 +1018,14 @@ class _ContentState extends State<_Content> {
   Future<void> _load() async {
     try {
       final rows = await loadContent(_kind, _search);
-      if (mounted) setState(() => _rows = rows);
+      if (mounted) {
+        setState(() {
+          _rows = rows;
+          _failed = false;
+        });
+      }
     } catch (_) {
-      if (mounted) setState(() => _rows = const []);
+      if (mounted) setState(() => _failed = true);
     }
   }
 
@@ -1045,6 +1051,7 @@ class _ContentState extends State<_Content> {
           setState(() {
             _kind = k;
             _rows = null;
+            _failed = false;
           });
           _load();
         },
@@ -1056,11 +1063,19 @@ class _ContentState extends State<_Content> {
           setState(() {
             _search = _q.text.trim();
             _rows = null;
+            _failed = false;
           });
           _load();
         },
       ),
-      if (rows == null) const _Loading(),
+      if (rows == null && _failed)
+        LoadFailed(
+          onRetry: () {
+            setState(() => _failed = false);
+            _load();
+          },
+        ),
+      if (rows == null && !_failed) const _Loading(),
       if (rows != null && rows.isEmpty) const EmptyState(icon: PhRegular.magnifyingGlass, title: 'لا نتائج'),
       if (rows != null)
         for (final (i, r) in rows.indexed)

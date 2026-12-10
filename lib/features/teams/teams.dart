@@ -148,6 +148,8 @@ class TeamsScreen extends ConsumerStatefulWidget {
 class _TeamsScreenState extends ConsumerState<TeamsScreen> {
   List<({String role, TeamCard team})>? _mine;
   List<TeamCard>? _items;
+  bool _mineFailed = false;
+  bool _itemsFailed = false;
   List<({String id, String name})> _cities = const [];
   final _q = TextEditingController();
   late String? _city = ref.read(authProvider).profile?.cityId;
@@ -176,9 +178,14 @@ class _TeamsScreenState extends ConsumerState<TeamsScreen> {
     if (me == null) return;
     try {
       final m = await myTeams(me);
-      if (mounted) setState(() => _mine = m);
+      if (mounted) {
+        setState(() {
+          _mine = m;
+          _mineFailed = false;
+        });
+      }
     } catch (_) {
-      if (mounted) setState(() => _mine = const []);
+      if (mounted && _mine == null) setState(() => _mineFailed = true);
     }
   }
 
@@ -189,12 +196,13 @@ class _TeamsScreenState extends ConsumerState<TeamsScreen> {
       final r = await listTeams(page, query: _q.text, cityId: _city, format: _format, skill: _skill);
       if (!mounted || gen != _gen) return;
       setState(() {
+        _itemsFailed = false;
         _items = page == 0 ? r.items : [...?_items, ...r.items];
         _more = r.more;
         _page = page;
       });
     } catch (_) {
-      if (mounted && _items == null) setState(() => _items = const []);
+      if (mounted && _items == null) setState(() => _itemsFailed = true);
     } finally {
       _loading = false;
     }
@@ -261,7 +269,14 @@ class _TeamsScreenState extends ConsumerState<TeamsScreen> {
               const SizedBox(height: 22),
               T(st('teams.mine'), size: 20, weight: FontWeight.w700),
               const SizedBox(height: 10),
-              if (_mine == null)
+              if (_mine == null && _mineFailed)
+                LoadFailed(
+                  onRetry: () {
+                    setState(() => _mineFailed = false);
+                    _loadMine();
+                  },
+                )
+              else if (_mine == null)
                 const Skeleton(height: 86, radius: 22)
               else if (_mine!.isEmpty)
                 Panel(
@@ -321,7 +336,14 @@ class _TeamsScreenState extends ConsumerState<TeamsScreen> {
                 ),
               ),
               const SizedBox(height: 14),
-              if (items == null)
+              if (items == null && _itemsFailed)
+                LoadFailed(
+                  onRetry: () {
+                    setState(() => _itemsFailed = false);
+                    _load(0);
+                  },
+                )
+              else if (items == null)
                 for (var i = 0; i < 3; i++) ...[const Skeleton(height: 86, radius: 22), const SizedBox(height: 10)]
               else if (items.isEmpty)
                 Padding(

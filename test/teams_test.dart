@@ -109,4 +109,24 @@ void main() {
     );
     expect(find.text('نا'), findsOneWidget);
   });
+
+  testWidgets('a teams list that fails to load says so and offers a retry, never "no teams"', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: buildTheme(Palette.light),
+          locale: const Locale('ar'),
+          supportedLocales: const [Locale('ar')],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          home: const Readable(child: TeamsScreen()),
+        ),
+      ),
+    );
+    for (var i = 0; i < 20 && find.text('أعد المحاولة').evaluate().isEmpty; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+      await tester.pump();
+    }
+    expect(find.text('أعد المحاولة'), findsOneWidget);
+    expect(find.text(st('teams.empty')), findsNothing);
+  });
 }

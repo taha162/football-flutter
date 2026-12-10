@@ -159,6 +159,31 @@ class Notice extends StatelessWidget {
 }
 
 /// The main action: a lime pill, a spinner while it works.
+/// A load that failed: says so (never pretends the list is empty) and offers a retry.
+class LoadFailed extends StatelessWidget {
+  const LoadFailed({super.key, required this.onRetry, this.message = 'تعذّر التحميل. تحقّق من الاتصال وأعد المحاولة.'});
+
+  final VoidCallback onRetry;
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Notice(message),
+        Align(
+          child: TextButton(
+            onPressed: onRetry,
+            child: T('أعد المحاولة', color: c.accentText, weight: FontWeight.w700),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class PrimaryButton extends StatelessWidget {
   const PrimaryButton({super.key, required this.label, this.onPressed, this.busy = false});
 

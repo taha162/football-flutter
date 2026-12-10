@@ -58,6 +58,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   static const _size = 30;
   final _scroll = ScrollController();
   List<NotificationRow>? _rows;
+  bool _failed = false;
   bool _more = false, _loading = false;
   int _page = 0;
   Timer? _markRead;
@@ -94,13 +95,14 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
       final list = (data as List).whereType<Map<String, dynamic>>().map(NotificationRow.new).toList();
       if (!mounted) return;
       setState(() {
+        _failed = false;
         _rows = page == 0 ? list.take(_size).toList() : [...?_rows, ...list.take(_size)];
         _more = list.length > _size;
         _page = page;
       });
       _scheduleRead();
     } catch (_) {
-      if (mounted && _rows == null) setState(() => _rows = const []);
+      if (mounted && _rows == null) setState(() => _failed = true);
     } finally {
       _loading = false;
     }
@@ -169,7 +171,19 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                 ),
               ),
             ),
-            if (rows == null)
+            if (rows == null && _failed)
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                sliver: SliverToBoxAdapter(
+                  child: LoadFailed(
+                    onRetry: () {
+                      setState(() => _failed = false);
+                      _load(0);
+                    },
+                  ),
+                ),
+              )
+            else if (rows == null)
               SliverPadding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 sliver: SliverList.separated(
