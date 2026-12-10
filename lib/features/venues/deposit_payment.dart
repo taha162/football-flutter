@@ -249,7 +249,10 @@ class _Summary extends StatelessWidget {
               Container(
                 width: 40,
                 height: 40,
-                decoration: BoxDecoration(color: c.accent, borderRadius: BorderRadius.circular(12)),
+                decoration: ShapeDecoration(
+                  color: c.accent,
+                  shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(12)),
+                ),
                 child: Icon(PhFill.receipt, color: c.accentInk, size: 20),
               ),
               const SizedBox(width: 10),
@@ -342,7 +345,10 @@ class _MethodTile extends StatelessWidget {
                 Container(
                   width: 42,
                   height: 42,
-                  decoration: BoxDecoration(color: selected ? c.accent : c.surface2, borderRadius: BorderRadius.circular(13)),
+                  decoration: ShapeDecoration(
+                    color: selected ? c.accent : c.surface2,
+                    shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(13)),
+                  ),
                   child: Icon(icon, size: 21, color: selected ? c.accentInk : c.ink),
                 ),
                 const SizedBox(width: 12),
@@ -700,7 +706,7 @@ class _ReceiptZone extends StatelessWidget {
               )
             : Padding(
                 padding: const EdgeInsets.all(8),
-                child: ClipRRect(
+                child: ClipRSuperellipse(
                   borderRadius: BorderRadius.circular(16),
                   child: Stack(
                     alignment: Alignment.bottomCenter,

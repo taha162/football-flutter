@@ -368,6 +368,7 @@ class _BookingsTabState extends State<_BookingsTab> {
                               '${int.parse(d.date.substring(8))}',
                               style: TextStyle(
                                 fontFamily: Fonts.score,
+                                fontFeatures: Fonts.tabular,
                                 fontFamilyFallback: const [Fonts.text],
                                 fontSize: 22,
                                 height: 1.1,
@@ -1097,7 +1098,7 @@ class _ProfileTabState extends State<_ProfileTab> {
     final c = context.colors;
     final v = widget.venue;
     final dpr = MediaQuery.devicePixelRatioOf(context);
-    Widget photo(String path, {bool cover = false}) => ClipRRect(
+    Widget photo(String path, {bool cover = false}) => ClipRSuperellipse(
       borderRadius: BorderRadius.circular(16),
       child: AspectRatio(
         aspectRatio: 4 / 3,
@@ -1441,7 +1442,14 @@ class _ReportsTabState extends State<_ReportsTab> {
                         children: [
                           Text(
                             value,
-                            style: TextStyle(fontFamily: Fonts.score, fontFamilyFallback: const [Fonts.text], fontSize: 28, height: 1.1, color: c.ink),
+                            style: TextStyle(
+                              fontFamily: Fonts.score,
+                              fontFeatures: Fonts.tabular,
+                              fontFamilyFallback: const [Fonts.text],
+                              fontSize: 28,
+                              height: 1.1,
+                              color: c.ink,
+                            ),
                           ),
                           T(st('venueDashboard.stat.$key'), muted: true, size: 12, maxLines: 2),
                         ],
@@ -1460,7 +1468,7 @@ class _ReportsTabState extends State<_ReportsTab> {
                 alignment: AlignmentDirectional.centerStart,
                 child: Text(
                   formatPrice(r.value, widget.currency),
-                  style: TextStyle(fontFamily: Fonts.score, fontFamilyFallback: const [Fonts.text], fontSize: 30, color: c.ink),
+                  style: TextStyle(fontFamily: Fonts.score, fontFeatures: Fonts.tabular, fontFamilyFallback: const [Fonts.text], fontSize: 30, color: c.ink),
                 ),
               ),
               T(st('venueDashboard.stat.value'), weight: FontWeight.w600),

@@ -461,7 +461,10 @@ class _Shortcuts extends StatelessWidget {
                       Container(
                         width: 44,
                         height: 44,
-                        decoration: BoxDecoration(color: c.accent.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(15)),
+                        decoration: ShapeDecoration(
+                          color: c.accent.withValues(alpha: 0.2),
+                          shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(15)),
+                        ),
                         child: Icon(_quick[i].icon, size: 24, color: c.accentText),
                       ),
                       const SizedBox(height: 6),
@@ -556,7 +559,10 @@ class _InvitationCard extends StatelessWidget {
               Container(
                 width: 46,
                 height: 46,
-                decoration: BoxDecoration(color: c.accent.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(16)),
+                decoration: ShapeDecoration(
+                  color: c.accent.withValues(alpha: 0.2),
+                  shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(16)),
+                ),
                 child: Icon(inv.isMatch ? PhFill.ticket : PhFill.usersThree, size: 24, color: c.accentText),
               ),
               const SizedBox(width: 12),
@@ -634,6 +640,7 @@ class _Stat extends StatelessWidget {
               '$value',
               style: TextStyle(
                 fontFamily: Fonts.score,
+                fontFeatures: Fonts.tabular,
                 fontFamilyFallback: const [Fonts.text],
                 fontWeight: FontWeight.w700,
                 fontSize: 34,

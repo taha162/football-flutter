@@ -245,6 +245,7 @@ class _Digit extends StatelessWidget {
               d,
               style: const TextStyle(
                 fontFamily: Fonts.score,
+                fontFeatures: Fonts.tabular,
                 fontFamilyFallback: [Fonts.text],
                 fontWeight: FontWeight.w700,
                 fontSize: 52,

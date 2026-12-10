@@ -97,7 +97,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                     Rise(
                       child: Column(
                         children: [
-                          ClipRRect(borderRadius: BorderRadius.circular(22), child: Image.asset('assets/images/icon.png', width: 84, height: 84)),
+                          ClipRSuperellipse(borderRadius: BorderRadius.circular(22), child: Image.asset('assets/images/icon.png', width: 84, height: 84)),
                           const SizedBox(height: 10),
                           const T('الملعب', size: 28, weight: FontWeight.w700),
                           const T('سجّل الدخول لتتابع مبارياتك ومحادثاتك', muted: true, align: TextAlign.center),
@@ -238,7 +238,13 @@ class _SecondStepScreenState extends ConsumerState<SecondStepScreen> {
                     autofillHints: const [AutofillHints.oneTimeCode],
                     maxLength: 8,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(fontFamily: Fonts.score, fontFamilyFallback: [Fonts.text], fontSize: 28, letterSpacing: 6),
+                    style: const TextStyle(
+                      fontFamily: Fonts.score,
+                      fontFeatures: Fonts.tabular,
+                      fontFamilyFallback: [Fonts.text],
+                      fontSize: 28,
+                      letterSpacing: 6,
+                    ),
                     onSubmitted: (_) => _submit(),
                     decoration: const InputDecoration(hintText: 'الرمز', counterText: ''),
                   ),

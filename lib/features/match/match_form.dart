@@ -446,7 +446,10 @@ class _MatchFormState extends ConsumerState<MatchForm> {
                   Container(
                     width: 36,
                     height: 36,
-                    decoration: BoxDecoration(color: c.accent.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(12)),
+                    decoration: ShapeDecoration(
+                      color: c.accent.withValues(alpha: 0.18),
+                      shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
                     child: Icon(icon, size: 20, color: c.accentText),
                   ),
                   const SizedBox(width: 12),
@@ -702,7 +705,10 @@ class _MatchFormState extends ConsumerState<MatchForm> {
           ),
           Container(
             padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(color: c.accent.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(14)),
+            decoration: ShapeDecoration(
+              color: c.accent.withValues(alpha: 0.14),
+              shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(14)),
+            ),
             child: T(costPreview(v), weight: FontWeight.w600, color: c.accentText),
           ),
           SwitchRow(label: st('matchForm.costIsEstimate'), value: v.costIsEstimate, onChanged: (b) => _set(() => v.costIsEstimate = b)),
@@ -804,7 +810,14 @@ class _Counter extends StatelessWidget {
           child: Text(
             '$value',
             textAlign: TextAlign.center,
-            style: TextStyle(fontFamily: Fonts.score, fontFamilyFallback: const [Fonts.text], fontSize: 24, fontWeight: FontWeight.w700, color: c.ink),
+            style: TextStyle(
+              fontFamily: Fonts.score,
+              fontFeatures: Fonts.tabular,
+              fontFamilyFallback: const [Fonts.text],
+              fontSize: 24,
+              fontWeight: FontWeight.w700,
+              color: c.ink,
+            ),
           ),
         ),
         button('+', value + 1),

@@ -773,6 +773,7 @@ class _Stat extends StatelessWidget {
             '$value',
             style: TextStyle(
               fontFamily: Fonts.score,
+              fontFeatures: Fonts.tabular,
               fontFamilyFallback: const [Fonts.text],
               fontSize: 34,
               height: 1.2,
@@ -810,12 +811,19 @@ class _Meter extends StatelessWidget {
               Expanded(child: T(label, weight: FontWeight.w600)),
               Text(
                 value == null ? '—' : '$value',
-                style: TextStyle(fontFamily: Fonts.score, fontFamilyFallback: const [Fonts.text], fontSize: 18, fontWeight: FontWeight.w700, color: c.ink),
+                style: TextStyle(
+                  fontFamily: Fonts.score,
+                  fontFeatures: Fonts.tabular,
+                  fontFamilyFallback: const [Fonts.text],
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: c.ink,
+                ),
               ),
             ],
           ),
           const SizedBox(height: 6),
-          ClipRRect(
+          ClipRSuperellipse(
             borderRadius: BorderRadius.circular(4),
             child: SizedBox(
               height: 8,

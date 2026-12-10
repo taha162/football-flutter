@@ -230,7 +230,10 @@ class _Item extends StatelessWidget {
             Container(
               width: 40,
               height: 40,
-              decoration: BoxDecoration(color: unread ? c.accent : c.surface2, borderRadius: BorderRadius.circular(14)),
+              decoration: ShapeDecoration(
+                color: unread ? c.accent : c.surface2,
+                shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(14)),
+              ),
               child: Icon(notificationIcon(row.type), size: 21, color: unread ? c.accentInk : c.muted),
             ),
             const SizedBox(width: 12),

@@ -582,7 +582,10 @@ class _SecurityScreenState extends State<SecurityScreen> {
                       Container(
                         width: 48,
                         height: 48,
-                        decoration: BoxDecoration(color: on ? c.success.withValues(alpha: 0.14) : c.surface2, borderRadius: BorderRadius.circular(16)),
+                        decoration: ShapeDecoration(
+                          color: on ? c.success.withValues(alpha: 0.14) : c.surface2,
+                          shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(16)),
+                        ),
                         child: Icon(on ? PhFill.sealCheck : PhFill.lock, size: 26, color: on ? c.success : c.muted),
                       ),
                       const SizedBox(width: 12),
@@ -623,14 +626,17 @@ class _SecurityScreenState extends State<SecurityScreen> {
                     T('2. ${st('settings.secondFactorKeyHint')}', muted: true, size: 13),
                     Container(
                       padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(color: c.surface2, borderRadius: BorderRadius.circular(14)),
+                      decoration: ShapeDecoration(
+                        color: c.surface2,
+                        shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(14)),
+                      ),
                       child: Row(
                         children: [
                           Expanded(
                             child: SelectableText(
                               setup.secret,
                               textDirection: TextDirection.ltr,
-                              style: TextStyle(fontFamily: Fonts.score, fontSize: 16, letterSpacing: 1, color: c.ink),
+                              style: TextStyle(fontFamily: Fonts.score, fontFeatures: Fonts.tabular, fontSize: 16, letterSpacing: 1, color: c.ink),
                             ),
                           ),
                           SmallButton(

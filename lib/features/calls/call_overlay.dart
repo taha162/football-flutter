@@ -137,7 +137,13 @@ class _CallOverlayState extends ConsumerState<CallOverlay> {
                   child: Text(
                     status,
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontFamily: Fonts.score, fontFamilyFallback: const [Fonts.text], fontSize: 20, color: Colors.white.withValues(alpha: 0.8)),
+                    style: TextStyle(
+                      fontFamily: Fonts.score,
+                      fontFeatures: Fonts.tabular,
+                      fontFamilyFallback: const [Fonts.text],
+                      fontSize: 20,
+                      color: Colors.white.withValues(alpha: 0.8),
+                    ),
                   ),
                 ),
                 const Spacer(flex: 2),

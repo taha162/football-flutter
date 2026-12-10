@@ -116,6 +116,14 @@ class Palette extends ThemeExtension<Palette> {
 abstract final class Fonts {
   static const text = 'Cairo';
   static const score = 'BarlowCondensed';
+
+  /// Equal-width digits, so scores, prices and timers don't jiggle as they change.
+  static const tabular = [FontFeature.tabularFigures()];
+}
+
+/// The app's motion vocabulary: one strong ease-out for anything the system moves.
+abstract final class Motion {
+  static const easeOut = Cubic(0.23, 1, 0.32, 1);
 }
 
 extension PaletteOf on BuildContext {

@@ -81,7 +81,7 @@ class _ToastState extends State<_Toast> with SingleTickerProviderStateMixin {
       Tone.info => (PhFill.info, c.info),
     };
     final reduce = MediaQuery.of(context).disableAnimations;
-    final curve = CurvedAnimation(parent: _c, curve: reduce ? Curves.linear : Curves.easeOutBack, reverseCurve: Curves.easeIn);
+    final curve = CurvedAnimation(parent: _c, curve: reduce ? Curves.linear : Motion.easeOut, reverseCurve: Curves.easeIn);
     return Positioned(
       top: top + 8,
       left: 16,

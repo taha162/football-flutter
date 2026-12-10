@@ -347,7 +347,10 @@ class _Row extends StatelessWidget {
                             padding: const EdgeInsets.symmetric(horizontal: 7),
                             constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
                             alignment: Alignment.center,
-                            decoration: BoxDecoration(color: row.muted ? c.surface2 : c.accent, borderRadius: BorderRadius.circular(11)),
+                            decoration: ShapeDecoration(
+                              color: row.muted ? c.surface2 : c.accent,
+                              shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(11)),
+                            ),
                             child: T(row.unread > 99 ? '99+' : '${row.unread}', size: 12, weight: FontWeight.w700, color: row.muted ? c.muted : c.accentInk),
                           ),
                       ],

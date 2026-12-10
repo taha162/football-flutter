@@ -43,7 +43,10 @@ class GlassTabBar extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 5),
               constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
               alignment: Alignment.center,
-              decoration: BoxDecoration(color: c.danger, borderRadius: BorderRadius.circular(9)),
+              decoration: ShapeDecoration(
+                color: c.danger,
+                shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(9)),
+              ),
               child: Text(
                 t.badge > 99 ? '99+' : '${t.badge}',
                 style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700, height: 1.2),

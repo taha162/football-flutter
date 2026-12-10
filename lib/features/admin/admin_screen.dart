@@ -232,7 +232,10 @@ class _Code extends StatelessWidget {
     final c = context.colors;
     return Container(
       constraints: const BoxConstraints(maxHeight: 160),
-      decoration: BoxDecoration(color: c.surface2, borderRadius: BorderRadius.circular(12)),
+      decoration: ShapeDecoration(
+        color: c.surface2,
+        shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(12)),
+      ),
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(10),
         child: Directionality(
@@ -326,7 +329,14 @@ class _OverviewState extends State<_Overview> {
                         children: [
                           Text(
                             groupDigits(s[k] ?? 0),
-                            style: TextStyle(fontFamily: Fonts.score, fontFamilyFallback: const [Fonts.text], fontSize: 28, height: 1.1, color: c.ink),
+                            style: TextStyle(
+                              fontFamily: Fonts.score,
+                              fontFeatures: Fonts.tabular,
+                              fontFamilyFallback: const [Fonts.text],
+                              fontSize: 28,
+                              height: 1.1,
+                              color: c.ink,
+                            ),
                           ),
                           T(_a('stats.$k'), muted: true, size: 12, maxLines: 2),
                         ],
@@ -456,7 +466,7 @@ class ReportCardState extends State<ReportCard> {
         if (r.details != null && r.details!.isNotEmpty) T(r.details!),
         _Code(r.snapshot),
         if (m?.image != null)
-          ClipRRect(
+          ClipRSuperellipse(
             borderRadius: BorderRadius.circular(12),
             child: Semantics(
               label: _a('reportedPicture'),
@@ -1546,7 +1556,7 @@ class _PromotionsState extends State<_Promotions> {
               T(_a('promoImage'), weight: FontWeight.w600, size: 14),
               T(_a('promoImageHint'), muted: true, size: 12),
               if (_image != null)
-                ClipRRect(
+                ClipRSuperellipse(
                   borderRadius: BorderRadius.circular(12),
                   child: SizedBox(
                     height: 180,
