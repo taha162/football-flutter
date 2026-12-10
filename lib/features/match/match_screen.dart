@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/share.dart';
 import '../../core/errors.dart';
 import '../../core/format.dart';
 import '../../core/session.dart';
@@ -247,6 +248,17 @@ class _MatchScreenState extends ConsumerState<MatchScreen> {
     // glass once the board has scrolled away.
     return FadingHeaderScaffold(
       title: page?.match.title,
+      actions: [
+        if (page != null)
+          Builder(
+            builder: (context) => GlassIconButton(
+              icon: PhBold.export,
+              label: 'مشاركة',
+              size: 40,
+              onTap: () => shareLink(context, path: '/matches/${page.match.id}', title: page.match.title),
+            ),
+          ),
+      ],
       body: body,
       bottom: page == null || main == null
           ? null

@@ -10,11 +10,14 @@ import 'glass.dart';
 /// so nothing scrolls under the back button or the clock. For pages that
 /// open on a photo or a dark board (a venue, a match).
 class FadingHeaderScaffold extends StatefulWidget {
-  const FadingHeaderScaffold({super.key, required this.body, this.title, this.bottom});
+  const FadingHeaderScaffold({super.key, required this.body, this.title, this.bottom, this.actions = const []});
 
   final Widget body;
   final String? title;
   final Widget? bottom;
+
+  /// Glass buttons on the other side of the bar (share…).
+  final List<Widget> actions;
 
   @override
   State<FadingHeaderScaffold> createState() => FadingHeaderScaffoldScaffoldState();
@@ -42,6 +45,7 @@ class FadingHeaderScaffoldScaffoldState extends State<FadingHeaderScaffold> {
         foregroundColor: solid ? c.ink : Colors.white,
         systemOverlayStyle: solid && !c.dark ? SystemUiOverlayStyle.dark : SystemUiOverlayStyle.light,
         leading: GlassBack(onTap: () => Navigator.of(context).maybePop()),
+        actions: [...widget.actions, if (widget.actions.isNotEmpty) const SizedBox(width: 8)],
         title: widget.title == null
             ? null
             : Opacity(

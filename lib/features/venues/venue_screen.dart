@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/share.dart';
 import '../../core/errors.dart';
 import '../../core/format.dart';
 import '../../core/session.dart';
@@ -83,6 +84,17 @@ class VenueScreen extends ConsumerWidget {
 
     return FadingHeaderScaffold(
       title: page?.venue.name,
+      actions: [
+        if (page != null)
+          Builder(
+            builder: (context) => GlassIconButton(
+              icon: PhBold.export,
+              label: 'مشاركة',
+              size: 40,
+              onTap: () => shareLink(context, path: '/venues/${page.venue.id}', title: page.venue.name),
+            ),
+          ),
+      ],
       body: body,
       bottom: page != null && page.bookable ? _BookBar(page: page) : null,
     );
@@ -426,7 +438,8 @@ class _PhotosState extends State<_Photos> {
           if (photos.length > 1)
             // At the top, level with the back button on the other side.
             PositionedDirectional(
-              end: 16,
+              // Beside the share button.
+              end: 70,
               top: MediaQuery.of(context).padding.top - kToolbarHeight + 14,
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
