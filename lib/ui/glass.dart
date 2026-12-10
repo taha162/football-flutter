@@ -3,6 +3,8 @@ import 'dart:ui';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as lg;
+
 import '../core/theme.dart';
 import 'icons.dart';
 
@@ -93,220 +95,77 @@ class LiquidGlass extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (!visible) return const SizedBox.shrink();
     final c = context.colors;
-    final apple = isApple(context);
-    final dark = onDark || c.dark;
+    // Apple's rule: glass is for what floats over the content (bars, floating
+    // buttons, sheets, alerts); the content itself (cards, rows, buttons in a
+    // page) is opaque. Floating glass is the real thing (refraction and rim
+    // light, by shader); the rest is a plain surface.
+    if (backdrop) {
+      return LayoutBuilder(
+        builder: (context, box) {
+          final r = radius ?? (box.maxHeight.isFinite ? box.maxHeight / 2 : 28.0);
+          return lg.GlassContainer(
+            shape: lg.LiquidRoundedSuperellipse(borderRadius: r),
+            color: tint?.withValues(alpha: tintStrength),
+            child: child,
+          );
+        },
+      );
+    }
     final ShapeBorder shape = radius == null ? const StadiumBorder() : RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(radius!));
-    final base = onDark ? Colors.black : (dark ? const Color(0xFF141B16) : Colors.white);
-    // Floating glass lets more through; glass in a page is nearly the page's
-    // surface, so it reads as a raised piece of the same material.
-    final cover = opacity ?? (onDark ? 0.28 : (backdrop ? (dark ? 0.48 : 0.5) : (dark ? 0.5 : 0.62)));
-    final fill = tint != null ? Color.alphaBlend(tint!.withValues(alpha: tintStrength), base.withValues(alpha: cover)) : base.withValues(alpha: cover);
-
-    Widget glass = DecoratedBox(
-      decoration: ShapeDecoration(shape: shape, color: fill),
-      child: DecoratedBox(
-        // The sheen: light falling on the upper half.
-        decoration: ShapeDecoration(
-          shape: shape,
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            stops: const [0, 0.48, 1],
-            colors: [
-              Colors.white.withValues(alpha: dark ? 0.16 : (tint != null ? 0.36 : 0.7)),
-              Colors.white.withValues(alpha: 0),
-              // Light passing through gathers again at the bottom edge.
-              Colors.white.withValues(alpha: dark ? 0.05 : (tint != null ? 0.12 : 0.25)),
-            ],
-          ),
-        ),
-        child: rim
-            ? CustomPaint(
-                foregroundPainter: _Rim(shape: shape, dark: dark),
-                child: child,
-              )
-            : child,
+    final Color fill;
+    if (tint != null) {
+      fill = Color.alphaBlend(tint!.withValues(alpha: tintStrength), onDark ? Colors.black : c.surface);
+    } else if (onDark) {
+      fill = Colors.white.withValues(alpha: 0.16);
+    } else {
+      fill = c.surface;
+    }
+    return DecoratedBox(
+      decoration: ShapeDecoration(
+        shape: radius == null
+            ? StadiumBorder(side: tint == null && !onDark ? BorderSide(color: c.line) : BorderSide.none)
+            : RoundedSuperellipseBorder(
+                borderRadius: BorderRadius.circular(radius!),
+                side: tint == null && !onDark ? BorderSide(color: c.line) : BorderSide.none,
+              ),
+        color: fill,
+      ),
+      child: ClipPath(
+        clipper: ShapeBorderClipper(shape: shape),
+        child: child,
       ),
     );
-    if (backdrop) {
-      glass = ClipPath(
-        clipper: ShapeBorderClipper(shape: shape),
-        // Grouped: every piece of glass on the page shares one read of what
-        // is behind it (cheap enough for Android too).
-        child: BackdropFilter.grouped(
-          filter: glassFilter(apple: apple, blur: blur),
-          child: glass,
-        ),
-      );
-    } else {
-      glass = ClipPath(
-        clipper: ShapeBorderClipper(shape: shape),
-        child: glass,
-      );
-    }
-    if (shadow && !onDark) {
-      // Painted outside the shape only: under see-through glass a shadow
-      // would show as a grey box inside it.
-      glass = CustomPaint(
-        painter: _OuterShadow(
-          shape: shape,
-          color: Colors.black.withValues(alpha: dark ? 0.3 : (backdrop ? 0.1 : 0.07)),
-          blur: backdrop ? 30 : 14,
-          spread: backdrop ? -6 : -4,
-          offset: Offset(0, backdrop ? 10 : 4),
-        ),
-        child: glass,
-      );
-    }
-    if (!visible) return const SizedBox.shrink();
-    return glass;
   }
-}
-
-class _OuterShadow extends CustomPainter {
-  _OuterShadow({required this.shape, required this.color, required this.blur, required this.spread, required this.offset});
-
-  final ShapeBorder shape;
-  final Color color;
-  final double blur, spread;
-  final Offset offset;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & size;
-    final outline = shape.getOuterPath(rect);
-    canvas.save();
-    canvas.clipPath(Path.combine(PathOperation.difference, Path()..addRect(rect.inflate(blur * 3 + offset.distance)), outline));
-    canvas.drawPath(
-      shape.getOuterPath(rect.inflate(spread).shift(offset)),
-      Paint()
-        ..color = color
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, blur / 2),
-    );
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(_OuterShadow old) => old.color != color || old.shape != shape || old.blur != blur || old.spread != spread || old.offset != offset;
-}
-
-/// The rim: bright where the light comes in (top and the leading corner),
-/// faint along the sides, catching again at the bottom, as glass bends light.
-class _Rim extends CustomPainter {
-  _Rim({required this.shape, required this.dark});
-
-  final ShapeBorder shape;
-  final bool dark;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & size;
-    // The thickness of the glass: a soft band just inside the edge, lit at
-    // the top and shaded at the bottom, as light bends through a lens.
-    canvas.drawPath(
-      shape.getInnerPath(rect.deflate(2.5)),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 4
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5)
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          stops: const [0, 0.45, 1],
-          colors: [
-            Colors.white.withValues(alpha: dark ? 0.12 : 0.55),
-            Colors.white.withValues(alpha: 0),
-            (dark ? Colors.white : Colors.black).withValues(alpha: dark ? 0.06 : 0.05),
-          ],
-        ).createShader(rect),
-    );
-    final path = shape.getInnerPath(rect.deflate(0.6));
-    final strong = dark ? 0.5 : 1.0;
-    canvas.drawPath(
-      path,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.2
-        ..shader = LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          stops: const [0, 0.35, 0.7, 1],
-          colors: [
-            Colors.white.withValues(alpha: strong),
-            Colors.white.withValues(alpha: strong * 0.15),
-            Colors.white.withValues(alpha: strong * 0.08),
-            Colors.white.withValues(alpha: strong * 0.55),
-          ],
-        ).createShader(rect),
-    );
-    if (!dark) {
-      // A hairline outside the rim so white glass still has an edge on white.
-      canvas.drawPath(
-        shape.getOuterPath(rect),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 0.6
-          ..color = Colors.black.withValues(alpha: 0.08),
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_Rim old) => old.dark != dark || old.shape != shape;
 }
 
 /// A round glass button with an icon (back, share, close): it swells a
 /// little under the finger, as Liquid Glass controls do.
-class GlassIconButton extends StatefulWidget {
+class GlassIconButton extends StatelessWidget {
   const GlassIconButton({super.key, required this.icon, required this.label, required this.onTap, this.size = 44, this.onDark = false});
 
   final IconData icon;
   final String label;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
   final double size;
   final bool onDark;
 
   @override
-  State<GlassIconButton> createState() => _GlassIconButtonState();
-}
-
-class _GlassIconButtonState extends State<GlassIconButton> {
-  bool _down = false;
-
-  @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final reduce = MediaQuery.of(context).disableAnimations;
-    return Semantics(
-      button: true,
-      label: widget.label,
-      excludeSemantics: true,
-      child: GestureDetector(
-        onTapDown: (_) => setState(() => _down = true),
-        onTapUp: (_) => setState(() => _down = false),
-        onTapCancel: () => setState(() => _down = false),
-        onTap: () {
-          HapticFeedback.selectionClick();
-          widget.onTap();
-        },
-        child: AnimatedScale(
-          scale: _down && !reduce ? 1.12 : 1,
-          duration: Duration(milliseconds: _down ? 120 : 320),
-          curve: _down ? Curves.easeOut : Curves.elasticOut,
-          child: SizedBox.square(
-            dimension: widget.size,
-            child: LiquidGlass(
-              radius: null,
-              onDark: widget.onDark,
-              backdrop: true,
-              child: Center(
-                child: Icon(widget.icon, size: widget.size * 0.45, color: widget.onDark ? Colors.white : c.ink),
-              ),
-            ),
-          ),
-        ),
-      ),
+    // Apple's own floating glass button (it lenses and swells under the finger).
+    return lg.GlassIconButton(
+      icon: Icon(icon, color: onDark ? Colors.white : c.ink),
+      onPressed: onTap == null
+          ? null
+          : () {
+              HapticFeedback.selectionClick();
+              onTap!();
+            },
+      size: size,
+      iconSize: size * 0.45,
+      semanticLabel: label,
     );
   }
 }

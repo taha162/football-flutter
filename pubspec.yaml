@@ -30,6 +30,7 @@ dependencies:
   path_provider: ^2.1.6
   flutter_webrtc: ^1.7.0
   flutter_callkit_incoming: ^3.1.6
+  liquid_glass_widgets: ^1.27.0
 
 dev_dependencies:
   flutter_test:

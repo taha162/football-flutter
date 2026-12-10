@@ -61,6 +61,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   /// The message being answered (swiped), shown above the composer.
   ChatMessage? _replyTo;
 
+  /// A group's own photo.
+  String? _photo;
+
   @override
   void initState() {
     super.initState();
@@ -315,6 +318,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         _messages = r.messages;
         _group = r.group;
         _kind = r.kind;
+        _photo = r.photo;
         _locked = r.locked;
       });
       _fetchNames(r.messages);
@@ -432,7 +436,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         title: widget.title ?? st('messages.untitled'),
         // The name or the photo opens their page (a group: its information).
         onOpen: _peer != null ? () => context.push('/player/${_peer!.id}') : (_kind == 'group' ? () => context.push('/group/${widget.conversationId}') : null),
-        avatarUrl: _peer?.avatarUrl,
+        avatarUrl: _peer?.avatarUrl ?? publicUrl('group-photos', _photo),
         group: _kind.isNotEmpty && _kind != 'direct',
         actions: [
           if (_peer != null && !_locked)
@@ -1040,7 +1044,7 @@ class _ChatHeader extends StatelessWidget implements PreferredSizeWidget {
                     label: title,
                     child: Row(
                       children: [
-                        group
+                        group && avatarUrl == null
                             ? Container(
                                 width: 40,
                                 height: 40,

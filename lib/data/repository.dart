@@ -155,7 +155,7 @@ Future<void> answerInvitation(Invitation inv, bool accept) => inv.isMatch
 
 /// The member's conversations (pinned first, then the newest) and, for
 /// one-to-one ones, the other person's name and picture.
-Future<({List<Conversation> rows, Map<String, Face> others})> myConversations(String userId) async {
+Future<({List<Conversation> rows, Map<String, Face> others, Map<String, String> photos})> myConversations(String userId) async {
   final data = await _db.rpc('my_conversations', params: {'p_limit': 100});
   final rows = _rows(data).map(Conversation.fromJson).toList()..sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
   final direct = rows.where((r) => r.kind == 'direct').map((r) => r.id).toList();
@@ -175,7 +175,18 @@ Future<({List<Conversation> rows, Map<String, Face> others})> myConversations(St
       );
     }
   }
-  return (rows: rows, others: others);
+  // Group chats' own photos (set by their admins).
+  final photos = <String, String>{};
+  final groups = rows.where((r) => r.kind == 'group').map((r) => r.id).toList();
+  if (groups.isNotEmpty) {
+    try {
+      final g = await _db.from('conversations').select('id, photo_path').inFilter('id', groups).not('photo_path', 'is', null);
+      for (final r in _rows(g)) {
+        photos[r['id'] as String] = r['photo_path'] as String;
+      }
+    } catch (_) {}
+  }
+  return (rows: rows, others: others, photos: photos);
 }
 
 String _withoutExtension(String path) => path.replaceFirst(RegExp(r'\.[a-z0-9]+$', caseSensitive: false), '');
@@ -234,8 +245,8 @@ Future<List<ChatMessage>> _signFiles(List<ChatMessage> list) async {
 
 /// The latest page of a conversation (newest first), without what the
 /// member cleared for themselves; the conversation is then marked read.
-Future<({List<ChatMessage> messages, bool group, bool locked, String kind})> loadConversation(String conversationId, String userId) async {
-  final conv = await _db.from('conversations').select('kind, is_locked').eq('id', conversationId).maybeSingle();
+Future<({List<ChatMessage> messages, bool group, bool locked, String kind, String? photo})> loadConversation(String conversationId, String userId) async {
+  final conv = await _db.from('conversations').select('kind, is_locked, photo_path').eq('id', conversationId).maybeSingle();
   final pref = await _db.from('conversation_prefs').select('cleared_at').eq('conversation_id', conversationId).eq('user_id', userId).maybeSingle();
   final cleared = pref?['cleared_at'] as String?;
   Future<dynamic> page(String columns) {
@@ -254,7 +265,13 @@ Future<({List<ChatMessage> messages, bool group, bool locked, String kind})> loa
   }
   final messages = await _signFiles(_rows(data).map(ChatMessage.fromJson).toList());
   await markRead(conversationId);
-  return (messages: messages, group: conv?['kind'] != 'direct', locked: conv?['is_locked'] == true, kind: conv?['kind'] as String? ?? '');
+  return (
+    messages: messages,
+    group: conv?['kind'] != 'direct',
+    locked: conv?['is_locked'] == true,
+    kind: conv?['kind'] as String? ?? '',
+    photo: conv?['photo_path'] as String?,
+  );
 }
 
 Future<List<ChatMessage>> signOne(ChatMessage m) => _signFiles([m]);
