@@ -165,7 +165,8 @@ class _VenuesScreenState extends ConsumerState<VenuesScreen> {
     final query = _search.text.trim();
     final cityName = _city == null ? _allCities : _cities.where((x) => x.id == _city).map((x) => x.name).firstOrNull ?? st('discovery.city');
     final width = MediaQuery.of(context).size.width;
-    final columns = width >= 900 ? 4 : (width >= 600 ? 3 : 2);
+    // One large photo card per row on a phone, as on a booking app.
+    final columns = width >= 900 ? 3 : (width >= 600 ? 2 : 1);
 
     return Scaffold(
       body: RefreshIndicator.adaptive(
@@ -255,7 +256,7 @@ class _VenuesScreenState extends ConsumerState<VenuesScreen> {
                   crossAxisCount: columns,
                   mainAxisSpacing: 12,
                   crossAxisSpacing: 12,
-                  childAspectRatio: 0.78,
+                  childAspectRatio: 1.45,
                   children: List.generate(columns * 3, (_) => const Skeleton(height: 220, radius: 22)),
                 ),
               )
@@ -275,7 +276,7 @@ class _VenuesScreenState extends ConsumerState<VenuesScreen> {
                     crossAxisCount: columns,
                     mainAxisSpacing: 12,
                     crossAxisSpacing: 12,
-                    childAspectRatio: 0.78,
+                    childAspectRatio: 1.45,
                   ),
                   itemCount: items.length,
                   itemBuilder: (_, i) => Rise(

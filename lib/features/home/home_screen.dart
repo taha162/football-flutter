@@ -265,14 +265,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               index: 6,
               title: 'ملاعب في مدينتك',
               child: SizedBox(
-                height: 222,
+                height: 180,
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.symmetric(horizontal: 20),
                   itemCount: data.venues.length,
                   separatorBuilder: (_, _) => const SizedBox(width: 12),
                   itemBuilder: (_, i) => SizedBox(
-                    width: 170,
+                    width: 270,
                     child: VenueTile(venue: data.venues[i], onTap: () => context.push('/venue/${data.venues[i].id}')),
                   ),
                 ),

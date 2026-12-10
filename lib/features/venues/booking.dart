@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -13,7 +14,8 @@ import '../../core/session.dart';
 import '../../core/site_api.dart';
 import '../../core/texts.dart';
 import '../../core/theme.dart';
-import '../../data/repository.dart' show dbCode;
+import '../../data/repository.dart' show dbCode, publicUrl;
+import '../../ui/match_card.dart' show night;
 import '../../ui/bits.dart';
 import '../../ui/form.dart';
 import '../../ui/glass.dart';
@@ -113,7 +115,7 @@ class _BookScreenState extends ConsumerState<BookScreen> {
         _db
             .from('venues')
             .select(
-              'id, name, booking_mode, verification_status, deposit_instructions, auto_confirm_bookings, cancellation_deadline_hours, fields:venue_fields(id, name, is_active), hours:venue_opening_hours(weekday)',
+              'id, name, cover_image_path, booking_mode, verification_status, deposit_instructions, auto_confirm_bookings, cancellation_deadline_hours, fields:venue_fields(id, name, is_active), hours:venue_opening_hours(weekday)',
             )
             .eq('id', widget.venueId)
             .maybeSingle(),
@@ -285,180 +287,67 @@ class _BookScreenState extends ConsumerState<BookScreen> {
     final autoConfirm = v['auto_confirm_bookings'] == true;
     final deadline = (v['cancellation_deadline_hours'] as num?)?.toInt() ?? 0;
     final instructions = (v['deposit_instructions'] as String?)?.trim() ?? '';
+    final cover = publicUrl('venue-images', v['cover_image_path'] as String?);
     return Scaffold(
-      appBar: AppBar(title: Text(title)),
+      extendBodyBehindAppBar: true,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        foregroundColor: Colors.white,
+        systemOverlayStyle: SystemUiOverlayStyle.light,
+        leading: GlassBack(onTap: () => Navigator.of(context).maybePop()),
+      ),
       body: ListView(
         controller: _scroll,
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        padding: EdgeInsets.fromLTRB(16, 12, 16, 32 + MediaQuery.paddingOf(context).bottom),
+        padding: EdgeInsets.only(bottom: 32 + MediaQuery.paddingOf(context).bottom),
         children: [
-          if (atLimit) ...[
-            Notice('${st('booking.pendingLimitTitle', {'count': _pending.count})}. ${st('booking.pendingLimitBody')}', tone: Tone.info),
-            const SizedBox(height: 16),
-          ],
-          if (courts.length > 1) ...[
-            T(st('booking.field'), weight: FontWeight.w700),
-            const SizedBox(height: 8),
-            LayoutBuilder(
-              builder: (context, box) {
-                final w = (box.maxWidth - 16) / 3;
-                return Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final f in courts)
-                      _chip(
-                        on: _field == f.id,
-                        width: w,
-                        label: f.name,
-                        onTap: () {
-                          setState(() => _field = f.id);
-                          _loadFree();
-                        },
-                        // A court as a tile: its name large at the bottom, a tick when chosen.
-                        child: SizedBox(
-                          height: 62,
-                          child: Stack(
-                            children: [
-                              Align(
-                                alignment: AlignmentDirectional.bottomStart,
-                                child: T(f.name, weight: FontWeight.w800, size: 17, maxLines: 2),
-                              ),
-                              if (_field == f.id) PositionedDirectional(top: 0, end: 0, child: Icon(PhFill.checkCircle, size: 20, color: c.accentInk)),
-                            ],
-                          ),
-                        ),
-                      ),
+          _BookHero(name: '${v['name'] ?? ''}', cover: cover),
+          // The choices on a sheet that rises over the photo.
+          Transform.translate(
+            offset: const Offset(0, -30),
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(18, 22, 18, 8),
+              decoration: BoxDecoration(
+                color: c.bg,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (atLimit) ...[
+                    Notice('${st('booking.pendingLimitTitle', {'count': _pending.count})}. ${st('booking.pendingLimitBody')}', tone: Tone.info),
+                    const SizedBox(height: 16),
                   ],
-                );
-              },
-            ),
-            const SizedBox(height: 16),
-          ],
-          T(st('booking.date'), weight: FontWeight.w700),
-          const SizedBox(height: 8),
-          SizedBox(
-            height: 82,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: _days.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 8),
-              itemBuilder: (_, i) {
-                final d = _days[i];
-                final parts = d.label.split(' ');
-                return _chip(
-                  on: _date == d.date,
-                  width: 66,
-                  label: d.label,
-                  onTap: () {
-                    setState(() => _date = d.date);
-                    _loadFree();
-                  },
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      T(parts.first, muted: true, size: 12, maxLines: 1),
-                      Text(
-                        parts.length > 1 ? parts[1] : '',
-                        style: TextStyle(
-                          fontFamily: Fonts.score,
-                          fontFamilyFallback: const [Fonts.text],
-                          fontWeight: FontWeight.w700,
-                          fontSize: 22,
-                          height: 1.1,
-                          color: c.ink,
-                        ),
-                      ),
-                      T(parts.length > 2 ? parts[2] : '', muted: true, size: 11, maxLines: 1),
-                    ],
-                  ),
-                );
-              },
-            ),
-          ),
-          const SizedBox(height: 16),
-          T(st('booking.duration'), weight: FontWeight.w700),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final m in bookingDurations)
-                _chip(
-                  on: _duration == m,
-                  onTap: () {
-                    setState(() => _duration = m);
-                    _loadFree();
-                  },
-                  child: T(durationLabel(m), weight: FontWeight.w600),
-                ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          const T('الأوقات المتاحة', weight: FontWeight.w700),
-          const SizedBox(height: 8),
-          if (_free == null)
-            const Center(
-              child: Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator.adaptive()),
-            )
-          else if (_free!.isEmpty)
-            T(st('booking.freeNone'), muted: true)
-          else
-            Builder(
-              builder: (context) {
-                String partOf(String t) {
-                  final h = int.tryParse(t.substring(0, 2)) ?? 0;
-                  return h < 12 ? 'morning' : (h < 17 ? 'afternoon' : 'evening');
-                }
-
-                const names = {'all': 'الكل', 'morning': 'صباحاً', 'afternoon': 'عصراً', 'evening': 'مساءً'};
-                final parts = [
-                  'all',
-                  ...['morning', 'afternoon', 'evening'].where((p) => _free!.any((t) => partOf(t) == p)),
-                ];
-                final part = parts.contains(_part) ? _part : 'all';
-                final shown = _free!.where((t) => part == 'all' || partOf(t) == part).toList();
-                String endOf(String t) {
-                  final m = (int.parse(t.substring(0, 2)) * 60 + int.parse(t.substring(3, 5)) + _duration) % (24 * 60);
-                  return '${(m ~/ 60).toString().padLeft(2, '0')}:${(m % 60).toString().padLeft(2, '0')}';
-                }
-
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (parts.length > 2) ...[
-                      PillTabs<String>(tabs: [for (final p in parts) (p, names[p]!)], value: part, onChanged: (p) => setState(() => _part = p)),
-                      const SizedBox(height: 10),
-                    ],
+                  if (courts.length > 1) ...[
+                    T(st('booking.field'), weight: FontWeight.w700),
+                    const SizedBox(height: 8),
                     LayoutBuilder(
                       builder: (context, box) {
-                        final w = (box.maxWidth - 8) / 2;
+                        final w = (box.maxWidth - 16) / 3;
                         return Wrap(
                           spacing: 8,
                           runSpacing: 8,
                           children: [
-                            for (final start in shown)
+                            for (final f in courts)
                               _chip(
-                                on: _time == start,
+                                on: _field == f.id,
                                 width: w,
-                                label: '${clock(start)} – ${clock(endOf(start))}',
-                                onTap: () => _choose(start),
+                                label: f.name,
+                                onTap: () {
+                                  setState(() => _field = f.id);
+                                  _loadFree();
+                                },
+                                // A court as a tile: its name large at the bottom, a tick when chosen.
                                 child: SizedBox(
-                                  height: 34,
-                                  child: Center(
-                                    child: FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      child: Text(
-                                        '${clock(start)} – ${clock(endOf(start))}',
-                                        style: TextStyle(
-                                          fontFamily: Fonts.text,
-                                          fontWeight: FontWeight.w700,
-                                          fontSize: 15,
-                                          color: c.ink,
-                                          fontFeatures: const [FontFeature.tabularFigures()],
-                                        ),
+                                  height: 62,
+                                  child: Stack(
+                                    children: [
+                                      Align(
+                                        alignment: AlignmentDirectional.bottomStart,
+                                        child: T(f.name, weight: FontWeight.w800, size: 17, maxLines: 2),
                                       ),
-                                    ),
+                                      if (_field == f.id) PositionedDirectional(top: 0, end: 0, child: Icon(PhFill.checkCircle, size: 20, color: c.accentInk)),
+                                    ],
                                   ),
                                 ),
                               ),
@@ -466,86 +355,292 @@ class _BookScreenState extends ConsumerState<BookScreen> {
                         );
                       },
                     ),
+                    const SizedBox(height: 16),
                   ],
-                );
-              },
-            ),
-          if (_error != null) ...[const SizedBox(height: 16), Notice(_error!)],
-          if (q != null) ...[
-            const SizedBox(height: 16),
-            if (!q.available)
-              Notice(q.conflictText, tone: Tone.info)
-            else
-              Rise(
-                child: LiquidGlass(
-                  radius: 24,
-                  tint: c.accent,
-                  opacity: c.dark ? 0.7 : 0.85,
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(child: T(st('booking.price'), weight: FontWeight.w700)),
-                            Text(
-                              formatPrice(q.priceTotal, q.currency),
-                              style: TextStyle(
-                                fontFamily: Fonts.score,
-                                fontFamilyFallback: const [Fonts.text],
-                                fontSize: 26,
-                                fontWeight: FontWeight.w700,
-                                color: c.ink,
+                  T(st('booking.date'), weight: FontWeight.w700),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    height: 82,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: _days.length,
+                      separatorBuilder: (_, _) => const SizedBox(width: 8),
+                      itemBuilder: (_, i) {
+                        final d = _days[i];
+                        final parts = d.label.split(' ');
+                        return _chip(
+                          on: _date == d.date,
+                          width: 66,
+                          label: d.label,
+                          onTap: () {
+                            setState(() => _date = d.date);
+                            _loadFree();
+                          },
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              T(parts.first, muted: true, size: 12, maxLines: 1),
+                              Text(
+                                parts.length > 1 ? parts[1] : '',
+                                style: TextStyle(
+                                  fontFamily: Fonts.score,
+                                  fontFamilyFallback: const [Fonts.text],
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 22,
+                                  height: 1.1,
+                                  color: c.ink,
+                                ),
                               ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        if (deposit != null && deposit > 0) ...[
-                          T('${st('booking.depositTitle')}: ${formatPrice(deposit, q.currency)}', weight: FontWeight.w700),
-                          T(st('booking.depositNote', {'minutes': q.depositHoldMinutes}), muted: true),
-                          if (instructions.isNotEmpty) ...[
-                            const SizedBox(height: 6),
-                            Container(
-                              padding: const EdgeInsets.all(10),
-                              decoration: BoxDecoration(color: c.surface2, borderRadius: BorderRadius.circular(12)),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  T(st('booking.howToPay'), weight: FontWeight.w600),
-                                  SelectableText(
-                                    instructions,
-                                    style: TextStyle(fontFamily: Fonts.text, color: c.ink),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                          const SizedBox(height: 6),
-                          T(st('booking.cancellationRuleDeposit', {'hours': deadline}), muted: true, size: 13),
-                        ] else ...[
-                          T(autoConfirm ? st('booking.autoConfirmNote') : st('booking.requestNote'), muted: true),
-                          T(st('booking.paymentNote'), muted: true, size: 13),
-                          T(st('booking.cancellationRule', {'hours': deadline}), muted: true, size: 13),
-                        ],
-                        const SizedBox(height: 12),
-                        Field(label: st('booking.note'), controller: _note, lines: 3, maxLength: 500),
-                        const SizedBox(height: 12),
-                        PrimaryButton(
-                          label: deposit != null && deposit > 0 ? st('booking.holdAndPay') : (autoConfirm ? st('booking.bookNow') : st('booking.sendRequest')),
-                          busy: _busy,
-                          onPressed: atLimit ? null : _book,
-                        ),
-                      ],
+                              T(parts.length > 2 ? parts[2] : '', muted: true, size: 11, maxLines: 1),
+                            ],
+                          ),
+                        );
+                      },
                     ),
                   ),
-                ),
+                  const SizedBox(height: 16),
+                  T(st('booking.duration'), weight: FontWeight.w700),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final m in bookingDurations)
+                        _chip(
+                          on: _duration == m,
+                          onTap: () {
+                            setState(() => _duration = m);
+                            _loadFree();
+                          },
+                          child: T(durationLabel(m), weight: FontWeight.w600),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  const T('الأوقات المتاحة', weight: FontWeight.w700),
+                  const SizedBox(height: 8),
+                  if (_free == null)
+                    const Center(
+                      child: Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator.adaptive()),
+                    )
+                  else if (_free!.isEmpty)
+                    T(st('booking.freeNone'), muted: true)
+                  else
+                    Builder(
+                      builder: (context) {
+                        String partOf(String t) {
+                          final h = int.tryParse(t.substring(0, 2)) ?? 0;
+                          return h < 12 ? 'morning' : (h < 17 ? 'afternoon' : 'evening');
+                        }
+
+                        const names = {'all': 'الكل', 'morning': 'صباحاً', 'afternoon': 'عصراً', 'evening': 'مساءً'};
+                        final parts = [
+                          'all',
+                          ...['morning', 'afternoon', 'evening'].where((p) => _free!.any((t) => partOf(t) == p)),
+                        ];
+                        final part = parts.contains(_part) ? _part : 'all';
+                        final shown = _free!.where((t) => part == 'all' || partOf(t) == part).toList();
+                        String endOf(String t) {
+                          final m = (int.parse(t.substring(0, 2)) * 60 + int.parse(t.substring(3, 5)) + _duration) % (24 * 60);
+                          return '${(m ~/ 60).toString().padLeft(2, '0')}:${(m % 60).toString().padLeft(2, '0')}';
+                        }
+
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (parts.length > 2) ...[
+                              PillTabs<String>(tabs: [for (final p in parts) (p, names[p]!)], value: part, onChanged: (p) => setState(() => _part = p)),
+                              const SizedBox(height: 10),
+                            ],
+                            LayoutBuilder(
+                              builder: (context, box) {
+                                final w = (box.maxWidth - 8) / 2;
+                                return Wrap(
+                                  spacing: 8,
+                                  runSpacing: 8,
+                                  children: [
+                                    for (final start in shown)
+                                      _chip(
+                                        on: _time == start,
+                                        width: w,
+                                        label: '${clock(start)} – ${clock(endOf(start))}',
+                                        onTap: () => _choose(start),
+                                        child: SizedBox(
+                                          height: 34,
+                                          child: Center(
+                                            child: FittedBox(
+                                              fit: BoxFit.scaleDown,
+                                              child: Text(
+                                                '${clock(start)} – ${clock(endOf(start))}',
+                                                style: TextStyle(
+                                                  fontFamily: Fonts.text,
+                                                  fontWeight: FontWeight.w700,
+                                                  fontSize: 15,
+                                                  color: c.ink,
+                                                  fontFeatures: const [FontFeature.tabularFigures()],
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                );
+                              },
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                  if (_error != null) ...[const SizedBox(height: 16), Notice(_error!)],
+                  if (q != null) ...[
+                    const SizedBox(height: 16),
+                    if (!q.available)
+                      Notice(q.conflictText, tone: Tone.info)
+                    else
+                      Rise(
+                        child: LiquidGlass(
+                          radius: 24,
+                          tint: c.accent,
+                          opacity: c.dark ? 0.7 : 0.85,
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(child: T(st('booking.price'), weight: FontWeight.w700)),
+                                    Text(
+                                      formatPrice(q.priceTotal, q.currency),
+                                      style: TextStyle(
+                                        fontFamily: Fonts.score,
+                                        fontFamilyFallback: const [Fonts.text],
+                                        fontSize: 26,
+                                        fontWeight: FontWeight.w700,
+                                        color: c.ink,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+                                if (deposit != null && deposit > 0) ...[
+                                  T('${st('booking.depositTitle')}: ${formatPrice(deposit, q.currency)}', weight: FontWeight.w700),
+                                  T(st('booking.depositNote', {'minutes': q.depositHoldMinutes}), muted: true),
+                                  if (instructions.isNotEmpty) ...[
+                                    const SizedBox(height: 6),
+                                    Container(
+                                      padding: const EdgeInsets.all(10),
+                                      decoration: BoxDecoration(color: c.surface2, borderRadius: BorderRadius.circular(12)),
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          T(st('booking.howToPay'), weight: FontWeight.w600),
+                                          SelectableText(
+                                            instructions,
+                                            style: TextStyle(fontFamily: Fonts.text, color: c.ink),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                  const SizedBox(height: 6),
+                                  T(st('booking.cancellationRuleDeposit', {'hours': deadline}), muted: true, size: 13),
+                                ] else ...[
+                                  T(autoConfirm ? st('booking.autoConfirmNote') : st('booking.requestNote'), muted: true),
+                                  T(st('booking.paymentNote'), muted: true, size: 13),
+                                  T(st('booking.cancellationRule', {'hours': deadline}), muted: true, size: 13),
+                                ],
+                                const SizedBox(height: 12),
+                                Field(label: st('booking.note'), controller: _note, lines: 3, maxLength: 500),
+                                const SizedBox(height: 12),
+                                PrimaryButton(
+                                  label: deposit != null && deposit > 0
+                                      ? st('booking.holdAndPay')
+                                      : (autoConfirm ? st('booking.bookNow') : st('booking.sendRequest')),
+                                  busy: _busy,
+                                  onPressed: atLimit ? null : _book,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                  ] else if (_time != null) ...[
+                    const SizedBox(height: 16),
+                    const Center(child: CircularProgressIndicator.adaptive()),
+                  ],
+                ],
               ),
-          ] else if (_time != null) ...[
-            const SizedBox(height: 16),
-            const Center(child: CircularProgressIndicator.adaptive()),
-          ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The top of the booking page: the venue's photo (or a night pitch), dark at
+/// the bottom, with its name large over it.
+class _BookHero extends StatelessWidget {
+  const _BookHero({required this.name, this.cover});
+
+  final String name;
+  final String? cover;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final top = MediaQuery.paddingOf(context).top;
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    return SizedBox(
+      height: 300 + top,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (cover != null)
+            CachedNetworkImage(
+              imageUrl: cover!,
+              fit: BoxFit.cover,
+              memCacheWidth: (MediaQuery.sizeOf(context).width * dpr).round(),
+              errorWidget: (_, _, _) => const DecoratedBox(
+                decoration: BoxDecoration(gradient: LinearGradient(colors: night)),
+              ),
+            )
+          else
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: night),
+              ),
+            ),
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0x66000000), Color(0x11000000), Color(0xCC050A07)],
+                stops: [0, 0.4, 1],
+              ),
+            ),
+          ),
+          PositionedDirectional(
+            start: 20,
+            end: 20,
+            bottom: 52,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                T('حجز ملعب', size: 13, weight: FontWeight.w800, color: c.accent),
+                const SizedBox(height: 2),
+                Text(
+                  name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontFamily: Fonts.text, fontSize: 30, fontWeight: FontWeight.w800, color: Colors.white, height: 1.3),
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );
