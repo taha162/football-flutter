@@ -23,6 +23,20 @@ Future<void> openDirections(double lat, double lng) async {
   await launchUrl(web, mode: LaunchMode.externalApplication);
 }
 
+/// A place shown in the phone's maps app with a pin and its name (Apple Maps
+/// on iPhone, the maps app on Android), or Google Maps on the web.
+Future<void> openInMaps(double lat, double lng, {String? name}) async {
+  final label = Uri.encodeComponent(name ?? '');
+  final web = Uri.parse('https://www.google.com/maps/search/?api=1&query=$lat,$lng');
+  Uri app = web;
+  if (!kIsWeb && Platform.isIOS) app = Uri.parse('maps://?ll=$lat,$lng&q=${label.isEmpty ? '$lat,$lng' : label}');
+  if (!kIsWeb && Platform.isAndroid) app = Uri.parse('geo:$lat,$lng?q=$lat,$lng${label.isEmpty ? '' : '($label)'}');
+  try {
+    if (await launchUrl(app, mode: LaunchMode.externalApplication)) return;
+  } catch (_) {}
+  await launchUrl(web, mode: LaunchMode.externalApplication);
+}
+
 /// A titled part of a page.
 class Section extends StatelessWidget {
   const Section({super.key, required this.title, required this.children, this.index = 0});

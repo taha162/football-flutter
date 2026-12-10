@@ -122,7 +122,7 @@ class _Page extends StatelessWidget {
           children: [
             if (lat != null && lng != null)
               Expanded(
-                child: WideButton(icon: PhFill.navigationArrow, label: st('venuePage.directions'), onTap: () => openDirections(lat, lng)),
+                child: WideButton(icon: PhFill.mapPin, label: 'الموقع على الخريطة', onTap: () => openInMaps(lat, lng, name: v.name)),
               ),
             if (lat != null && lng != null && page.staff) const SizedBox(width: 10),
             if (page.staff)

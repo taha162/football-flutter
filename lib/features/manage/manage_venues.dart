@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/errors.dart';
-import '../../core/media.dart' show currentPosition;
 import '../../core/session.dart';
 import '../../core/texts.dart';
 import '../../core/theme.dart';
@@ -16,6 +15,7 @@ import '../../ui/bits.dart';
 import '../../ui/form.dart';
 import '../../ui/icons.dart';
 import '../../ui/kit.dart';
+import '../../ui/map_picker.dart';
 import '../../ui/venue_card.dart';
 
 /// The venues the member runs (the site's /manage/venues): each with its
@@ -223,7 +223,6 @@ class Court {
 typedef VenueFormExtra = ({bool several, Court court, BookingSettings? settings});
 
 final _digits = FilteringTextInputFormatter.digitsOnly;
-final _coordinate = FilteringTextInputFormatter.allow(RegExp(r'[-0-9.]'));
 
 String? _trimmed(TextEditingController c) => c.text.trim().isEmpty ? null : c.text.trim();
 
@@ -287,28 +286,6 @@ class _VenueFormState extends State<VenueForm> {
       c.dispose();
     }
     super.dispose();
-  }
-
-  bool _locating = false;
-  String? _locationProblem;
-
-  /// Standing at the venue: the phone's position fills the coordinates.
-  Future<void> _here() async {
-    setState(() {
-      _locating = true;
-      _locationProblem = null;
-    });
-    final spot = await currentPosition();
-    if (!mounted) return;
-    setState(() {
-      _locating = false;
-      if (spot.error != null) {
-        _locationProblem = spot.error == 'location_denied' ? 'اسمح للتطبيق بمعرفة موقعك من إعدادات الهاتف.' : st('messages.locationFailed');
-      } else {
-        _lat.text = spot.lat!.toStringAsFixed(6);
-        _lng.text = spot.lng!.toStringAsFixed(6);
-      }
-    });
   }
 
   bool get _valid => _name.text.trim().length >= 2 && _city.isNotEmpty && (!widget.creating || _several || (int.tryParse(_price.text) ?? 0) > 0);
@@ -384,45 +361,50 @@ class _VenueFormState extends State<VenueForm> {
         gap,
         Field(label: st('venueForm.address'), controller: _address, maxLength: 300, action: TextInputAction.next),
         gap,
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Field(
-                label: st('venueForm.latitude'),
-                controller: _lat,
-                placeholder: '33.31',
-                ltr: true,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
-                formatters: [_coordinate],
+        // Where the venue is: picked on a map, never typed as numbers.
+        Builder(
+          builder: (context) {
+            final c = context.colors;
+            final set = double.tryParse(_lat.text) != null && double.tryParse(_lng.text) != null;
+            return Tap(
+              label: 'موقع الملعب على الخريطة',
+              onTap: () async {
+                final spot = await pickOnMap(context, lat: double.tryParse(_lat.text), lng: double.tryParse(_lng.text));
+                if (spot == null || !mounted) return;
+                setState(() {
+                  _lat.text = spot.lat.toStringAsFixed(6);
+                  _lng.text = spot.lng.toStringAsFixed(6);
+                });
+              },
+              child: Container(
+                padding: const EdgeInsets.all(14),
+                decoration: ShapeDecoration(
+                  color: c.surface,
+                  shape: RoundedSuperellipseBorder(
+                    borderRadius: BorderRadius.circular(18),
+                    side: BorderSide(color: c.line),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(PhFill.mapPin, size: 24, color: set ? c.accentText : c.muted),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const T('موقع الملعب', weight: FontWeight.w700),
+                          T(set ? 'محدد على الخريطة' : 'لم يُحدد بعد', muted: true, size: 13),
+                        ],
+                      ),
+                    ),
+                    T(set ? 'تغيير' : 'تحديد', weight: FontWeight.w700, color: c.accentText),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Field(
-                label: st('venueForm.longitude'),
-                controller: _lng,
-                placeholder: '44.36',
-                ltr: true,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
-                formatters: [_coordinate],
-              ),
-            ),
-          ],
+            );
+          },
         ),
-        const SizedBox(height: 4),
-        T(st('venueForm.coordsHint'), muted: true, size: 12),
-        const SizedBox(height: 8),
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: SmallButton(
-            icon: PhFill.navigationArrow,
-            label: _locating ? st('messages.locating') : 'أنا في الملعب الآن: موقعي الحالي',
-            busy: _locating,
-            onTap: _here,
-          ),
-        ),
-        if (_locationProblem != null) ...[const SizedBox(height: 6), T(_locationProblem!, size: 12, color: context.colors.danger)],
         gap,
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
