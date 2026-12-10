@@ -54,7 +54,7 @@ class MessagesScreen extends ConsumerStatefulWidget {
 }
 
 class _MessagesScreenState extends ConsumerState<MessagesScreen> {
-  ({List<Conversation> rows, Map<String, Face> others})? _data;
+  ({List<Conversation> rows, Map<String, Face> others, Map<String, String> photos})? _data;
   String? _error;
   String _query = '';
   String _filter = 'all';
@@ -238,7 +238,7 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
                     key: ValueKey(r.id),
                     row: r,
                     title: title,
-                    avatarUrl: publicUrl('avatars', other?.avatarPath),
+                    avatarUrl: r.kind == 'direct' ? publicUrl('avatars', other?.avatarPath) : publicUrl('group-photos', data.photos[r.id]),
                     onTap: () async {
                       await context.push('/chat/${r.id}', extra: title);
                       _load();
@@ -290,7 +290,7 @@ class _Row extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
           child: Row(
             children: [
-              row.kind == 'direct'
+              row.kind == 'direct' || avatarUrl != null
                   ? Container(
                       padding: const EdgeInsets.all(2),
                       decoration: BoxDecoration(

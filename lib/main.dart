@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as lg;
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -9,6 +10,8 @@ import 'core/texts.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Apple's Liquid Glass (refraction, rim light) drawn by shaders, warmed up once.
+  await lg.LiquidGlassWidgets.initialize();
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   await Texts.load();
   await _start();
@@ -31,5 +34,10 @@ Future<void> _start() async {
     // its answers and its end, and a call can still ring.
     realtimeLifecycleOptions: const RealtimeLifecycleOptions.manual(),
   );
-  runApp(const ProviderScope(child: MalaabApp()));
+  runApp(
+    lg.LiquidGlassWidgets.wrap(
+      brightnessResolver: Theme.maybeBrightnessOf,
+      child: const ProviderScope(child: MalaabApp()),
+    ),
+  );
 }
