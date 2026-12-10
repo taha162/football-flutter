@@ -37,7 +37,9 @@ class OnboardingScreen extends ConsumerStatefulWidget {
 
 class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   final _name = TextEditingController();
+  final _username = TextEditingController();
   final _bio = TextEditingController();
+  String? _usernameError;
   List<({String id, String name})>? _cities;
   String? _city;
   Set<String> _positionsSel = {};
@@ -51,12 +53,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   void initState() {
     super.initState();
     _name.addListener(() => setState(() {}));
+    _username.text = ref.read(authProvider).profile?.username ?? '';
     _load();
   }
 
   @override
   void dispose() {
     _name.dispose();
+    _username.dispose();
     _bio.dispose();
     super.dispose();
   }
@@ -93,7 +97,24 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     setState(() {
       _busy = true;
       _error = null;
+      _usernameError = null;
     });
+    // The username first: its own checks (taken, its form, how often).
+    final username = _username.text.trim().replaceFirst(RegExp(r'^@+'), '');
+    if (username.isNotEmpty && username != ref.read(authProvider).profile?.username) {
+      try {
+        await _db.rpc('set_username', params: {'p_username': username});
+      } catch (e) {
+        final code = dbCode(e);
+        if (mounted) {
+          setState(() {
+            _busy = false;
+            code == 'generic' || code == 'forbidden' ? _error = errorText(code) : _usernameError = fieldText(code);
+          });
+        }
+        return;
+      }
+    }
     try {
       await _db.rpc(
         'update_my_profile',
@@ -144,6 +165,15 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           const Skeleton(height: 120, radius: 16),
         ] else ...[
           Field(label: 'الاسم الظاهر', controller: _name, maxLength: 40, autofill: const [AutofillHints.name]),
+          Field(
+            label: 'اسم المستخدم',
+            controller: _username,
+            ltr: true,
+            maxLength: 20,
+            placeholder: '@',
+            keyboardType: TextInputType.visiblePassword,
+            error: _usernameError,
+          ),
           const T('المدينة', weight: FontWeight.w700),
           Choice<String>(options: [for (final c in list) (c.id, c.name)], selected: {?_city}, onChanged: (v) => setState(() => _city = v.firstOrNull)),
           const T('مراكزك', weight: FontWeight.w700),
@@ -202,19 +232,15 @@ class SettingsScreen extends ConsumerStatefulWidget {
 }
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
-  final _username = TextEditingController();
   Set<String>? _muted;
   bool _hidden = false;
   ({bool bookings, bool promos})? _whatsapp;
   List<({String id, String name, String? avatar})> _blocked = const [];
   ({Tone tone, String text})? _message;
-  String? _usernameError;
 
   @override
   void initState() {
     super.initState();
-    _username.text = ref.read(authProvider).profile?.username ?? '';
-    _username.addListener(() => setState(() {}));
     if (widget.changed == 'email') _message = (tone: Tone.success, text: st('settings.emailChanged'));
     if (widget.changed == 'phone') _message = (tone: Tone.success, text: st('settings.phoneChanged'));
     _load();
@@ -222,7 +248,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   @override
   void dispose() {
-    _username.dispose();
     super.dispose();
   }
 
@@ -282,25 +307,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
-  Future<void> _saveUsername() async {
-    FocusScope.of(context).unfocus();
-    setState(() {
-      _usernameError = null;
-      _message = null;
-    });
-    try {
-      await _db.rpc('set_username', params: {'p_username': _username.text.trim().replaceFirst(RegExp(r'^@+'), '')});
-    } catch (e) {
-      final code = dbCode(e);
-      if (mounted) {
-        setState(() => code == 'generic' || code == 'forbidden' ? _message = (tone: Tone.danger, text: errorText(code)) : _usernameError = fieldText(code));
-      }
-      return;
-    }
-    await ref.read(authProvider).refreshProfile();
-    if (mounted) setState(() => _message = (tone: Tone.success, text: 'تم حفظ اسم المستخدم.'));
-  }
-
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -337,30 +343,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ],
                 ),
                 T(st('settings.deleteNote'), muted: true, size: 12),
-              ],
-            ),
-          ],
-        ),
-        Section(
-          title: 'اسم المستخدم',
-          children: [
-            Panel(
-              children: [
-                Field(
-                  label: 'اسم المستخدم',
-                  controller: _username,
-                  ltr: true,
-                  maxLength: 20,
-                  keyboardType: TextInputType.visiblePassword,
-                  hint: 'يبحث به أصدقاؤك عنك. يمكن تغييره بضع مرات في اليوم.',
-                  error: _usernameError,
-                  action: TextInputAction.done,
-                ),
-                SmallButton(
-                  icon: PhBold.check,
-                  label: 'حفظ اسم المستخدم',
-                  onTap: _username.text.trim().isEmpty || _username.text.trim() == auth.profile?.username ? null : _saveUsername,
-                ),
               ],
             ),
           ],
