@@ -11,6 +11,7 @@ import '../../core/texts.dart';
 import '../../core/theme.dart';
 import '../../data/match_detail.dart';
 import '../../data/repository.dart' show dbCode;
+import '../../ui/toast.dart';
 import '../../data/venues.dart' show areas, cities;
 import '../../ui/bits.dart';
 import '../../ui/form.dart';
@@ -219,8 +220,21 @@ class _NewMatchScreenState extends ConsumerState<NewMatchScreen> {
           'p_repeat_weeks': v.repeatWeeks,
         },
       );
+      // A venue and a court chosen: the venue gets the booking request now
+      // (its deposit is asked for when the match fills).
+      String? bookingProblem;
+      if (v.venueId.isNotEmpty && v.fieldId.isNotEmpty && id is String) {
+        try {
+          await _db.rpc('request_match_booking', params: {'p_match_id': id});
+        } catch (e) {
+          final code = dbCode(e);
+          // Before the site's update (…0055) there is no such request: the match stands alone.
+          if (code != 'PGRST202' && code != 'generic') bookingProblem = errorText(code);
+        }
+      }
       if (!mounted) return;
       HapticFeedback.mediumImpact();
+      if (bookingProblem != null) showToast(context, 'لم يُرسل طلب حجز الملعب: $bookingProblem', tone: Tone.danger);
       context.pushReplacement('/match/$id');
     } catch (e) {
       if (mounted) {

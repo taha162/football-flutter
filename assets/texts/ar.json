@@ -705,6 +705,7 @@
     "booking_awaiting_deposit": "حجز {user_name} في {venue_name} يوم {starts_at}. الوقت محجوز له حتى يرسل العربون.",
     "booking_deposit_reported": "يقول {user_name} إنه أرسل عربون حجز {starts_at} في {venue_name}. تأكد منه وثبّت الحجز.",
     "booking_deposit_expired": "أُلغي حجزك في {venue_name} يوم {starts_at} لأن العربون لم يُؤكَّد في الوقت المحدد.{refund, select, yes { وعلى الملعب أن يُرجع لك العربون.} other {}}",
+    "booking_deposit_due": "ادفع عربون حجز {venue_name} لمباراة {match_title} قبل {pay_by_at}، وإلا تُلغى المباراة.",
     "booking_deposit_refund_due": "وصل موعد حجز {starts_at} في {venue_name} دون التأكد من العربون، فيجب إرجاعه للزبون.",
     "booking_cancelled_refund": "ألغى {venue_name} حجزك يوم {starts_at}، وسيُرجع لك العربون.",
     "booking_deposit_refunded": "أرجع {venue_name} عربون حجزك يوم {starts_at}.",

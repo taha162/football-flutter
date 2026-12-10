@@ -829,7 +829,13 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> {
                       ),
                       T(formatPrice(b.price, b.currency), muted: true),
                       if (b.depositStatus != null) T(st('bookings.depositStatus.${b.depositStatus}'), muted: true, size: 13),
-                      if (awaiting && b.depositAmount != null) ...[
+                      // A match's booking: its deposit is asked for when the match fills (held until the match till then).
+                      if (awaiting &&
+                          b.depositAmount != null &&
+                          b.expiresAt != null &&
+                          DateTime.parse(b.expiresAt!).isAtSameMomentAs(DateTime.parse(b.startsAt)))
+                        const T('العربون يُطلب عند اكتمال المباراة', muted: true)
+                      else if (awaiting && b.depositAmount != null) ...[
                         const SizedBox(height: 8),
                         T(
                           '${st('bookings.awaitingTitle')} · ${st('bookings.depositAmount', {'amount': formatPrice(b.depositAmount!, b.currency)})}',

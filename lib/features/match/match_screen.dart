@@ -387,6 +387,8 @@ class _Page extends ConsumerWidget {
               label: st('matchDetail.bookingStatus'),
               value: st('match.booking.${m.bookingStatus}'),
               tone: m.bookingStatus == 'confirmed' ? c.success : null,
+              // The organizer's booking (and its deposit, once due) is in their bookings.
+              onTap: page.isOrganizer && m.bookingStatus == 'requested' ? () => context.push('/bookings') : null,
             ),
             if (m.pricePerPlayer > 0)
               _FactRow(
