@@ -303,9 +303,12 @@ class SheetOption extends StatelessWidget {
 /// board. Its bar gives it [width] (leadingWidth), so it sits [inset] from
 /// the screen's edge, as the buttons at the bar's other end do.
 class GlassBack extends StatelessWidget {
-  const GlassBack({super.key, required this.onTap});
+  const GlassBack({super.key, required this.onTap, this.onDark = true});
 
   final VoidCallback onTap;
+
+  /// Over a photo or the dark board (a white arrow), or over the page (dark).
+  final bool onDark;
 
   /// The space from the screen's edge to the bar's round buttons, both ends.
   static const inset = 16.0;
@@ -317,7 +320,7 @@ class GlassBack extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Align(
     alignment: AlignmentDirectional.centerEnd,
-    child: GlassIconButton(icon: PhBold.caretRight, label: 'رجوع', size: size, onTap: onTap, onDark: true),
+    child: GlassIconButton(icon: PhBold.caretRight, label: 'رجوع', size: size, onTap: onTap, onDark: onDark),
   );
 }
 

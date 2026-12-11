@@ -243,8 +243,9 @@ class PrimaryButton extends StatelessWidget {
       label: label,
       child: LiquidGlass(
         radius: null,
-        tint: enabled || busy ? c.accent : c.lineStrong,
-        tintStrength: enabled || busy ? 0.92 : 0.5,
+        // Can't be pressed yet: a quiet grey with its label still readable.
+        tint: enabled || busy ? c.accent : c.surface3,
+        tintStrength: enabled || busy ? 0.92 : 1,
         interactive: enabled,
         child: Container(
           height: 54,

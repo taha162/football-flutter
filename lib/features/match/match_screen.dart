@@ -266,11 +266,13 @@ class _MatchScreenState extends ConsumerState<MatchScreen> {
     // The page runs under the glass bar at the bottom; the top bar turns to
     // glass once the board has scrolled away.
     return FadingHeaderScaffold(
+      darkTop: page != null,
       title: page?.match.title,
-      actions: [
+      actionsFor: (onDark) => [
         if (page != null)
           Builder(
             builder: (context) => GlassIconButton(
+              onDark: onDark,
               icon: PhBold.export,
               label: 'مشاركة',
               size: GlassBack.size,

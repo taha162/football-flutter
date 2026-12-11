@@ -83,11 +83,13 @@ class VenueScreen extends ConsumerWidget {
     }
 
     return FadingHeaderScaffold(
+      darkTop: page != null,
       title: page?.venue.name,
-      actions: [
+      actionsFor: (onDark) => [
         if (page != null)
           Builder(
             builder: (context) => GlassIconButton(
+              onDark: onDark,
               icon: PhBold.export,
               label: 'مشاركة',
               size: GlassBack.size,
