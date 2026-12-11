@@ -49,14 +49,6 @@ flutter:
     - assets/texts/ar.json
     - assets/images/icon.png
   fonts:
-    - family: Cairo
-      fonts:
-        - asset: assets/fonts/Cairo_400Regular.ttf
-          weight: 400
-        - asset: assets/fonts/Cairo_600SemiBold.ttf
-          weight: 600
-        - asset: assets/fonts/Cairo_700Bold.ttf
-          weight: 700
     - family: BarlowCondensed
       fonts:
         - asset: assets/fonts/BarlowCondensed_600SemiBold.ttf

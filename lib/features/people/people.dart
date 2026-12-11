@@ -692,6 +692,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
       extendBodyBehindAppBar: true,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
+        leadingWidth: GlassBack.width,
         leading: GlassBack(onTap: () => Navigator.of(context).maybePop()),
       ),
       body: AnnotatedRegion<SystemUiOverlayStyle>(value: SystemUiOverlayStyle.light, child: body),
@@ -761,15 +762,7 @@ class _Stat extends StatelessWidget {
           Icon(icon, size: 20, color: c.accentText),
           Text(
             '$value',
-            style: TextStyle(
-              fontFamily: Fonts.score,
-              fontFeatures: Fonts.tabular,
-              fontFamilyFallback: const [Fonts.text],
-              fontSize: 34,
-              height: 1.2,
-              fontWeight: FontWeight.w700,
-              color: c.ink,
-            ),
+            style: TextStyle(fontFamily: Fonts.score, fontFeatures: Fonts.tabular, fontSize: 34, height: 1.2, fontWeight: FontWeight.w700, color: c.ink),
           ),
           T(label, muted: true, size: 12, maxLines: 1),
         ],
@@ -801,14 +794,7 @@ class _Meter extends StatelessWidget {
               Expanded(child: T(label, weight: FontWeight.w600)),
               Text(
                 value == null ? '—' : '$value',
-                style: TextStyle(
-                  fontFamily: Fonts.score,
-                  fontFeatures: Fonts.tabular,
-                  fontFamilyFallback: const [Fonts.text],
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: c.ink,
-                ),
+                style: TextStyle(fontFamily: Fonts.score, fontFeatures: Fonts.tabular, fontSize: 18, fontWeight: FontWeight.w700, color: c.ink),
               ),
             ],
           ),

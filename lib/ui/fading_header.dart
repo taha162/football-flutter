@@ -44,8 +44,12 @@ class FadingHeaderScaffoldScaffoldState extends State<FadingHeaderScaffold> {
         backgroundColor: Colors.transparent,
         foregroundColor: solid ? c.ink : Colors.white,
         systemOverlayStyle: solid && !c.dark ? SystemUiOverlayStyle.dark : SystemUiOverlayStyle.light,
+        leadingWidth: GlassBack.width,
         leading: GlassBack(onTap: () => Navigator.of(context).maybePop()),
-        actions: [...widget.actions, if (widget.actions.isNotEmpty) const SizedBox(width: 8)],
+        actions: [
+          ...widget.actions,
+          if (widget.actions.isNotEmpty) const SizedBox(width: GlassBack.inset),
+        ],
         title: widget.title == null
             ? null
             : Opacity(

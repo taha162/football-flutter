@@ -310,25 +310,11 @@ class _MethodTile extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
 
-  /// The tile's surface: Liquid Glass on iPhone (lime-tinted when chosen),
-  /// a plain card elsewhere; a crisp border marks the chosen one.
+  /// The tile's surface: a flat card; the chosen one lime-tinted with a crisp border.
   Widget _tile(BuildContext context, Widget child) {
     final c = context.colors;
-    final border = Border.all(color: selected ? (c.dark ? c.accent : c.pitch) : c.line, width: selected ? 1.6 : 1);
+    final border = Border.all(color: selected ? (c.dark ? c.accent : c.pitch) : Colors.transparent, width: 1.6);
     const pad = EdgeInsets.symmetric(horizontal: 16, vertical: 14);
-    if (useGlass(context)) {
-      return DecoratedBox(
-        position: DecorationPosition.foreground,
-        decoration: BoxDecoration(borderRadius: BorderRadius.circular(20), border: selected ? border : null),
-        child: LiquidGlass(
-          radius: 20,
-          tint: selected ? c.accent : null,
-          tintStrength: c.dark ? 0.14 : 0.24,
-          opacity: c.dark ? 0.62 : 0.92,
-          child: Padding(padding: pad, child: child),
-        ),
-      );
-    }
     return AnimatedContainer(
       duration: const Duration(milliseconds: 200),
       padding: pad,
@@ -481,7 +467,6 @@ class _CardTransfer extends StatelessWidget {
                     colors: [Color(0xFF222B26), Color(0xFF141917), Color(0xFF1C2420)],
                   ),
                   border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
-                  boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.16), blurRadius: 22, offset: const Offset(0, 10), spreadRadius: -12)],
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -788,22 +773,11 @@ class _Card extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    if (useGlass(context)) {
-      return LiquidGlass(
-        radius: 24,
-        opacity: c.dark ? 0.62 : 0.92,
-        child: Padding(padding: const EdgeInsets.all(18), child: child),
-      );
-    }
     return Container(
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
+      decoration: ShapeDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: c.line),
-        boxShadow: c.dark
-            ? null
-            : [BoxShadow(color: const Color(0xFF0D261A).withValues(alpha: 0.05), blurRadius: 24, offset: const Offset(0, 8), spreadRadius: -12)],
+        shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(24)),
       ),
       child: child,
     );

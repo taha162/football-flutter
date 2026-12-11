@@ -114,6 +114,9 @@ import flutter_callkit_incoming
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "MalaabPush") {
       MalaabPush.register(with: registrar)
     }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "MalaabAlert") {
+      MalaabAlert.register(with: registrar)
+    }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "MalaabVideo") {
       MalaabVideo.register(with: registrar)
     }
@@ -256,5 +259,60 @@ final class MalaabVideo: NSObject, FlutterPlugin {
         result(reply)
       }
     }
+  }
+}
+
+/// The app's alerts as the iPhone's own (the channel «malaab/alert»): Apple's
+/// alert controller, with its title, message, an optional text field and its
+/// buttons. The first button is the way out (Cancel's style) when there are
+/// several; a destructive one is red; the last one is the preferred action.
+/// Answers the index of the button pressed and the field's text.
+final class MalaabAlert: NSObject, FlutterPlugin {
+  static func register(with registrar: FlutterPluginRegistrar) {
+    let channel = FlutterMethodChannel(name: "malaab/alert", binaryMessenger: registrar.messenger())
+    registrar.addMethodCallDelegate(MalaabAlert(), channel: channel)
+  }
+
+  func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    guard call.method == "show", let args = call.arguments as? [String: Any],
+          let actions = args["actions"] as? [[String: Any]], !actions.isEmpty,
+          let top = MalaabAlert.topController() else {
+      result(FlutterMethodNotImplemented)
+      return
+    }
+    let title = args["title"] as? String
+    let message = args["message"] as? String
+    let alert = UIAlertController(title: title, message: (message?.isEmpty ?? true) ? nil : message, preferredStyle: .alert)
+    let field = args["field"] as? [String: Any]
+    if let field = field {
+      alert.addTextField { text in
+        text.text = field["text"] as? String
+        text.placeholder = field["placeholder"] as? String
+        text.clearButtonMode = .whileEditing
+      }
+    }
+    var answered = false
+    for (i, a) in actions.enumerated() {
+      let label = (a["label"] as? String) ?? ""
+      let destructive = (a["destructive"] as? Bool) ?? false
+      let style: UIAlertAction.Style = destructive ? .destructive : (i == 0 && actions.count > 1 ? .cancel : .default)
+      let action = UIAlertAction(title: label, style: style) { _ in
+        guard !answered else { return }
+        answered = true
+        result(["index": i, "text": alert.textFields?.first?.text ?? ""])
+      }
+      alert.addAction(action)
+      if i == actions.count - 1 && actions.count > 1 && !destructive { alert.preferredAction = action }
+    }
+    top.present(alert, animated: true)
+  }
+
+  /// The controller on top (a sheet or another page may be over the app's).
+  private static func topController() -> UIViewController? {
+    let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+    let window = scenes.flatMap { $0.windows }.first { $0.isKeyWindow } ?? scenes.first?.windows.first
+    var top = window?.rootViewController
+    while let presented = top?.presentedViewController, !presented.isBeingDismissed { top = presented }
+    return top
   }
 }

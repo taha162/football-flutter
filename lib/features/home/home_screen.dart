@@ -400,19 +400,11 @@ class _Tile extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     const pad = EdgeInsets.symmetric(vertical: 14, horizontal: 6);
-    if (useGlass(context)) {
-      return LiquidGlass(
-        radius: 22,
-        opacity: c.dark ? 0.6 : 0.9,
-        child: Padding(padding: pad, child: child),
-      );
-    }
     return Container(
       padding: pad,
-      decoration: BoxDecoration(
+      decoration: ShapeDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: c.line),
+        shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(22)),
       ),
       child: child,
     );
@@ -628,15 +620,7 @@ class _Stat extends StatelessWidget {
           children: [
             Text(
               '$value',
-              style: TextStyle(
-                fontFamily: Fonts.score,
-                fontFeatures: Fonts.tabular,
-                fontFamilyFallback: const [Fonts.text],
-                fontWeight: FontWeight.w700,
-                fontSize: 34,
-                height: 1.15,
-                color: c.ink,
-              ),
+              style: TextStyle(fontFamily: Fonts.score, fontFeatures: Fonts.tabular, fontWeight: FontWeight.w700, fontSize: 34, height: 1.15, color: c.ink),
             ),
             T(label, muted: true, weight: FontWeight.w600, size: 12),
           ],

@@ -162,7 +162,7 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
                         Expanded(
                           child: Semantics(header: true, child: T(st('messages.title'), size: 30, weight: FontWeight.w700)),
                         ),
-                        GlassIconButton(icon: PhBold.usersThree, label: st('groups.create'), size: 42, onTap: () => context.push('/group-new')),
+                        GlassIconButton(icon: PhBold.usersThree, label: st('groups.create'), size: GlassBack.size, onTap: () => context.push('/group-new')),
                       ],
                     ),
                     const SizedBox(height: 12),

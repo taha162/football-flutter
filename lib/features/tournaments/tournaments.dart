@@ -240,14 +240,8 @@ class StandingsTable extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final rows = computeStandings(teamIds, fixtures.map((f) => f.result).toList(), rules: rules, order: order);
-    TextStyle cell([double size = 16]) => TextStyle(
-      fontFamily: Fonts.score,
-      fontFeatures: Fonts.tabular,
-      fontFamilyFallback: const [Fonts.text],
-      fontSize: size,
-      fontWeight: FontWeight.w700,
-      color: c.ink,
-    );
+    TextStyle cell([double size = 16]) =>
+        TextStyle(fontFamily: Fonts.score, fontFeatures: Fonts.tabular, fontSize: size, fontWeight: FontWeight.w700, color: c.ink);
     Widget num(String v, [double size = 16]) => SizedBox(
       width: 32,
       child: Text(v, textAlign: TextAlign.center, style: cell(size)),
@@ -783,7 +777,7 @@ class _TournamentScreenState extends ConsumerState<TournamentScreen> {
                     ],
                   ),
                   const SizedBox(height: 8),
-                  GestureDetector(
+                  Tap(
                     onTap: () => context.push('/player/${t.organizerId}'),
                     child: Text.rich(
                       TextSpan(
@@ -1034,6 +1028,7 @@ class _TournamentScreenState extends ConsumerState<TournamentScreen> {
       extendBodyBehindAppBar: true,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
+        leadingWidth: GlassBack.width,
         leading: GlassBack(onTap: () => Navigator.of(context).maybePop()),
         actions: [
           if (page?.tournament != null)
@@ -1041,11 +1036,11 @@ class _TournamentScreenState extends ConsumerState<TournamentScreen> {
               builder: (context) => GlassIconButton(
                 icon: PhBold.export,
                 label: 'مشاركة',
-                size: 40,
+                size: GlassBack.size,
                 onTap: () => shareLink(context, path: '/tournaments/${widget.id}', title: page!.tournament!.name),
               ),
             ),
-          const SizedBox(width: 8),
+          const SizedBox(width: GlassBack.inset),
         ],
       ),
       body: AnnotatedRegion<SystemUiOverlayStyle>(value: SystemUiOverlayStyle.light, child: body),

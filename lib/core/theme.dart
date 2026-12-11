@@ -59,10 +59,12 @@ class Palette extends ThemeExtension<Palette> {
 
   static const light = Palette(
     brightness: Brightness.light,
-    bg: Color(0xFFF6F6F2),
-    surface: Color(0xFFFFFFFF),
-    surface2: Color(0xFFEFF0EA),
-    surface3: Color(0xFFE4E7DF),
+    // A white page; cards are a soft grey fill on it, flat, with no border
+    // or shadow.
+    bg: Color(0xFFFFFFFF),
+    surface: Color(0xFFF4F5F2),
+    surface2: Color(0xFFECEEE9),
+    surface3: Color(0xFFE3E6DF),
     line: Color(0x0F0D261A),
     lineStrong: Color(0x240D261A),
     ink: Color(0xFF0D1B14),
@@ -106,15 +108,42 @@ class Palette extends ThemeExtension<Palette> {
   );
 
   @override
-  Palette copyWith() => this;
+  Palette copyWith({Color? ink, Color? muted, Color? faint, Color? accentText}) => Palette(
+    brightness: brightness,
+    bg: bg,
+    surface: surface,
+    surface2: surface2,
+    surface3: surface3,
+    line: line,
+    lineStrong: lineStrong,
+    ink: ink ?? this.ink,
+    muted: muted ?? this.muted,
+    faint: faint ?? this.faint,
+    accent: accent,
+    accentInk: accentInk,
+    accentText: accentText ?? this.accentText,
+    pitch: pitch,
+    pitchDeep: pitchDeep,
+    danger: danger,
+    warning: warning,
+    success: success,
+    info: info,
+    mine: mine,
+    stadium: stadium,
+  );
+
+  /// The colours for text and icons that sit on the lime: dark, in light
+  /// and dark mode alike (white on lime can't be read).
+  Palette get onAccent => copyWith(ink: accentInk, muted: accentInk.withValues(alpha: 0.68), faint: accentInk.withValues(alpha: 0.5), accentText: accentInk);
 
   @override
   Palette lerp(Palette? other, double t) => t < 0.5 || other == null ? this : other;
 }
 
-/// The fonts the site uses: Cairo for text, Barlow Condensed for scoreboard numbers.
+/// Text is in the phone's own font (San Francisco on iPhone, the system
+/// font on Android); Barlow Condensed is kept for the scoreboard's numbers.
 abstract final class Fonts {
-  static const text = 'Cairo';
+  static const String? text = null;
   static const score = 'BarlowCondensed';
 
   /// Equal-width digits, so scores, prices and timers don't jiggle as they change.
@@ -124,6 +153,33 @@ abstract final class Fonts {
 /// The app's motion vocabulary: one strong ease-out for anything the system moves.
 abstract final class Motion {
   static const easeOut = Cubic(0.23, 1, 0.32, 1);
+}
+
+/// What is inside reads on the lime: its text and icons turn dark.
+class OnAccent extends StatelessWidget {
+  const OnAccent({super.key, required this.child, this.on = true});
+
+  final Widget child;
+
+  /// False leaves the colours as they are (for a choice that isn't chosen).
+  final bool on;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!on) return child;
+    final theme = Theme.of(context);
+    final p = context.colors.onAccent;
+    return Theme(
+      data: theme.copyWith(extensions: [p]),
+      child: IconTheme.merge(
+        data: IconThemeData(color: p.ink),
+        child: DefaultTextStyle.merge(
+          style: TextStyle(color: p.ink),
+          child: child,
+        ),
+      ),
+    );
+  }
 }
 
 extension PaletteOf on BuildContext {

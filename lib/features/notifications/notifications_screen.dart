@@ -13,6 +13,7 @@ import '../../core/session.dart';
 import '../../core/unread.dart';
 import '../../core/texts.dart';
 import '../../core/theme.dart';
+import '../../ui/bits.dart' show GlassBack;
 import '../../ui/glass.dart';
 import '../../ui/icons.dart';
 import '../../ui/kit.dart';
@@ -154,7 +155,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
           slivers: [
             SliverGlassBar(
               title: st('notificationsPage.title'),
-              leading: GlassIconButton(icon: PhBold.caretRight, label: 'رجوع', size: 40, onTap: () => context.pop()),
+              leading: GlassIconButton(icon: PhBold.caretRight, label: 'رجوع', size: GlassBack.size, onTap: () => context.pop()),
             ),
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),

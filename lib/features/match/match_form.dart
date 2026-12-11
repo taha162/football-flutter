@@ -616,7 +616,8 @@ class _MatchFormState extends ConsumerState<MatchForm> {
                 _loadVenues();
               },
             ),
-          if (cityAreas.isNotEmpty)
+          // At a venue the place is the venue's own: no area or note to add.
+          if (cityAreas.isNotEmpty && v.venueId.isEmpty)
             Select<String>(
               label: st('matchForm.area'),
               options: [('', st('matchForm.noArea')), for (final a in cityAreas) (a.id, a.name)],
@@ -641,9 +642,10 @@ class _MatchFormState extends ConsumerState<MatchForm> {
             _label(st('matchForm.field')),
             Choice<String>(options: [for (final f in venue.fields) (f.id, f.name)], selected: {v.fieldId}, onChanged: (s) => _set(() => v.fieldId = s.first)),
           ],
-          Field(label: st('matchForm.locationNote'), controller: _note, maxLength: 300),
-          if (v.venueId.isEmpty)
+          if (v.venueId.isEmpty) ...[
+            Field(label: st('matchForm.locationNote'), controller: _note, maxLength: 300),
             SwitchRow(label: st('matchForm.externalBooking'), value: v.externalBooking, onChanged: (b) => _set(() => v.externalBooking = b)),
+          ],
         ]),
         const SizedBox(height: 14),
         _part('players', st('matchForm.players'), PhFill.usersThree, [
@@ -830,14 +832,7 @@ class _Counter extends StatelessWidget {
           child: Text(
             '$value',
             textAlign: TextAlign.center,
-            style: TextStyle(
-              fontFamily: Fonts.score,
-              fontFeatures: Fonts.tabular,
-              fontFamilyFallback: const [Fonts.text],
-              fontSize: 24,
-              fontWeight: FontWeight.w700,
-              color: c.ink,
-            ),
+            style: TextStyle(fontFamily: Fonts.score, fontFeatures: Fonts.tabular, fontSize: 24, fontWeight: FontWeight.w700, color: c.ink),
           ),
         ),
         button('+', value + 1),

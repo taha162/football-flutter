@@ -372,7 +372,6 @@ class _PlayerCard extends ConsumerWidget {
                                       style: const TextStyle(
                                         fontFamily: Fonts.score,
                                         fontFeatures: Fonts.tabular,
-                                        fontFamilyFallback: [Fonts.text],
                                         fontSize: 30,
                                         height: 1.2,
                                         color: Colors.white,

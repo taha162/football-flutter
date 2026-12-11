@@ -275,7 +275,8 @@ class _BookScreenState extends ConsumerState<BookScreen> {
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: on ? c.accent : c.line, width: on ? 1.5 : 1),
           ),
-          child: child,
+          // Dark text and icons on the lime.
+          child: OnAccent(on: on, child: child),
         ),
       ),
     );
@@ -328,6 +329,7 @@ class _BookScreenState extends ConsumerState<BookScreen> {
         backgroundColor: Colors.transparent,
         foregroundColor: Colors.white,
         systemOverlayStyle: SystemUiOverlayStyle.light,
+        leadingWidth: GlassBack.width,
         leading: GlassBack(onTap: () => Navigator.of(context).maybePop()),
       ),
       body: ListView(
@@ -410,24 +412,26 @@ class _BookScreenState extends ConsumerState<BookScreen> {
                             setState(() => _date = d.date);
                             _loadFree();
                           },
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              T(parts.first, muted: true, size: 12, maxLines: 1),
-                              Text(
-                                parts.length > 1 ? parts[1] : '',
-                                style: TextStyle(
-                                  fontFamily: Fonts.score,
-                                  fontFeatures: Fonts.tabular,
-                                  fontFamilyFallback: const [Fonts.text],
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 22,
-                                  height: 1.1,
-                                  color: c.ink,
+                          child: Builder(
+                            builder: (context) => Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                T(parts.first, muted: true, size: 12, maxLines: 1),
+                                Text(
+                                  parts.length > 1 ? parts[1] : '',
+                                  style: TextStyle(
+                                    fontFamily: Fonts.score,
+                                    fontFeatures: Fonts.tabular,
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 22,
+                                    height: 1.1,
+                                    color: context.colors.ink,
+                                  ),
                                 ),
-                              ),
-                              T(parts.length > 2 ? parts[2] : '', muted: true, size: 11, maxLines: 1),
-                            ],
+                                // The month in full: the chip is wide enough.
+                                FittedBox(fit: BoxFit.scaleDown, child: T(parts.length > 2 ? parts[2] : '', muted: true, size: 11)),
+                              ],
+                            ),
                           ),
                         );
                       },
@@ -511,7 +515,7 @@ class _BookScreenState extends ConsumerState<BookScreen> {
                                                   fontFamily: Fonts.text,
                                                   fontWeight: FontWeight.w700,
                                                   fontSize: 15,
-                                                  color: c.ink,
+                                                  color: _time == start ? c.accentInk : c.ink,
                                                   fontFeatures: const [FontFeature.tabularFigures()],
                                                 ),
                                               ),
@@ -534,45 +538,49 @@ class _BookScreenState extends ConsumerState<BookScreen> {
                       Notice(q.conflictText, tone: Tone.info)
                     else
                       Rise(
-                        child: LiquidGlass(
-                          radius: 24,
-                          tint: c.accent,
-                          opacity: c.dark ? 0.7 : 0.85,
-                          child: Padding(
-                            padding: const EdgeInsets.all(16),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
+                        // A flat card, so the price and the deposit read clearly.
+                        child: Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: ShapeDecoration(
+                            color: c.surface,
+                            shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(24)),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(child: T(st('booking.price'), weight: FontWeight.w700)),
+                                  Text(
+                                    formatPrice(q.priceTotal, q.currency),
+                                    style: TextStyle(
+                                      fontFamily: Fonts.score,
+                                      fontFeatures: Fonts.tabular,
+                                      fontSize: 26,
+                                      fontWeight: FontWeight.w700,
+                                      color: c.ink,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              if (deposit != null && deposit > 0) ...[
+                                const SizedBox(height: 6),
                                 Row(
                                   children: [
-                                    Expanded(child: T(st('booking.price'), weight: FontWeight.w700)),
-                                    Text(
-                                      formatPrice(q.priceTotal, q.currency),
-                                      style: TextStyle(
-                                        fontFamily: Fonts.score,
-                                        fontFeatures: Fonts.tabular,
-                                        fontFamilyFallback: const [Fonts.text],
-                                        fontSize: 26,
-                                        fontWeight: FontWeight.w700,
-                                        color: c.ink,
-                                      ),
-                                    ),
+                                    Expanded(child: T(st('booking.depositTitle'), muted: true)),
+                                    T(formatPrice(deposit, q.currency), weight: FontWeight.w700),
                                   ],
                                 ),
-                                if (deposit != null && deposit > 0) ...[
-                                  const SizedBox(height: 4),
-                                  T('${st('booking.depositTitle')}: ${formatPrice(deposit, q.currency)}', muted: true),
-                                ],
-                                const SizedBox(height: 14),
-                                // With a deposit: straight to paying it; the booking is made there,
-                                // once it is paid. Without: booked here.
-                                PrimaryButton(
-                                  label: deposit != null && deposit > 0 ? 'ادفع العربون' : (autoConfirm ? st('booking.bookNow') : st('booking.sendRequest')),
-                                  busy: _busy,
-                                  onPressed: atLimit ? null : (deposit != null && deposit > 0 ? () => _payFirst(q, deposit, instructions, deadline) : _book),
-                                ),
                               ],
-                            ),
+                              const SizedBox(height: 14),
+                              // With a deposit: straight to paying it; the booking is made there,
+                              // once it is paid. Without: booked here.
+                              PrimaryButton(
+                                label: deposit != null && deposit > 0 ? 'ادفع العربون' : (autoConfirm ? st('booking.bookNow') : st('booking.sendRequest')),
+                                busy: _busy,
+                                onPressed: atLimit ? null : (deposit != null && deposit > 0 ? () => _payFirst(q, deposit, instructions, deadline) : _book),
+                              ),
+                            ],
                           ),
                         ),
                       ),
