@@ -701,7 +701,7 @@ class _ReceiptZone extends StatelessWidget {
                       child: Icon(PhRegular.paperclip, color: c.dark ? c.accent : c.pitch),
                     ),
                     const SizedBox(height: 10),
-                    const T('ارفع صورة الوصل (سكرين شوت)', weight: FontWeight.w800),
+                    const T('ارفع صورة الوصل', weight: FontWeight.w800),
                   ],
                 ),
               )
