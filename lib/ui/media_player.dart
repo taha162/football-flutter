@@ -1,7 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:video_player/video_player.dart';
 
 import '../core/audio_focus.dart';
@@ -11,6 +10,7 @@ import 'glass.dart';
 import 'icons.dart';
 import 'kit.dart';
 import 'toast.dart';
+import 'video_screen.dart';
 
 /// A signed link to a private file, made again (they last an hour; a chat
 /// may stay open longer). Null when it can't be.
@@ -215,173 +215,18 @@ class VideoThumb extends StatelessWidget {
   }
 }
 
-/// A video full screen: play, pause, the time and where it is; a tap shows
-/// or hides the controls; close with the glass button or a swipe down.
+/// A video full screen, in the app's own player (video_screen.dart).
 void openVideo(BuildContext context, String url, {FreshUrl? fresh}) {
   Navigator.of(context, rootNavigator: true).push(
     PageRouteBuilder<void>(
       opaque: true,
-      pageBuilder: (_, _, _) => _VideoScreen(url: url, fresh: fresh),
+      pageBuilder: (context, _, _) => VideoScreen(url: url, fresh: fresh, onSave: () => _save(context, url, fresh, video: true)),
       transitionsBuilder: (_, anim, _, child) => SlideTransition(
         position: Tween(begin: const Offset(0, 1), end: Offset.zero).animate(CurvedAnimation(parent: anim, curve: Curves.easeOutCubic)),
         child: child,
       ),
     ),
   );
-}
-
-class _VideoScreen extends StatefulWidget {
-  const _VideoScreen({required this.url, this.fresh});
-
-  final String url;
-  final FreshUrl? fresh;
-
-  @override
-  State<_VideoScreen> createState() => _VideoScreenState();
-}
-
-class _VideoScreenState extends State<_VideoScreen> {
-  VideoPlayerController? _player;
-  bool _controls = true, _failed = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _open();
-  }
-
-  Future<void> _open() async {
-    setState(() => _failed = false);
-    final p = await _openPlayer(widget.url, widget.fresh);
-    if (!mounted) return p?.dispose();
-    if (p == null) return setState(() => _failed = true);
-    p.addListener(() => mounted ? setState(() {}) : null);
-    setState(() => _player = p);
-    await p.play();
-  }
-
-  @override
-  void dispose() {
-    _player?.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final player = _player;
-    final v = player?.value ?? const VideoPlayerValue.uninitialized();
-    // Some files state a length shorter than they play: never less than where it is.
-    final total = v.position > v.duration ? v.position : v.duration;
-    final share = total > Duration.zero ? (v.position.inMilliseconds / total.inMilliseconds).clamp(0.0, 1.0) : 0.0;
-    return Scaffold(
-      backgroundColor: Colors.black,
-      body: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => setState(() => _controls = !_controls),
-        onVerticalDragEnd: (d) {
-          if ((d.primaryVelocity ?? 0) > 300) Navigator.of(context).pop();
-        },
-        child: Stack(
-          children: [
-            Center(
-              child: _failed
-                  ? Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const T('تعذّر تشغيل الفيديو', color: Colors.white),
-                        TextButton(
-                          onPressed: _open,
-                          child: const T('أعد المحاولة', color: Colors.white, weight: FontWeight.w700),
-                        ),
-                        // A format this phone's player can't decode (an older iPhone video on
-                        // some Android phones): the phone's own video app may.
-                        TextButton(
-                          onPressed: () async {
-                            final link = await widget.fresh?.call() ?? widget.url;
-                            await launchUrl(Uri.parse(link), mode: LaunchMode.externalApplication);
-                          },
-                          child: const T('فتح في مشغّل الفيديو', color: Colors.white70),
-                        ),
-                      ],
-                    )
-                  : v.isInitialized && player != null
-                  ? AspectRatio(aspectRatio: v.aspectRatio, child: VideoPlayer(player))
-                  : const CircularProgressIndicator.adaptive(),
-            ),
-            if (_controls) ...[
-              SafeArea(
-                child: Align(
-                  alignment: AlignmentDirectional.topStart,
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: GlassIconButton(icon: PhBold.x, label: 'إغلاق', onDark: true, onTap: () => Navigator.of(context).pop()),
-                  ),
-                ),
-              ),
-              SafeArea(
-                child: Align(
-                  alignment: AlignmentDirectional.topEnd,
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: GlassIconButton(
-                      icon: PhBold.downloadSimple,
-                      label: 'حفظ في الصور',
-                      onDark: true,
-                      onTap: () => _save(context, widget.url, widget.fresh, video: true),
-                    ),
-                  ),
-                ),
-              ),
-              if (v.isInitialized && player != null)
-                SafeArea(
-                  child: Align(
-                    alignment: Alignment.bottomCenter,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                      // A bar of its own height: glass fills whatever room it is given.
-                      child: SizedBox(
-                        height: 56,
-                        child: LiquidGlass(
-                          radius: null,
-                          backdrop: true,
-                          onDark: true,
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 10),
-                            child: Row(
-                              children: [
-                                IconButton(
-                                  tooltip: v.isPlaying ? 'إيقاف مؤقت' : 'تشغيل',
-                                  onPressed: () => v.isPlaying ? player.pause() : player.play(),
-                                  icon: Icon(v.isPlaying ? PhFill.pause : PhFill.play, color: Colors.white),
-                                ),
-                                Expanded(
-                                  child: Directionality(
-                                    // Time runs left to right, as on every player.
-                                    textDirection: TextDirection.ltr,
-                                    child: Slider(
-                                      value: share,
-                                      activeColor: Colors.white,
-                                      inactiveColor: Colors.white24,
-                                      onChanged: (x) => player.seekTo(total * x),
-                                    ),
-                                  ),
-                                ),
-                                T('${_clock(v.position)} / ${_clock(total)}', size: 12, color: Colors.white),
-                                const SizedBox(width: 6),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
 }
 
 /// A profile or group photo, as it is shown (square, cropped), large over
