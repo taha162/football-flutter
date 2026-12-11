@@ -20,7 +20,7 @@ Widget _app(Widget child) => MaterialApp(
 void main() {
   setUpAll(() => Texts.useForTests(jsonDecode(File('assets/texts/ar.json').readAsStringSync()) as Map<String, dynamic>));
 
-  testWidgets('a message pulled far enough is answered; a small pull is not', (tester) async {
+  testWidgets('a message pulled far enough to the left is answered; a small pull or one to the right is not', (tester) async {
     var replies = 0;
     await tester.pumpWidget(
       _app(
@@ -32,15 +32,16 @@ void main() {
         ),
       ),
     );
-    await tester.drag(find.text('رسالة'), const Offset(30, 0));
+    await tester.drag(find.text('رسالة'), const Offset(-30, 0));
     await tester.pumpAndSettle();
     expect(replies, 0);
+    // One way only: to the right nothing happens.
     await tester.drag(find.text('رسالة'), const Offset(160, 0));
     await tester.pumpAndSettle();
-    expect(replies, 1);
+    expect(replies, 0);
     await tester.drag(find.text('رسالة'), const Offset(-160, 0));
     await tester.pumpAndSettle();
-    expect(replies, 2);
+    expect(replies, 1);
   });
 
   testWidgets('the composer shows what is answered, and the reply quotes it', (tester) async {
