@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 
 import '../../core/share.dart';
 import '../../core/errors.dart';
@@ -1000,6 +1001,17 @@ class _OrganizerTools extends StatelessWidget {
                   final scope = ProviderScope.containerOf(context, listen: false);
                   context.push('/match-edit/${m.id}').then((_) => scope.invalidate(matchPageProvider(m.id)));
                 },
+              ),
+            // A venue named but no booking with it yet (a match made before the
+            // request was sent, or one the venue turned down): ask it again.
+            if (m.active && !started && m.venueId != null && m.bookingStatus == 'none')
+              SmallButton(
+                icon: PhBold.paperPlaneRight,
+                label: 'إرسال طلب الحجز للملعب',
+                tone: ButtonTone.accent,
+                busy: busy == 'request_booking',
+                onTap: () =>
+                    onAct('request_booking', () => Supabase.instance.client.rpc('request_match_booking', params: {'p_match_id': m.id}), 'booking_requested'),
               ),
             if (m.status == 'draft')
               SmallButton(

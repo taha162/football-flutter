@@ -130,6 +130,21 @@ int? _money(String s) {
 
 String? _blank(String s) => s.trim().isEmpty ? null : s.trim();
 
+/// Sends the match's venue its booking request (its deposit is asked for
+/// when the match fills). Null when sent, else the reason, to show.
+Future<String?> requestVenueBooking(String matchId) async {
+  try {
+    await _db.rpc('request_match_booking', params: {'p_match_id': matchId});
+    return null;
+  } on PostgrestException catch (e) {
+    // Before the site's update (…0055) there is no such request: the match stands alone.
+    if (e.code == 'PGRST202') return null;
+    return errorText(dbCode(e));
+  } catch (e) {
+    return errorText(dbCode(e));
+  }
+}
+
 /// The form's values as create_match / update_match take them (checked again by the database).
 Map<String, dynamic> matchArgs(MatchValues v) => {
   'p_title': v.title.trim(),
@@ -222,16 +237,7 @@ class _NewMatchScreenState extends ConsumerState<NewMatchScreen> {
       );
       // A venue and a court chosen: the venue gets the booking request now
       // (its deposit is asked for when the match fills).
-      String? bookingProblem;
-      if (v.venueId.isNotEmpty && v.fieldId.isNotEmpty && id is String) {
-        try {
-          await _db.rpc('request_match_booking', params: {'p_match_id': id});
-        } catch (e) {
-          final code = dbCode(e);
-          // Before the site's update (…0055) there is no such request: the match stands alone.
-          if (code != 'PGRST202' && code != 'generic') bookingProblem = errorText(code);
-        }
-      }
+      final bookingProblem = v.venueId.isNotEmpty && id is String ? await requestVenueBooking(id) : null;
       if (!mounted) return;
       HapticFeedback.mediumImpact();
       if (bookingProblem != null) showToast(context, 'لم يُرسل طلب حجز الملعب: $bookingProblem', tone: Tone.danger);
@@ -290,8 +296,11 @@ class _EditMatchScreenState extends ConsumerState<EditMatchScreen> {
     });
     try {
       await _db.rpc('update_match', params: {'p_match_id': widget.id, ...matchArgs(_v!)});
+      // A venue chosen now: its booking request goes out (the same one if already sent).
+      final bookingProblem = _v!.venueId.isNotEmpty ? await requestVenueBooking(widget.id) : null;
       if (!mounted) return;
       HapticFeedback.mediumImpact();
+      if (bookingProblem != null) showToast(context, 'لم يُرسل طلب حجز الملعب: $bookingProblem', tone: Tone.danger);
       context.pop(true);
     } catch (e) {
       if (mounted) {
@@ -419,6 +428,8 @@ class _MatchFormState extends ConsumerState<MatchForm> {
 
   /// Reads the text fields into the values, then sends them.
   void _submit(bool publish) {
+    final venue = _venues.where((x) => x.id == v.venueId).firstOrNull;
+    if (v.venueId.isNotEmpty && v.fieldId.isEmpty && venue != null && venue.fields.isNotEmpty) v.fieldId = venue.fields.first.id;
     v
       ..title = _title.text
       ..description = _description.text
@@ -617,19 +628,18 @@ class _MatchFormState extends ConsumerState<MatchForm> {
 
             options: [('', st('matchForm.noVenue')), for (final x in _venues) (x.id, x.name)],
             value: v.venueId,
+            // A venue's pitch is always named: the booking request needs it.
+            // One pitch is taken as is; with several, the first until changed.
             onChanged: (id) => _set(() {
+              final fields = _venues.where((x) => x.id == id).firstOrNull?.fields ?? const [];
               v
                 ..venueId = id
-                ..fieldId = '';
+                ..fieldId = fields.isEmpty ? '' : fields.first.id;
             }),
           ),
           if (venue != null && venue.fields.length > 1) ...[
             _label(st('matchForm.field')),
-            Choice<String>(
-              options: [('', st('matchForm.anyField')), for (final f in venue.fields) (f.id, f.name)],
-              selected: {v.fieldId},
-              onChanged: (s) => _set(() => v.fieldId = s.first),
-            ),
+            Choice<String>(options: [for (final f in venue.fields) (f.id, f.name)], selected: {v.fieldId}, onChanged: (s) => _set(() => v.fieldId = s.first)),
           ],
           Field(label: st('matchForm.locationNote'), controller: _note, maxLength: 300),
           if (v.venueId.isEmpty)
