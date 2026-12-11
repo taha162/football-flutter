@@ -1085,19 +1085,32 @@ class _InviteBoxState extends State<_InviteBox> {
 
   @override
   void dispose() {
+    _wait?.cancel();
     _q.dispose();
     super.dispose();
   }
 
+  Timer? _wait;
+
+  /// Looked up as it is typed, a moment after the last letter.
+  void _typed(String _) {
+    _wait?.cancel();
+    _wait = Timer(const Duration(milliseconds: 450), _search);
+  }
+
   Future<void> _search() async {
-    if (_q.text.trim().length < 2) return;
+    final name = _q.text.trim().replaceFirst(RegExp(r'^@+'), '');
+    if (name.length < 3) {
+      setState(() => _found = null);
+      return;
+    }
     setState(() {
       _searching = true;
       _searchFailed = false;
     });
     try {
-      final found = await searchInvitees(_q.text.trim(), widget.exclude);
-      if (mounted) setState(() => _found = found);
+      final found = await searchInvitees(name, widget.exclude);
+      if (mounted && _q.text.trim().replaceFirst(RegExp(r'^@+'), '') == name) setState(() => _found = found);
     } catch (_) {
       if (mounted) {
         setState(() {
@@ -1115,23 +1128,31 @@ class _InviteBoxState extends State<_InviteBox> {
     return Panel(
       children: [
         T(st('organizer.invite'), weight: FontWeight.w700),
-        Row(
-          children: [
-            Expanded(
-              child: TextField(
-                controller: _q,
-                textInputAction: TextInputAction.search,
-                onSubmitted: (_) => _search(),
-                decoration: InputDecoration(
-                  hintText: st('organizer.searchPlayers'),
-                  isDense: true,
-                  prefixIcon: Icon(PhRegular.magnifyingGlass, color: c.muted, size: 18),
-                ),
-              ),
+        // One field, searched as it is typed: by the player's username.
+        TextField(
+          controller: _q,
+          textInputAction: TextInputAction.search,
+          textDirection: TextDirection.ltr,
+          autocorrect: false,
+          enableSuggestions: false,
+          onChanged: _typed,
+          onSubmitted: (_) => _search(),
+          decoration: InputDecoration(
+            hintText: 'اسم المستخدم',
+            hintTextDirection: TextDirection.rtl,
+            isDense: true,
+            prefixIcon: Padding(
+              padding: const EdgeInsetsDirectional.only(start: 14, end: 6),
+              child: T('@', size: 17, weight: FontWeight.w700, color: c.muted),
             ),
-            const SizedBox(width: 8),
-            SmallButton(icon: PhBold.magnifyingGlass, label: st('organizer.search'), busy: _searching, onTap: _search),
-          ],
+            prefixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
+            suffixIcon: _searching
+                ? const Padding(
+                    padding: EdgeInsets.all(14),
+                    child: SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+                  )
+                : Icon(PhRegular.magnifyingGlass, color: c.muted, size: 18),
+          ),
         ),
         if (_searchFailed) const Notice('تعذّر البحث. تحقّق من الاتصال وأعد المحاولة.'),
         if (_found != null && _found!.isEmpty) T(st('organizer.noPlayersFound'), muted: true),
@@ -1287,8 +1308,9 @@ class _ActionBar extends StatelessWidget {
       top: false,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+        // A capsule around the capsule button, 8 all round: their ends follow each other.
         child: LiquidGlass(
-          radius: 30,
+          radius: null,
           child: Padding(
             padding: const EdgeInsets.all(8),
             child: Row(

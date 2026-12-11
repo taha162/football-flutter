@@ -538,41 +538,78 @@ class _BookScreenState extends ConsumerState<BookScreen> {
                       Notice(q.conflictText, tone: Tone.info)
                     else
                       Rise(
-                        // A flat card, so the price and the deposit read clearly.
+                        // The price stands out: a deep pitch-green card (as the home's
+                        // next match), the total in large lime figures, the deposit in
+                        // a pill, the time chosen beside it; the same in both modes.
                         child: Container(
-                          padding: const EdgeInsets.all(16),
+                          padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
                           decoration: ShapeDecoration(
-                            color: c.surface,
-                            shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(24)),
+                            shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(26)),
+                            gradient: const LinearGradient(
+                              begin: AlignmentDirectional.topEnd,
+                              end: AlignmentDirectional.bottomStart,
+                              colors: [Color(0xFF17452C), Color(0xFF0A1F14)],
+                            ),
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               Row(
+                                crossAxisAlignment: CrossAxisAlignment.end,
                                 children: [
-                                  Expanded(child: T(st('booking.price'), weight: FontWeight.w700)),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        T(st('booking.price'), size: 13, weight: FontWeight.w600, color: Colors.white.withValues(alpha: 0.65)),
+                                        if (_time != null)
+                                          T(
+                                            '${clock(_time!)} · ${durationLabel(_duration)}',
+                                            size: 13,
+                                            weight: FontWeight.w600,
+                                            color: Colors.white.withValues(alpha: 0.85),
+                                            maxLines: 1,
+                                          ),
+                                      ],
+                                    ),
+                                  ),
                                   Text(
                                     formatPrice(q.priceTotal, q.currency),
                                     style: TextStyle(
                                       fontFamily: Fonts.score,
                                       fontFeatures: Fonts.tabular,
-                                      fontSize: 26,
+                                      fontSize: 34,
+                                      height: 1.05,
                                       fontWeight: FontWeight.w700,
-                                      color: c.ink,
+                                      color: c.accent,
                                     ),
                                   ),
                                 ],
                               ),
                               if (deposit != null && deposit > 0) ...[
-                                const SizedBox(height: 6),
-                                Row(
-                                  children: [
-                                    Expanded(child: T(st('booking.depositTitle'), muted: true)),
-                                    T(formatPrice(deposit, q.currency), weight: FontWeight.w700),
-                                  ],
+                                const SizedBox(height: 12),
+                                Align(
+                                  alignment: AlignmentDirectional.centerStart,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                    decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(999)),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(PhFill.sealCheck, size: 15, color: c.accent),
+                                        const SizedBox(width: 6),
+                                        T(
+                                          '${st('booking.depositTitle')}: ${formatPrice(deposit, q.currency)}',
+                                          size: 13,
+                                          weight: FontWeight.w700,
+                                          color: Colors.white,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
                                 ),
                               ],
-                              const SizedBox(height: 14),
+                              const SizedBox(height: 16),
                               // With a deposit: straight to paying it; the booking is made there,
                               // once it is paid. Without: booked here.
                               PrimaryButton(
