@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 
 import '../../core/live.dart';
 import '../../core/share.dart';
@@ -85,9 +86,12 @@ final matchPageProvider = FutureProvider.autoDispose.family<MatchPage?, String>(
 /// scorers, the players, and the organizer's main tools. The main action
 /// stays at the bottom of the screen.
 class MatchScreen extends ConsumerStatefulWidget {
-  const MatchScreen({super.key, required this.id});
+  const MatchScreen({super.key, required this.id, this.invite});
 
   final String id;
+
+  /// The code of the match's invite link this page was opened with.
+  final String? invite;
 
   @override
   ConsumerState<MatchScreen> createState() => _MatchScreenState();
@@ -99,6 +103,22 @@ class _MatchScreenState extends ConsumerState<MatchScreen> {
 
   Future<void> _reload() => ref.refresh(matchPageProvider(widget.id).future);
 
+  /// The match's link; for a private or invite-only match its organizer
+  /// shares an invite link: whoever opens it is invited (…0058).
+  Future<void> _share(BuildContext context, MatchPage page) async {
+    final m = page.match;
+    var path = '/matches/${m.id}';
+    if (page.isOrganizer && (m.visibility == 'private' || m.joinPolicy == 'invite_only' || m.matchType == 'private')) {
+      try {
+        final code = await Supabase.instance.client.rpc('match_invite_code', params: {'p_match_id': m.id});
+        if (code is String && RegExp(r'^[0-9a-f]{32}$').hasMatch(code)) path = '$path?invite=$code';
+      } catch (_) {
+        // Before the site's update: the plain link.
+      }
+    }
+    if (context.mounted) await shareLink(context, path: path, title: m.title);
+  }
+
   /// Read again only when the match or its players change (a join, a leave,
   /// the organizer's edit), as the database says.
   late final LiveTopic _live = LiveTopic('match:${widget.id}', () {
@@ -109,6 +129,22 @@ class _MatchScreenState extends ConsumerState<MatchScreen> {
   void initState() {
     super.initState();
     _live;
+    final code = widget.invite;
+    if (code != null) unawaited(_acceptInvite(code));
+  }
+
+  /// Opened from a match's invite link: the member is invited (as if by
+  /// name), then sees the match and can join it.
+  Future<void> _acceptInvite(String code) async {
+    try {
+      await Supabase.instance.client.rpc('accept_match_invite_link', params: {'p_match_id': widget.id, 'p_code': code});
+      if (mounted) ref.invalidate(matchPageProvider(widget.id));
+    } catch (e) {
+      if (!mounted) return;
+      final codeOf = dbCode(e);
+      // Before the site's update there is no such link: nothing to say.
+      if (codeOf != 'generic') setState(() => _notice = (tone: Tone.danger, text: errorText(codeOf)));
+    }
   }
 
   @override
@@ -271,13 +307,8 @@ class _MatchScreenState extends ConsumerState<MatchScreen> {
       actionsFor: (onDark) => [
         if (page != null)
           Builder(
-            builder: (context) => GlassIconButton(
-              onDark: onDark,
-              icon: PhBold.export,
-              label: 'مشاركة',
-              size: GlassBack.size,
-              onTap: () => shareLink(context, path: '/matches/${page.match.id}', title: page.match.title),
-            ),
+            builder: (context) =>
+                GlassIconButton(onDark: onDark, icon: PhBold.export, label: 'مشاركة', size: GlassBack.size, onTap: () => _share(context, page)),
           ),
       ],
       body: body,
@@ -1085,19 +1116,32 @@ class _InviteBoxState extends State<_InviteBox> {
 
   @override
   void dispose() {
+    _wait?.cancel();
     _q.dispose();
     super.dispose();
   }
 
+  Timer? _wait;
+
+  /// Looked up as it is typed, a moment after the last letter.
+  void _typed(String _) {
+    _wait?.cancel();
+    _wait = Timer(const Duration(milliseconds: 450), _search);
+  }
+
   Future<void> _search() async {
-    if (_q.text.trim().length < 2) return;
+    final name = _q.text.trim().replaceFirst(RegExp(r'^@+'), '');
+    if (name.length < 3) {
+      setState(() => _found = null);
+      return;
+    }
     setState(() {
       _searching = true;
       _searchFailed = false;
     });
     try {
-      final found = await searchInvitees(_q.text.trim(), widget.exclude);
-      if (mounted) setState(() => _found = found);
+      final found = await searchInvitees(name, widget.exclude);
+      if (mounted && _q.text.trim().replaceFirst(RegExp(r'^@+'), '') == name) setState(() => _found = found);
     } catch (_) {
       if (mounted) {
         setState(() {
@@ -1115,23 +1159,31 @@ class _InviteBoxState extends State<_InviteBox> {
     return Panel(
       children: [
         T(st('organizer.invite'), weight: FontWeight.w700),
-        Row(
-          children: [
-            Expanded(
-              child: TextField(
-                controller: _q,
-                textInputAction: TextInputAction.search,
-                onSubmitted: (_) => _search(),
-                decoration: InputDecoration(
-                  hintText: st('organizer.searchPlayers'),
-                  isDense: true,
-                  prefixIcon: Icon(PhRegular.magnifyingGlass, color: c.muted, size: 18),
-                ),
-              ),
+        // One field, searched as it is typed: by the player's username.
+        TextField(
+          controller: _q,
+          textInputAction: TextInputAction.search,
+          textDirection: TextDirection.ltr,
+          autocorrect: false,
+          enableSuggestions: false,
+          onChanged: _typed,
+          onSubmitted: (_) => _search(),
+          decoration: InputDecoration(
+            hintText: 'اسم المستخدم',
+            hintTextDirection: TextDirection.rtl,
+            isDense: true,
+            prefixIcon: Padding(
+              padding: const EdgeInsetsDirectional.only(start: 14, end: 6),
+              child: T('@', size: 17, weight: FontWeight.w700, color: c.muted),
             ),
-            const SizedBox(width: 8),
-            SmallButton(icon: PhBold.magnifyingGlass, label: st('organizer.search'), busy: _searching, onTap: _search),
-          ],
+            prefixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
+            suffixIcon: _searching
+                ? const Padding(
+                    padding: EdgeInsets.all(14),
+                    child: SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+                  )
+                : Icon(PhRegular.magnifyingGlass, color: c.muted, size: 18),
+          ),
         ),
         if (_searchFailed) const Notice('تعذّر البحث. تحقّق من الاتصال وأعد المحاولة.'),
         if (_found != null && _found!.isEmpty) T(st('organizer.noPlayersFound'), muted: true),
@@ -1287,8 +1339,9 @@ class _ActionBar extends StatelessWidget {
       top: false,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+        // A capsule around the capsule button, 8 all round: their ends follow each other.
         child: LiquidGlass(
-          radius: 30,
+          radius: null,
           child: Padding(
             padding: const EdgeInsets.all(8),
             child: Row(

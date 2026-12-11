@@ -44,6 +44,7 @@ class MatchDetail {
   String get matchType => j['match_type'] as String? ?? '';
   String? get skillLevel => j['skill_level'] as String?;
   String get joinPolicy => j['join_policy'] as String? ?? 'open';
+  String get visibility => j['visibility'] as String? ?? 'public';
   int get totalPlayers => _num(j['total_players']).toInt();
   int get reservedSpots => _num(j['reserved_spots']).toInt();
   int get confirmedCount => _num(j['confirmed_count']).toInt();
@@ -278,8 +279,11 @@ abstract final class MatchActions {
 }
 
 /// Members to invite, by name (the site's organizer search): active, not already in or invited.
+/// A player to invite, by their exact username (the site's find_member: no
+/// listing of members by part of a name). Empty when none, or already in.
 Future<List<Person>> searchInvitees(String query, Set<String> exclude) async {
-  final q = query.replaceAll(RegExp(r'[%_\\]'), '');
-  final data = await _db.from('profiles').select('id, display_name, avatar_path').ilike('display_name', '%$q%').eq('status', 'active').limit(10);
-  return _rows(data).map(Person.fromJson).where((p) => !exclude.contains(p.id)).toList();
+  final name = query.trim().replaceFirst(RegExp(r'^@+'), '');
+  if (name.isEmpty) return const [];
+  final data = await _db.rpc('find_member', params: {'p_username': name});
+  return _rows(data).map(Person.fromJson).where((p) => p.id.isNotEmpty && !exclude.contains(p.id)).toList();
 }

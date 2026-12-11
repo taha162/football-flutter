@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/theme.dart';
 import '../../ui/icons.dart';
 
-/// Drag a message sideways to answer it: it follows the finger a little, a
+/// Drag a message to the left to answer it: it follows the finger a little, a
 /// reply arrow appears behind it, and past the mark the phone ticks; letting
 /// go there calls [onReply]. It springs back either way.
 class SwipeToReply extends StatefulWidget {
@@ -33,7 +33,8 @@ class _SwipeToReplyState extends State<SwipeToReply> with SingleTickerProviderSt
 
   void _update(DragUpdateDetails d) {
     // Resistance: the further it goes, the slower it follows.
-    final next = (_dx + d.delta.dx * (1 - (_dx.abs() / (_max * 1.6)))).clamp(-_max, _max);
+    // One way only: toward the left (as WhatsApp in Arabic).
+    final next = (_dx + d.delta.dx * (1 - (_dx.abs() / (_max * 1.6)))).clamp(-_max, 0.0);
     final armed = next.abs() >= _mark;
     if (armed && !_armed) HapticFeedback.selectionClick();
     setState(() {

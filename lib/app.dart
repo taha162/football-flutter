@@ -37,6 +37,7 @@ import 'features/venues/booking.dart';
 import 'features/venues/venue_screen.dart';
 import 'features/venues/venues_screen.dart';
 import 'ui/glass_tab_bar.dart';
+import 'core/app_update.dart';
 import 'ui/keyboard.dart';
 import 'ui/icons.dart';
 import 'ui/layout.dart';
@@ -239,7 +240,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/match/:id',
-        builder: (_, s) => Readable(child: MatchScreen(id: s.pathParameters['id']!)),
+        // ?invite=: a match's invite link, opened (…0058).
+        builder: (_, s) => Readable(
+          child: MatchScreen(id: s.pathParameters['id']!, invite: s.uri.queryParameters['invite']),
+        ),
       ),
       GoRoute(
         path: '/venue/:id',
@@ -323,6 +327,13 @@ class _MalaabAppState extends ConsumerState<MalaabApp> {
     // Signed in (now, or already when the app opens): this phone gets the
     // member's notifications.
     if (ref.read(authProvider).userId != null) registerForPush();
+    // A new version from the admins: asked once the first page is up.
+    Future<void>.delayed(const Duration(milliseconds: 1500), () {
+      if (!mounted) return;
+      final key = ref.read(routerProvider).routerDelegate.navigatorKey;
+      if (key.currentContext == null) return;
+      unawaited(checkAppUpdate(() => key.currentContext!));
+    });
   }
 
   @override

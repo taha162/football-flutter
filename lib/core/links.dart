@@ -38,6 +38,10 @@ const _id = '([0-9a-f-]{36})';
 /// the React Native app maps them.
 String screenFor(String href) {
   final path = href.replaceFirst(RegExp(r'^/(ar|en)(?=/)'), '').split(RegExp(r'[?#]')).first;
+  // A match's invite link keeps its code (…0058); nothing else of the query.
+  final invite = RegExp(r'[?&]invite=([0-9a-f]{32})(?:&|#|$)').firstMatch(href)?.group(1);
+  final matchId = RegExp('^/matches/$_id\$').firstMatch(path)?.group(1);
+  if (invite != null && matchId != null) return '/match/$matchId?invite=$invite';
   final rules = <(RegExp, String Function(RegExpMatch))>[
     (RegExp('^/messages/$_id'), (m) => '/chat/${m[1]}'),
     (RegExp('^/matches/$_id'), (m) => '/match/${m[1]}'),

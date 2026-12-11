@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
@@ -33,9 +32,9 @@ List<({int v, String l})> countdownUnits(Duration left) {
   return [(v: hours, l: 'ساعة'), (v: minutes, l: 'دقيقة'), (v: seconds, l: 'ثانية')];
 }
 
-/// The home screen's hero: the member's next match on a pitch at night, under
-/// floodlights, with a scoreboard counting down to kick-off, who is coming,
-/// and the places left.
+/// The home screen's hero: the member's next match, in a calm card of deep
+/// pitch green: what and when, a countdown to kick-off in large figures, and
+/// how full it is.
 class Scoreboard extends StatefulWidget {
   const Scoreboard({super.key, required this.match, required this.faces, required this.kicker, this.onTap});
 
@@ -48,10 +47,9 @@ class Scoreboard extends StatefulWidget {
   State<Scoreboard> createState() => _ScoreboardState();
 }
 
-class _ScoreboardState extends State<Scoreboard> with SingleTickerProviderStateMixin {
+class _ScoreboardState extends State<Scoreboard> {
   Timer? _timer;
   late Duration _left;
-  late final AnimationController _lights = AnimationController(vsync: this, duration: const Duration(milliseconds: 5600))..repeat();
 
   @override
   void initState() {
@@ -78,7 +76,6 @@ class _ScoreboardState extends State<Scoreboard> with SingleTickerProviderStateM
   @override
   void dispose() {
     _timer?.cancel();
-    _lights.dispose();
     super.dispose();
   }
 
@@ -89,86 +86,135 @@ class _ScoreboardState extends State<Scoreboard> with SingleTickerProviderStateM
     final started = _left == Duration.zero;
     final units = countdownUnits(_left);
     final left = m.openSpots;
-    final reduce = MediaQuery.of(context).disableAnimations;
+    final full = m.seats > 0 ? (m.confirmedCount / m.seats).clamp(0.0, 1.0) : 0.0;
+    final soft = Colors.white.withValues(alpha: 0.62);
     return Tap(
       onTap: widget.onTap,
       depth: 0.98,
       haptic: true,
       label: '${widget.kicker}: ${m.title}، ${formatDateTime(m.startsAt)}',
       child: Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(30),
-          gradient: const LinearGradient(begin: Alignment(-0.6, -1), end: Alignment(0.6, 1), colors: night),
+        decoration: ShapeDecoration(
+          shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(28)),
+          gradient: const LinearGradient(
+            begin: AlignmentDirectional.topEnd,
+            end: AlignmentDirectional.bottomStart,
+            colors: [Color(0xFF17452C), Color(0xFF0A1F14)],
+          ),
         ),
         clipBehavior: Clip.antiAlias,
         child: Stack(
           children: [
-            const Positioned.fill(child: CustomPaint(painter: _PitchLines())),
-            if (!reduce) Positioned.fill(child: _Floodlights(animation: _lights)),
+            // One soft glow of lime in the corner: the only ornament.
+            PositionedDirectional(
+              top: -110,
+              start: -70,
+              child: IgnorePointer(
+                child: Container(
+                  width: 260,
+                  height: 260,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: RadialGradient(colors: [c.accent.withValues(alpha: 0.2), c.accent.withValues(alpha: 0)]),
+                  ),
+                ),
+              ),
+            ),
             Padding(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
                       Container(
-                        width: 8,
-                        height: 8,
-                        decoration: BoxDecoration(shape: BoxShape.circle, color: started ? c.danger : c.accent),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(999)),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 7,
+                              height: 7,
+                              decoration: BoxDecoration(shape: BoxShape.circle, color: started ? c.danger : c.accent),
+                            ),
+                            const SizedBox(width: 6),
+                            T(started ? 'بدأت المباراة' : widget.kicker, size: 12, weight: FontWeight.w700, color: Colors.white),
+                          ],
+                        ),
                       ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: T(started ? 'بدأت المباراة' : widget.kicker, size: 13, weight: FontWeight.w700, color: c.accent),
+                      const Spacer(),
+                      Container(
+                        width: 34,
+                        height: 34,
+                        decoration: BoxDecoration(shape: BoxShape.circle, color: c.accent),
+                        child: Icon(PhBold.caretLeft, size: 17, color: c.accentInk),
                       ),
                     ],
                   ),
                   const SizedBox(height: 14),
-                  T(m.title, size: 26, weight: FontWeight.w700, color: Colors.white, maxLines: 2, height: 1.45),
-                  Row(
-                    children: [
-                      const Icon(PhRegular.calendar, size: 15, color: Colors.white70),
-                      const SizedBox(width: 6),
-                      T(formatDateTime(m.startsAt), weight: FontWeight.w600, color: Colors.white.withValues(alpha: 0.8)),
-                    ],
-                  ),
-                  if (m.place.isNotEmpty)
-                    Row(
-                      children: [
-                        const Icon(PhRegular.mapPin, size: 15, color: Colors.white70),
-                        const SizedBox(width: 6),
-                        Expanded(child: T(m.place, color: Colors.white.withValues(alpha: 0.75), maxLines: 1)),
-                      ],
-                    ),
+                  T(m.title, size: 24, weight: FontWeight.w800, color: Colors.white, maxLines: 2, height: 1.3),
+                  const SizedBox(height: 4),
+                  T([formatDateTime(m.startsAt), if (m.place.isNotEmpty) m.place].join(' · '), size: 14, color: soft, maxLines: 1),
                   if (!started) ...[
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 18),
                     Semantics(
                       label: 'باقي ${units.map((u) => '${u.v} ${u.l}').join(' و')}',
                       excludeSemantics: true,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [for (var i = 0; i < units.length; i++) _Unit(value: units[i].v, label: units[i].l, lime: i == units.length - 1)],
+                      child: Directionality(
+                        // The clock reads as clocks do: hours, then minutes, then seconds.
+                        textDirection: TextDirection.ltr,
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            for (var i = 0; i < units.length; i++) ...[
+                              if (i > 0)
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                                  child: Text(
+                                    ':',
+                                    style: TextStyle(
+                                      fontFamily: Fonts.score,
+                                      fontSize: 40,
+                                      height: 1.1,
+                                      fontWeight: FontWeight.w700,
+                                      color: Colors.white.withValues(alpha: 0.28),
+                                    ),
+                                  ),
+                                ),
+                              _Unit(value: units[i].v, label: units[i].l, lime: i == units.length - 1),
+                            ],
+                          ],
+                        ),
                       ),
                     ),
                   ],
                   const SizedBox(height: 16),
+                  Container(height: 1, color: Colors.white.withValues(alpha: 0.09)),
+                  const SizedBox(height: 14),
                   Row(
                     children: [
-                      Faces(faces: widget.faces, size: 32, ring: const Color(0xFF0B2415)),
+                      Faces(faces: widget.faces, size: 30, ring: const Color(0xFF0F2E1D)),
                       const SizedBox(width: 10),
                       Expanded(
-                        child: T(
-                          '${m.confirmedCount} من ${m.seats} لاعباً${left > 0 ? ' · ${left <= 2 ? 'آخر ${left == 1 ? 'مكان' : 'مكانين'}' : '$left أماكن متاحة'}' : ' · مكتملة'}',
-                          size: 13,
-                          weight: FontWeight.w600,
-                          color: Colors.white.withValues(alpha: 0.85),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            T('${m.confirmedCount} من ${m.seats} لاعبين', size: 13, weight: FontWeight.w700, color: Colors.white),
+                            const SizedBox(height: 6),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(3),
+                              child: LinearProgressIndicator(value: full, minHeight: 4, backgroundColor: Colors.white.withValues(alpha: 0.12), color: c.accent),
+                            ),
+                          ],
                         ),
                       ),
-                      Container(
-                        width: 36,
-                        height: 36,
-                        decoration: BoxDecoration(shape: BoxShape.circle, color: c.accent),
-                        child: Icon(PhBold.caretLeft, size: 18, color: c.accentInk),
+                      const SizedBox(width: 12),
+                      T(
+                        left > 0 ? (left <= 2 ? 'آخر ${left == 1 ? 'مكان' : 'مكانين'}' : '$left أماكن متاحة') : 'مكتملة',
+                        size: 12,
+                        weight: FontWeight.w700,
+                        color: left > 0 ? c.accent : soft,
                       ),
                     ],
                   ),
@@ -182,7 +228,8 @@ class _ScoreboardState extends State<Scoreboard> with SingleTickerProviderStateM
   }
 }
 
-/// One number on the board; each digit rolls in from below when it changes.
+/// One figure of the countdown, its name under it; each digit rolls in
+/// from below when it changes.
 class _Unit extends StatelessWidget {
   const _Unit({required this.value, required this.label, this.lime = false});
 
@@ -193,40 +240,30 @@ class _Unit extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = value.toString().padLeft(2, '0');
+    final color = lime ? context.colors.accent : Colors.white;
     return Column(
       children: [
-        Directionality(
-          textDirection: TextDirection.ltr,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6),
-            decoration: BoxDecoration(
-              color: lime ? const Color(0x29BFF53B) : Colors.white.withValues(alpha: 0.07),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: lime ? const Color(0x59B8F23F) : Colors.white.withValues(alpha: 0.08)),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [for (var i = 0; i < text.length; i++) _Digit(key: ValueKey(i), d: text[i])],
-            ),
-          ),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [for (var i = 0; i < text.length; i++) _Digit(key: ValueKey(i), d: text[i], color: color)],
         ),
-        const SizedBox(height: 2),
-        T(label, size: 11, weight: FontWeight.w600, color: Colors.white.withValues(alpha: 0.6)),
+        T(label, size: 11, weight: FontWeight.w600, color: Colors.white.withValues(alpha: 0.55)),
       ],
     );
   }
 }
 
 class _Digit extends StatelessWidget {
-  const _Digit({super.key, required this.d});
+  const _Digit({super.key, required this.d, this.color = Colors.white});
 
   final String d;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      width: 28,
-      height: 56,
+      width: 24,
+      height: 48,
       child: ClipRect(
         child: AnimatedSwitcher(
           duration: MediaQuery.of(context).disableAnimations ? Duration.zero : const Duration(milliseconds: 320),
@@ -242,115 +279,13 @@ class _Digit extends StatelessWidget {
             key: ValueKey(d),
             child: Text(
               d,
-              style: const TextStyle(
-                fontFamily: Fonts.score,
-                fontFeatures: Fonts.tabular,
-                fontWeight: FontWeight.w700,
-                fontSize: 52,
-                height: 1.1,
-                color: Colors.white,
-              ),
+              style: TextStyle(fontFamily: Fonts.score, fontFeatures: Fonts.tabular, fontWeight: FontWeight.w700, fontSize: 44, height: 1.1, color: color),
             ),
           ),
         ),
       ),
     );
   }
-}
-
-/// The pitch's lines, faint, under everything.
-class _PitchLines extends CustomPainter {
-  const _PitchLines();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final p = Paint()
-      ..color = Colors.white.withValues(alpha: 0.09)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5;
-    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTRB(14, 14, size.width - 14, size.height - 14), const Radius.circular(6)), p);
-    canvas.drawLine(Offset(14, size.height / 2), Offset(size.width - 14, size.height / 2), p);
-    canvas.drawCircle(Offset(size.width / 2, size.height / 2), 60, p);
-  }
-
-  @override
-  bool shouldRepaint(_PitchLines old) => false;
-}
-
-/// Two floodlight beams that breathe, and a band of light crossing the pitch.
-class _Floodlights extends AnimatedWidget {
-  const _Floodlights({required Animation<double> animation}) : super(listenable: animation);
-
-  @override
-  Widget build(BuildContext context) {
-    final t = (listenable as Animation<double>).value;
-    return IgnorePointer(child: CustomPaint(painter: _LightPainter(t)));
-  }
-}
-
-class _LightPainter extends CustomPainter {
-  _LightPainter(this.t);
-
-  final double t;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    // Breathing: 0.45 → 0.95 and back, twice per cycle.
-    final glow = 0.7 + 0.25 * math.sin(t * math.pi * 4);
-    for (final side in [-1.0, 1.0]) {
-      final lamp = Offset(side < 0 ? 27 : size.width - 27, 15);
-      canvas.save();
-      canvas.translate(lamp.dx, lamp.dy);
-      canvas.rotate(side * -0.56);
-      final beam = Rect.fromLTWH(-35, -10, 70, 300);
-      final paint = Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            const Color(0xFFEBFFC8).withValues(alpha: 0.4 * glow),
-            const Color(0xFFEBFFC8).withValues(alpha: 0.07 * glow),
-            const Color(0x00EBFFC8),
-          ],
-          stops: const [0, 0.5, 1],
-        ).createShader(beam);
-      canvas.drawRRect(RRect.fromRectAndCorners(beam, topLeft: const Radius.circular(35), topRight: const Radius.circular(35)), paint);
-      canvas.restore();
-      canvas.drawCircle(
-        lamp,
-        9,
-        Paint()
-          ..color = const Color(0xFFF4FFD9).withValues(alpha: 0.6)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8),
-      );
-      canvas.drawCircle(lamp, 5, Paint()..color = const Color(0xFFF4FFD9));
-    }
-    // The band: crosses in the first 70% of the cycle, then rests.
-    final p = (t / 0.7).clamp(0.0, 1.0);
-    if (p < 1) {
-      final x = -260 + p * 760;
-      final band = Rect.fromLTWH(x, -40, 70, size.height + 80);
-      canvas.save();
-      canvas.translate(band.center.dx, band.center.dy);
-      canvas.rotate(0.314);
-      canvas.translate(-band.center.dx, -band.center.dy);
-      canvas.drawRect(
-        band,
-        Paint()
-          ..shader = LinearGradient(
-            colors: [
-              Colors.white.withValues(alpha: 0),
-              Colors.white.withValues(alpha: 0.14 * (1 - (p - 0.5).abs() * 2)),
-              Colors.white.withValues(alpha: 0),
-            ],
-          ).createShader(band),
-      );
-      canvas.restore();
-    }
-  }
-
-  @override
-  bool shouldRepaint(_LightPainter old) => old.t != t;
 }
 
 /// No match yet: an empty pitch that asks for one.

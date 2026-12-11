@@ -123,6 +123,15 @@ Future<HomeData> loadHome(String userId, String? cityId) async {
         .count(CountOption.exact),
     _db.from('friendships').count(CountOption.exact).eq('status', 'accepted').or('user_a.eq.$userId,user_b.eq.$userId'),
     _db.from('team_members').count(CountOption.exact).eq('user_id', userId),
+    // The admins' banners (…0058); none before that update.
+    _db
+        .from('home_banners')
+        .select('id, image_path, link')
+        .eq('is_active', true)
+        .order('position')
+        .order('created_at')
+        .limit(10)
+        .catchError((Object _) => <Map<String, dynamic>>[]),
   ]);
   final upcoming = results[0] as List<MatchCard>;
   final mine = upcoming.map((m) => m.id).toSet();
@@ -159,6 +168,7 @@ Future<HomeData> loadHome(String userId, String? cityId) async {
     played: (results[6] as PostgrestResponse).count,
     friends: results[7] as int,
     teams: results[8] as int,
+    banners: _rows(results[9]).map(HomeBanner.fromJson).toList(),
   );
 }
 

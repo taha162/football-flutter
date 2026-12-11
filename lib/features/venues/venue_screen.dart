@@ -500,10 +500,12 @@ class _BookBar extends StatelessWidget {
       top: false,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+        // A capsule around a capsule, the same distance all round: the bar's
+        // ends follow the button's.
         child: LiquidGlass(
-          radius: 30,
+          radius: null,
           child: Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(18, 10, 10, 10),
+            padding: const EdgeInsetsDirectional.fromSTEB(20, 8, 8, 8),
             child: Row(
               children: [
                 Expanded(
@@ -531,7 +533,12 @@ class _BookBar extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 22),
                     alignment: Alignment.center,
                     decoration: BoxDecoration(color: c.accent, borderRadius: BorderRadius.circular(999)),
-                    child: T(st('venuePage.book'), size: 16, weight: FontWeight.w700, color: c.accentInk),
+                    child: Text(
+                      st('venuePage.book'),
+                      maxLines: 1,
+                      softWrap: false,
+                      style: TextStyle(fontFamily: Fonts.text, fontSize: 16, fontWeight: FontWeight.w700, color: c.accentInk),
+                    ),
                   ),
                 ),
               ],
