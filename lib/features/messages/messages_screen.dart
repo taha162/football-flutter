@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/calls.dart' show callProvider;
 import '../../core/errors.dart';
 import '../../core/format.dart';
 import '../../core/session.dart';
@@ -65,6 +66,10 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
   @override
   void initState() {
     super.initState();
+    // Calls are made from here: what they need is asked now, not mid-call.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(ref.read(callProvider).prepare());
+    });
     _load();
     // A new message anywhere the member can read (the database's rules decide
     // which reach them): the list is read again, once for a burst.
