@@ -103,13 +103,28 @@ class HomeData {
     required this.played,
     required this.friends,
     required this.teams,
+    this.banners = const [],
   });
+
+  /// The admins' picture banners (…0058), in their order.
+  final List<HomeBanner> banners;
 
   final List<MatchCard> upcoming, suggested;
   final Map<String, List<Face>> faces;
   final List<Invitation> invitations;
   final int pendingBookings, played, friends, teams;
   final List<VenueCard> venues;
+}
+
+/// A picture banner on home (2:1), and where a tap leads: a page of the app
+/// (`/venues/…`) or a web address.
+class HomeBanner {
+  const HomeBanner({required this.id, required this.imagePath, this.link});
+
+  factory HomeBanner.fromJson(Map<String, dynamic> j) => HomeBanner(id: j['id'] as String, imagePath: j['image_path'] as String, link: j['link'] as String?);
+
+  final String id, imagePath;
+  final String? link;
 }
 
 /// One row of `my_conversations` (the site's list).

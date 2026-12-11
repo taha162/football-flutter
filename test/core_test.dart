@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:al_malab/core/format.dart';
 import 'package:al_malab/core/home_widget_sync.dart';
+import 'package:al_malab/core/links.dart' show screenFor;
 import 'package:al_malab/core/texts.dart';
 import 'package:al_malab/data/models.dart';
 import 'package:al_malab/features/auth/sign_in_screen.dart' show detectMethod;
@@ -218,6 +219,10 @@ void main() {
         '/tournament/7c9e6679-7425-40de-944b-e07fc1f90ae7',
       );
       expect(widgetRoute(Uri.parse('almalab://open?to=https%3A%2F%2Fevil.example&homeWidget')), '/');
+      // A match's invite link keeps its code into the match's page; nothing else of the query.
+      expect(screenFor('/ar/matches/7c9e6679-7425-40de-944b-e07fc1f90ae7?invite=0123456789abcdef0123456789abcdef'), '/match/7c9e6679-7425-40de-944b-e07fc1f90ae7?invite=0123456789abcdef0123456789abcdef');
+      expect(screenFor('/matches/7c9e6679-7425-40de-944b-e07fc1f90ae7?invite=bad'), '/match/7c9e6679-7425-40de-944b-e07fc1f90ae7');
+      expect(screenFor('/venues/7c9e6679-7425-40de-944b-e07fc1f90ae7?invite=0123456789abcdef0123456789abcdef'), '/venue/7c9e6679-7425-40de-944b-e07fc1f90ae7');
       expect(widgetRoute(Uri.parse('almalab://admin?id=7c9e6679-7425-40de-944b-e07fc1f90ae7')), '/');
       expect(widgetRoute(null), isNull);
     });

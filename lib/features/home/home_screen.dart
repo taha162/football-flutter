@@ -21,6 +21,7 @@ import '../../ui/venue_card.dart';
 import '../../ui/glass.dart';
 import '../../ui/icons.dart';
 import '../../core/home_widget_sync.dart';
+import 'banners.dart';
 
 final homeProvider = FutureProvider.autoDispose<HomeData>((ref) {
   final auth = ref.watch(authProvider);
@@ -215,6 +216,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               },
             ),
           ),
+          // The admins' picture banners (…0058).
+          if (data.banners.isNotEmpty)
+            Rise(
+              index: 3,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: HomeBanners(banners: data.banners),
+              ),
+            ),
           if (data.invitations.isNotEmpty || data.pendingBookings > 0)
             _Section(
               index: 3,

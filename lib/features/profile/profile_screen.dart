@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/app_update.dart' show appBuild;
 import '../../core/errors.dart';
 import '../../core/links.dart';
 import '../../core/session.dart';
@@ -229,6 +230,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 child: T('حذف الحساب', color: c.danger, weight: FontWeight.w600),
               ),
             ),
+            // This build's number: what the admins' update notice compares.
+            if (appBuild > 0) Center(child: T('رقم البناء $appBuild', size: 11, color: c.faint)),
           ],
         ),
       ),

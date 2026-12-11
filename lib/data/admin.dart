@@ -12,10 +12,10 @@ import '../core/upload.dart';
 
 SupabaseClient get _db => Supabase.instance.client;
 
-const adminSections = ['overview', 'reports', 'users', 'venues', 'content', 'bookings', 'promotions', 'audit', 'settings'];
+const adminSections = ['overview', 'reports', 'users', 'venues', 'content', 'bookings', 'promotions', 'app', 'audit', 'settings'];
 
 /// Admins only; moderators see the rest.
-const adminOnly = {'users', 'promotions', 'audit', 'settings'};
+const adminOnly = {'users', 'promotions', 'app', 'audit', 'settings'};
 
 /// The sections a member sees: none without a role.
 List<String> sectionsFor(List<String> roles) {

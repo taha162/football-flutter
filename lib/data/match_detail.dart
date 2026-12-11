@@ -44,6 +44,7 @@ class MatchDetail {
   String get matchType => j['match_type'] as String? ?? '';
   String? get skillLevel => j['skill_level'] as String?;
   String get joinPolicy => j['join_policy'] as String? ?? 'open';
+  String get visibility => j['visibility'] as String? ?? 'public';
   int get totalPlayers => _num(j['total_players']).toInt();
   int get reservedSpots => _num(j['reserved_spots']).toInt();
   int get confirmedCount => _num(j['confirmed_count']).toInt();

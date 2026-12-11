@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'app_section.dart';
 import '../../core/errors.dart';
 import '../../core/format.dart';
 import '../../core/session.dart';
@@ -157,6 +158,7 @@ class _AdminScreenState extends ConsumerState<AdminScreen> {
             'content' => _Content(run: _run),
             'bookings' => const _Bookings(),
             'promotions' => _Promotions(say: _say),
+            'app' => AdminAppSection(say: _say),
             'audit' => const _Audit(),
             'settings' => _Settings(run: _run),
             _ => _Overview(go: go, noSecondFactor: _noSecondFactor),

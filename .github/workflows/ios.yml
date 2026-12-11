@@ -41,7 +41,11 @@ jobs:
           SITE_URL: ${{ inputs.site_url }}
         run: |
           if [ -n "$SITE_URL" ]; then DEFINE="--dart-define=SITE_URL=$SITE_URL"; fi
-          flutter build ios --release --no-codesign $DEFINE
+          # The build number: minutes since 1970 at the commit, the same on both
+          # systems and always growing; the admins' update notice compares it.
+          BUILD=$(( $(git log -1 --format=%ct) / 60 ))
+          echo "Build number: $BUILD"
+          flutter build ios --release --no-codesign --build-number=$BUILD --dart-define=APP_BUILD=$BUILD $DEFINE
       - name: Package the .ipa
         run: |
           OUT="$RUNNER_TEMP/ipa"

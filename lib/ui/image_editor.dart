@@ -15,19 +15,22 @@ import 'kit.dart';
 /// dragging the frame. [square] holds the frame square under a circle (a
 /// profile or group photo). [action] names what the button does (Send, Use).
 /// The cropped picture, or null when closed.
-Future<XFile?> editPicture(BuildContext context, XFile picked, {bool square = false, String action = 'إرسال'}) async {
+Future<XFile?> editPicture(BuildContext context, XFile picked, {bool square = false, double? ratio, String action = 'إرسال'}) async {
   final bytes = await picked.readAsBytes();
   if (!context.mounted) return null;
   return Navigator.of(context, rootNavigator: true).push<XFile>(
     MaterialPageRoute(
       fullscreenDialog: true,
-      builder: (_) => _Editor(bytes: bytes, square: square, action: action),
+      builder: (_) => _Editor(bytes: bytes, square: square, ratio: ratio, action: action),
     ),
   );
 }
 
 class _Editor extends StatefulWidget {
-  const _Editor({required this.bytes, required this.square, required this.action});
+  const _Editor({required this.bytes, required this.square, required this.action, this.ratio});
+
+  /// A fixed shape (2 for a 2:1 banner); [square] is 1.
+  final double? ratio;
 
   final Uint8List bytes;
   final bool square;
@@ -77,7 +80,7 @@ class _EditorState extends State<_Editor> {
               child: Crop(
                 image: widget.bytes,
                 controller: _crop,
-                aspectRatio: widget.square ? 1 : null,
+                aspectRatio: widget.ratio ?? (widget.square ? 1 : null),
                 withCircleUi: widget.square,
                 interactive: true,
                 baseColor: Colors.black,
