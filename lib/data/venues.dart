@@ -37,10 +37,8 @@ Future<List<({String id, String cityId, String name})>> areas() => _areas ??= _d
       throw e;
     });
 
-/// The venues (the site's «الملاعب»): by name, by city, or only those taking
-/// bookings in the app; verified first. One extra row tells whether more follow.
-Future<({List<VenueCard> items, bool more})> searchVenues(int page, {String? query, String? cityId, bool bookable = false, String? size}) async {
-  const pageSize = 20;
+/// The visible venues matching the search: by name, city, bookable, or a size.
+PostgrestFilterBuilder<PostgrestList> _venuesQuery({String? query, String? cityId, bool bookable = false, String? size}) {
   // A size (5×5…): only venues with an open court of that size, as their owner set it.
   var q = _db.from('venues').select(size == null ? venueCardSelect : '$venueCardSelect, sized:venue_fields!inner(formats, is_active)').eq('is_hidden', false);
   if (size != null) q = q.contains('sized.formats', [size]).eq('sized.is_active', true);
@@ -48,7 +46,28 @@ Future<({List<VenueCard> items, bool more})> searchVenues(int page, {String? que
   if (name.isNotEmpty) q = q.ilike('name', '%$name%');
   if (cityId != null) q = q.eq('city_id', cityId);
   if (bookable) q = q.eq('booking_mode', 'platform').eq('verification_status', 'verified');
-  final data = await q.order('verification_status', ascending: false).order('name').order('id').range(page * pageSize, page * pageSize + pageSize);
+  return q;
+}
+
+/// The venues (the site's «الملاعب»): by name, by city, or only those taking
+/// bookings in the app; the most booked first. One extra row tells whether more follow.
+Future<({List<VenueCard> items, bool more})> searchVenues(int page, {String? query, String? cityId, bool bookable = false, String? size}) async {
+  const pageSize = 20;
+  final q = _venuesQuery(query: query, cityId: cityId, bookable: bookable, size: size);
+  // Most booked first (the site's bookings_count, …0056); before that update
+  // the database doesn't have it, and verified ones come first instead.
+  dynamic data;
+  try {
+    data = await q.order('bookings_count', ascending: false).order('name').order('id').range(page * pageSize, page * pageSize + pageSize);
+  } on PostgrestException catch (e) {
+    if (e.code != '42703' && e.code != 'PGRST100' && !e.message.contains('bookings_count')) rethrow;
+    data = await (_venuesQuery(
+      query: query,
+      cityId: cityId,
+      bookable: bookable,
+      size: size,
+    )).order('verification_status', ascending: false).order('name').order('id').range(page * pageSize, page * pageSize + pageSize);
+  }
   final rows = _rows(data).map(VenueCard.fromJson).toList();
   return (items: rows.take(pageSize).toList(), more: rows.length > pageSize);
 }
