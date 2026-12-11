@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/live.dart';
 import '../../core/session.dart';
 import '../../core/texts.dart';
 import '../../core/theme.dart';
@@ -43,10 +44,16 @@ class _MatchesScreenState extends ConsumerState<MatchesScreen> {
       if (_more && !_loadingMore && _scroll.position.extentAfter < 600) _loadMore();
     });
     _reload();
+    // A match of the city added or changed (spots, time): the list reads again.
+    final city = _city;
+    if (city != null) _live = LiveTopic('matches:$city', () => mounted ? _reload() : null, wait: const Duration(seconds: 2));
   }
+
+  LiveTopic? _live;
 
   @override
   void dispose() {
+    _live?.dispose();
     _debounce?.cancel();
     _search.dispose();
     _scroll.dispose();

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/live.dart';
 import '../../core/share.dart';
 import '../../core/errors.dart';
 import '../../core/format.dart';
@@ -97,6 +98,24 @@ class _MatchScreenState extends ConsumerState<MatchScreen> {
   ({Tone tone, String text})? _notice;
 
   Future<void> _reload() => ref.refresh(matchPageProvider(widget.id).future);
+
+  /// Read again only when the match or its players change (a join, a leave,
+  /// the organizer's edit), as the database says.
+  late final LiveTopic _live = LiveTopic('match:${widget.id}', () {
+    if (mounted) ref.invalidate(matchPageProvider(widget.id));
+  });
+
+  @override
+  void initState() {
+    super.initState();
+    _live;
+  }
+
+  @override
+  void dispose() {
+    _live.dispose();
+    super.dispose();
+  }
 
   /// Runs an action, shows the site's message for it, and reloads the page.
   Future<void> _act(String key, Future<dynamic> Function() run, [String? success]) async {
