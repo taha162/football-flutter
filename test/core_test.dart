@@ -204,6 +204,20 @@ void main() {
       expect(widgetRoute(Uri.parse('almalab://match?id=7c9e6679-7425-40de-944b-e07fc1f90ae7&homeWidget')), '/match/7c9e6679-7425-40de-944b-e07fc1f90ae7');
       expect(widgetRoute(Uri.parse('almalab://home?homeWidget')), '/');
       expect(widgetRoute(Uri.parse('almalab://match?id=../admin&homeWidget')), '/');
+      // A link shared from the app and opened on the site: only the app's own screens.
+      expect(
+        widgetRoute(Uri.parse('almalab://open?to=%2Fvenues%2F7c9e6679-7425-40de-944b-e07fc1f90ae7&homeWidget')),
+        '/venue/7c9e6679-7425-40de-944b-e07fc1f90ae7',
+      );
+      expect(
+        widgetRoute(Uri.parse('almalab://open?to=%2Fmatches%2F7c9e6679-7425-40de-944b-e07fc1f90ae7&homeWidget')),
+        '/match/7c9e6679-7425-40de-944b-e07fc1f90ae7',
+      );
+      expect(
+        widgetRoute(Uri.parse('almalab://open?to=%2Ftournaments%2F7c9e6679-7425-40de-944b-e07fc1f90ae7&homeWidget')),
+        '/tournament/7c9e6679-7425-40de-944b-e07fc1f90ae7',
+      );
+      expect(widgetRoute(Uri.parse('almalab://open?to=https%3A%2F%2Fevil.example&homeWidget')), '/');
       expect(widgetRoute(Uri.parse('almalab://admin?id=7c9e6679-7425-40de-944b-e07fc1f90ae7')), '/');
       expect(widgetRoute(null), isNull);
     });

@@ -6,6 +6,9 @@ library;
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+
+import 'links.dart';
+
 import 'package:home_widget/home_widget.dart';
 
 import '../data/models.dart';
@@ -58,6 +61,9 @@ Map<String, String?> widgetEntries(MatchCard? next) {
 /// ids are made of is accepted, so a crafted link can't open any other page.
 String? widgetRoute(Uri? uri) {
   if (uri == null) return null;
+  // A shared link opened from the site (almalab://open?to=/venues/…): only the
+  // app's own screens, the rest is home.
+  if (uri.host == 'open') return screenFor(uri.queryParameters['to'] ?? '/');
   final id = uri.queryParameters['id'];
   if (uri.host == 'match' && id != null && RegExp(r'^[0-9a-fA-F-]{8,64}$').hasMatch(id)) return '/match/$id';
   return '/';
