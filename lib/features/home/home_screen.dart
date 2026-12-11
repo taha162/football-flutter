@@ -417,27 +417,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 }
 
-/// A shortcut's surface: Liquid Glass on iPhone, a plain card elsewhere.
-class _Tile extends StatelessWidget {
-  const _Tile({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    const pad = EdgeInsets.symmetric(vertical: 14, horizontal: 6);
-    return Container(
-      padding: pad,
-      decoration: ShapeDecoration(
-        color: c.surface,
-        shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(22)),
-      ),
-      child: child,
-    );
-  }
-}
-
 const _quick = [
   (icon: PhFill.calendarPlus, label: 'أنشئ مباراة'),
   (icon: PhFill.personSimpleRun, label: 'العب الآن'),
@@ -445,6 +424,8 @@ const _quick = [
   (icon: PhFill.mapPin, label: 'احجز ملعباً'),
 ];
 
+/// The four first steps, together in one card: a round lime-tinted icon
+/// over its name each, no box of their own.
 class _Shortcuts extends StatelessWidget {
   const _Shortcuts({required this.onTap});
 
@@ -455,36 +436,39 @@ class _Shortcuts extends StatelessWidget {
     final c = context.colors;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: Row(
-        children: [
-          for (var i = 0; i < _quick.length; i++) ...[
-            if (i > 0) const SizedBox(width: 10),
-            Expanded(
-              child: Tap(
-                onTap: () => onTap(i),
-                depth: 0.94,
-                label: _quick[i].label,
-                child: _Tile(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 6),
+        decoration: ShapeDecoration(
+          color: c.surface,
+          shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(24)),
+        ),
+        child: Row(
+          children: [
+            for (var i = 0; i < _quick.length; i++)
+              Expanded(
+                child: Tap(
+                  onTap: () => onTap(i),
+                  depth: 0.92,
+                  label: _quick[i].label,
                   child: Column(
                     children: [
                       Container(
-                        width: 44,
-                        height: 44,
-                        decoration: ShapeDecoration(
-                          color: c.accent.withValues(alpha: 0.2),
-                          shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(15)),
+                        width: 48,
+                        height: 48,
+                        decoration: BoxDecoration(
+                          color: c.accent.withValues(alpha: c.dark ? 0.16 : 0.32),
+                          shape: BoxShape.circle,
                         ),
-                        child: Icon(_quick[i].icon, size: 24, color: c.accentText),
+                        child: Icon(_quick[i].icon, size: 23, color: c.dark ? c.accent : c.pitchDeep),
                       ),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 8),
                       T(_quick[i].label, size: 12, weight: FontWeight.w700, maxLines: 1, align: TextAlign.center),
                     ],
                   ),
                 ),
               ),
-            ),
           ],
-        ],
+        ),
       ),
     );
   }
@@ -717,30 +701,51 @@ class _RoundButton extends StatelessWidget {
   }
 }
 
+/// While home loads: its own shape in placeholders (the search, the next
+/// match, the four shortcuts, the coming matches), a light sweeping across
+/// them, so the page is there at once and fills in.
 class _Loading extends StatelessWidget {
   const _Loading();
 
   @override
-  Widget build(BuildContext context) => const Padding(
-    padding: EdgeInsets.symmetric(horizontal: 20),
-    child: Column(
-      children: [
-        Skeleton(height: 330, radius: 30),
-        SizedBox(height: 16),
-        Row(
-          children: [
-            Expanded(child: Skeleton(height: 96, radius: 22)),
-            SizedBox(width: 10),
-            Expanded(child: Skeleton(height: 96, radius: 22)),
-            SizedBox(width: 10),
-            Expanded(child: Skeleton(height: 96, radius: 22)),
-            SizedBox(width: 10),
-            Expanded(child: Skeleton(height: 96, radius: 22)),
-          ],
-        ),
-        SizedBox(height: 16),
-        Skeleton(height: 150, radius: 22),
-      ],
-    ),
-  );
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Skeleton(height: 52, radius: 26),
+          const SizedBox(height: 16),
+          const Skeleton(height: 286, radius: 28),
+          const SizedBox(height: 16),
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            decoration: ShapeDecoration(
+              color: c.surface,
+              shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(24)),
+            ),
+            child: Row(
+              children: [
+                for (var i = 0; i < 4; i++)
+                  const Expanded(
+                    child: Column(children: [Skeleton(height: 48, width: 48, radius: 24), SizedBox(height: 8), Skeleton(height: 10, width: 52, radius: 5)]),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 26),
+          const Align(alignment: AlignmentDirectional.centerStart, child: Skeleton(height: 18, width: 140, radius: 9)),
+          const SizedBox(height: 14),
+          const Row(
+            children: [
+              Expanded(child: Skeleton(height: 168, radius: 24)),
+              SizedBox(width: 12),
+              Expanded(child: Skeleton(height: 168, radius: 24)),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 }

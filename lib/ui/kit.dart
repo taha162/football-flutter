@@ -272,7 +272,9 @@ class Skeleton extends StatefulWidget {
 }
 
 class _SkeletonState extends State<Skeleton> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100))..repeat(reverse: true);
+  late final AnimationController _c = AnimationController(vsync: this, duration: _sweep)..repeat();
+
+  static const _sweep = Duration(milliseconds: 1400);
 
   @override
   void dispose() {
@@ -283,16 +285,33 @@ class _SkeletonState extends State<Skeleton> with SingleTickerProviderStateMixin
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return FadeTransition(
-      opacity: Tween(begin: 0.55, end: 1.0).animate(CurvedAnimation(parent: _c, curve: Curves.easeInOut)),
-      child: Container(
+    final base = c.surface3;
+    final light = c.dark ? Color.lerp(c.surface3, Colors.white, 0.08)! : Color.lerp(c.surface3, Colors.white, 0.75)!;
+    final reduce = MediaQuery.of(context).disableAnimations;
+    final shape = RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(widget.radius));
+    if (reduce) {
+      return Container(
         width: widget.width,
         height: widget.height,
-        decoration: ShapeDecoration(
-          color: c.surface3,
-          shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(widget.radius)),
-        ),
-      ),
+        decoration: ShapeDecoration(color: base, shape: shape),
+      );
+    }
+    // A band of light sweeps across every placeholder at once, as Facebook's
+    // feed loads (all of them on one clock, so the band crosses the screen).
+    return AnimatedBuilder(
+      animation: _c,
+      builder: (context, _) {
+        final t = (DateTime.now().millisecondsSinceEpoch % _sweep.inMilliseconds) / _sweep.inMilliseconds;
+        final x = -1.6 + t * 3.2;
+        return Container(
+          width: widget.width,
+          height: widget.height,
+          decoration: ShapeDecoration(
+            shape: shape,
+            gradient: LinearGradient(begin: Alignment(x - 0.6, -0.3), end: Alignment(x + 0.6, 0.3), colors: [base, light, base], stops: const [0.1, 0.5, 0.9]),
+          ),
+        );
+      },
     );
   }
 }

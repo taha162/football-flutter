@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -22,27 +23,45 @@ class RemoteConfig {
   /// The public key of the last config loaded (storage uploads send it).
   static String? publicKey;
 
+  /// The last config known opens the app at once (no wait on the network at
+  /// launch); the site is asked again behind it, for the next launch. Only
+  /// the very first launch waits for the site.
   static Future<RemoteConfig?> load() async {
     final prefs = await SharedPreferences.getInstance();
+    final saved = _parse(prefs.getString(_key));
+    if (saved != null) {
+      publicKey = saved.supabaseAnonKey;
+      unawaited(_fetch(prefs));
+      return saved;
+    }
+    return _fetch(prefs);
+  }
+
+  static RemoteConfig? _parse(String? body) {
+    if (body == null) return null;
+    try {
+      final json = jsonDecode(body) as Map<String, dynamic>;
+      final url = json['supabaseUrl'] as String?;
+      final key = json['supabaseAnonKey'] as String?;
+      if (url == null || url.isEmpty || key == null || key.isEmpty) return null;
+      return RemoteConfig(supabaseUrl: url, supabaseAnonKey: key);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<RemoteConfig?> _fetch(SharedPreferences prefs) async {
     try {
       final res = await http.get(Uri.parse('$siteUrl/api/app/config'), headers: {'Accept': 'application/json'}).timeout(const Duration(seconds: 12));
-      if (res.statusCode == 200) {
-        final json = jsonDecode(res.body) as Map<String, dynamic>;
-        final url = json['supabaseUrl'] as String?;
-        final key = json['supabaseAnonKey'] as String?;
-        if (url != null && url.isNotEmpty && key != null && key.isNotEmpty) {
-          await prefs.setString(_key, res.body);
-          publicKey = key;
-          return RemoteConfig(supabaseUrl: url, supabaseAnonKey: key);
-        }
+      final config = res.statusCode == 200 ? _parse(res.body) : null;
+      if (config != null) {
+        await prefs.setString(_key, res.body);
+        publicKey ??= config.supabaseAnonKey;
       }
+      return config;
     } catch (_) {
-      // Offline: the last one known.
+      // Offline.
+      return null;
     }
-    final saved = prefs.getString(_key);
-    if (saved == null) return null;
-    final json = jsonDecode(saved) as Map<String, dynamic>;
-    publicKey = json['supabaseAnonKey'] as String;
-    return RemoteConfig(supabaseUrl: json['supabaseUrl'] as String, supabaseAnonKey: publicKey!);
   }
 }
