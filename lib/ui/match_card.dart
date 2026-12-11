@@ -116,12 +116,7 @@ class MatchTicketCard extends StatelessWidget {
       depth: 0.975,
       label: '${match.title}، ${d.weekday} ${d.time}، ${s.text}',
       child: Container(
-        decoration: BoxDecoration(
-          color: c.surface,
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: c.line),
-          boxShadow: c.dark ? null : [BoxShadow(color: const Color(0xFF0F1A12).withValues(alpha: 0.07), blurRadius: 14, offset: const Offset(0, 6))],
-        ),
+        decoration: BoxDecoration(color: c.surface, borderRadius: BorderRadius.circular(24)),
         clipBehavior: Clip.antiAlias,
         child: IntrinsicHeight(
           child: Row(
@@ -143,7 +138,6 @@ class MatchTicketCard extends StatelessWidget {
                       style: TextStyle(
                         fontFamily: Fonts.score,
                         fontFeatures: Fonts.tabular,
-                        fontFamilyFallback: const [Fonts.text],
                         fontWeight: FontWeight.w700,
                         color: c.accent,
                         fontSize: 44,
@@ -267,7 +261,6 @@ class MatchTicketSmall extends StatelessWidget {
                     style: TextStyle(
                       fontFamily: Fonts.score,
                       fontFeatures: Fonts.tabular,
-                      fontFamilyFallback: const [Fonts.text],
                       fontWeight: FontWeight.w700,
                       color: c.accent,
                       fontSize: 40,

@@ -150,7 +150,8 @@ class Conversation {
   final bool pinned, muted, favorite, locked;
 }
 
-const messageColumns = 'id, sender_id, body, image_path, voice_path, video_path, location_lat, location_lng, call_outcome, deleted_at, created_at';
+const messageColumns =
+    'id, sender_id, body, image_path, voice_path, video_path, location_lat, location_lng, call_outcome, call_seconds, deleted_at, created_at';
 
 class ChatMessage {
   const ChatMessage({
@@ -164,6 +165,7 @@ class ChatMessage {
     this.lat,
     this.lng,
     this.callOutcome,
+    this.callSeconds,
     this.deleted = false,
     this.imageUrl,
     this.fullUrl,
@@ -184,6 +186,7 @@ class ChatMessage {
     lat: j['location_lat'] == null ? null : _num(j['location_lat']).toDouble(),
     lng: j['location_lng'] == null ? null : _num(j['location_lng']).toDouble(),
     callOutcome: j['call_outcome'] as String?,
+    callSeconds: j['call_seconds'] == null ? null : _num(j['call_seconds']).toInt(),
     deleted: j['deleted_at'] != null,
     replyToId: j['reply_to_id'] == null ? null : _num(j['reply_to_id']).toInt(),
   );
@@ -200,6 +203,7 @@ class ChatMessage {
     lat: lat,
     lng: lng,
     callOutcome: callOutcome,
+    callSeconds: callSeconds,
     deleted: deleted,
     imageUrl: thumb ?? full,
     fullUrl: full ?? thumb,
@@ -211,6 +215,9 @@ class ChatMessage {
 
   final int id;
   final String? senderId, imagePath, voicePath, videoPath, callOutcome;
+
+  /// How long an answered call lasted.
+  final int? callSeconds;
   final double? lat, lng;
 
   /// The small copy for the bubble, and the picture itself for the full view (signed links).
@@ -239,6 +246,7 @@ class ChatMessage {
     lat: lat,
     lng: lng,
     callOutcome: callOutcome,
+    callSeconds: callSeconds,
     imageUrl: imageUrl,
     fullUrl: fullUrl,
     voiceUrl: voiceUrl,

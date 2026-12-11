@@ -70,8 +70,9 @@ class GlassTabBar extends StatelessWidget {
       selectedLabelColor: c.dark ? c.accent : c.pitch,
       unselectedIconColor: c.muted,
       unselectedLabelColor: c.muted,
-      labelFontSize: 11,
-      textStyle: const TextStyle(fontFamily: Fonts.text, fontWeight: FontWeight.w600),
+      // The size of the iPhone's own tab labels, in the system font.
+      labelFontSize: 10,
+      textStyle: const TextStyle(fontFamily: Fonts.text, fontWeight: FontWeight.w500, letterSpacing: 0.1),
     );
   }
 }

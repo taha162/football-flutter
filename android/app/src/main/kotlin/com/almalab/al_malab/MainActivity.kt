@@ -34,8 +34,10 @@ class MainActivity : FlutterActivity() {
         when (call.method) {
           "token" -> token(result)
           "initialHref" -> {
-            result.success(intent?.getStringExtra("href"))
+            result.success(intent?.getStringExtra("href") ?: sharedLink(intent))
             intent?.removeExtra("href")
+            // Opened once: not again when the screen is recreated.
+            if (sharedLink(intent) != null) intent?.data = null
           }
           else -> result.notImplemented()
         }
@@ -105,8 +107,18 @@ class MainActivity : FlutterActivity() {
 
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
-    val href = intent.getStringExtra("href") ?: return
+    val href = intent.getStringExtra("href") ?: sharedLink(intent) ?: return
     channel?.invokeMethod("tap", href)
+  }
+
+  /**
+   * A link shared from the app and opened on the site (almalab://open?to=/venues/…):
+   * the page it leads to. The app maps it to one of its own screens.
+   */
+  private fun sharedLink(intent: Intent?): String? {
+    val data = intent?.data ?: return null
+    if (intent.action != Intent.ACTION_VIEW || data.scheme != "almalab" || data.host != "open") return null
+    return data.getQueryParameter("to")?.takeIf { it.startsWith("/") }
   }
 
   companion object {

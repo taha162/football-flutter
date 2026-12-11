@@ -471,7 +471,7 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
                       if (team.skill != null) Tag(st('enums.skill.${team.skill}'), onDark: true),
                       Tag(st('teamPage.visibility.${team.visibility}'), onDark: true),
                       if (team.homeVenueId != null)
-                        GestureDetector(
+                        Tap(
                           onTap: () => context.push('/venue/${team.homeVenueId}'),
                           child: Tag(st('teamPage.homeVenue', {'name': team.homeVenueName ?? ''}), tone: c.accent),
                         ),
@@ -668,7 +668,6 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
                                               style: TextStyle(
                                                 fontFamily: Fonts.score,
                                                 fontFeatures: Fonts.tabular,
-                                                fontFamilyFallback: const [Fonts.text],
                                                 fontSize: 18,
                                                 fontWeight: FontWeight.w700,
                                                 color: c.ink,
@@ -716,6 +715,7 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
       extendBodyBehindAppBar: true,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
+        leadingWidth: GlassBack.width,
         leading: GlassBack(onTap: () => Navigator.of(context).maybePop()),
       ),
       body: AnnotatedRegion<SystemUiOverlayStyle>(value: SystemUiOverlayStyle.light, child: body),
@@ -752,15 +752,7 @@ class _Stat extends StatelessWidget {
         children: [
           Text(
             '$value',
-            style: TextStyle(
-              fontFamily: Fonts.score,
-              fontFeatures: Fonts.tabular,
-              fontFamilyFallback: const [Fonts.text],
-              fontSize: 30,
-              height: 1.2,
-              fontWeight: FontWeight.w700,
-              color: c.ink,
-            ),
+            style: TextStyle(fontFamily: Fonts.score, fontFeatures: Fonts.tabular, fontSize: 30, height: 1.2, fontWeight: FontWeight.w700, color: c.ink),
           ),
           T(label, muted: true, size: 12, maxLines: 1),
         ],

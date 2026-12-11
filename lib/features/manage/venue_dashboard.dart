@@ -367,14 +367,7 @@ class _BookingsTabState extends State<_BookingsTab> {
                             T(d.label.split(' ').first, size: 11, color: on ? c.bg : c.muted, maxLines: 1),
                             Text(
                               '${int.parse(d.date.substring(8))}',
-                              style: TextStyle(
-                                fontFamily: Fonts.score,
-                                fontFeatures: Fonts.tabular,
-                                fontFamilyFallback: const [Fonts.text],
-                                fontSize: 22,
-                                height: 1.1,
-                                color: on ? c.accent : c.ink,
-                              ),
+                              style: TextStyle(fontFamily: Fonts.score, fontFeatures: Fonts.tabular, fontSize: 22, height: 1.1, color: on ? c.accent : c.ink),
                             ),
                           ],
                         ),
@@ -1466,14 +1459,7 @@ class _ReportsTabState extends State<_ReportsTab> {
                         children: [
                           Text(
                             value,
-                            style: TextStyle(
-                              fontFamily: Fonts.score,
-                              fontFeatures: Fonts.tabular,
-                              fontFamilyFallback: const [Fonts.text],
-                              fontSize: 28,
-                              height: 1.1,
-                              color: c.ink,
-                            ),
+                            style: TextStyle(fontFamily: Fonts.score, fontFeatures: Fonts.tabular, fontSize: 28, height: 1.1, color: c.ink),
                           ),
                           T(st('venueDashboard.stat.$key'), muted: true, size: 12, maxLines: 2),
                         ],
@@ -1492,7 +1478,7 @@ class _ReportsTabState extends State<_ReportsTab> {
                 alignment: AlignmentDirectional.centerStart,
                 child: Text(
                   formatPrice(r.value, widget.currency),
-                  style: TextStyle(fontFamily: Fonts.score, fontFeatures: Fonts.tabular, fontFamilyFallback: const [Fonts.text], fontSize: 30, color: c.ink),
+                  style: TextStyle(fontFamily: Fonts.score, fontFeatures: Fonts.tabular, fontSize: 30, color: c.ink),
                 ),
               ),
               T(st('venueDashboard.stat.value'), weight: FontWeight.w600),

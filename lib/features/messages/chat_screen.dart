@@ -451,10 +451,20 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         group: _kind.isNotEmpty && _kind != 'direct',
         actions: [
           if (_peer != null && !_locked)
-            GlassIconButton(icon: PhFill.phone, label: st('calls.call'), size: 40, onTap: () => ref.read(callProvider).start(widget.conversationId, _peer!)),
+            GlassIconButton(
+              icon: PhFill.phone,
+              label: st('calls.call'),
+              size: GlassBack.size,
+              onTap: () => ref.read(callProvider).start(widget.conversationId, _peer!),
+            ),
           if (_kind == 'group')
-            GlassIconButton(icon: PhBold.info, label: st('messages.groupInfo'), size: 40, onTap: () => context.push('/group/${widget.conversationId}')),
-          if (_kind.isNotEmpty) GlassIconButton(icon: PhBold.dotsThreeVertical, label: 'خيارات المحادثة', size: 40, onTap: _options),
+            GlassIconButton(
+              icon: PhBold.info,
+              label: st('messages.groupInfo'),
+              size: GlassBack.size,
+              onTap: () => context.push('/group/${widget.conversationId}'),
+            ),
+          if (_kind.isNotEmpty) GlassIconButton(icon: PhBold.dotsThreeVertical, label: 'خيارات المحادثة', size: GlassBack.size, onTap: _options),
         ],
       ),
       body: Column(
@@ -675,12 +685,17 @@ class ChatComposer extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           Expanded(
-            child: DecoratedBox(
+            // One line is exactly as tall as the round buttons beside it,
+            // so the microphone, the field and the plus sit on one line.
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 44),
+              alignment: AlignmentDirectional.centerStart,
               decoration: BoxDecoration(
                 color: c.dark ? Colors.white.withValues(alpha: 0.05) : Colors.black.withValues(alpha: 0.035),
                 borderRadius: BorderRadius.circular(22),
               ),
               child: TextField(
+                textAlignVertical: TextAlignVertical.center,
                 controller: controller,
                 focusNode: focusNode,
                 minLines: 1,
@@ -693,7 +708,7 @@ class ChatComposer extends StatelessWidget {
                   counterText: '',
                   isDense: true,
                   filled: false,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                   border: InputBorder.none,
                   enabledBorder: InputBorder.none,
                   focusedBorder: InputBorder.none,
@@ -853,14 +868,30 @@ class ChatBubble extends StatelessWidget {
         child: _Label(icon: PhFill.mapPin, text: '${st('messages.location')} · افتح في الخرائط'),
       );
     } else if (m.call) {
-      content = T(
-        m.callOutcome == 'missed'
-            ? st('messages.callMissed')
-            : m.callOutcome == 'no_answer'
-            ? st('messages.callNoAnswer')
-            : st('messages.call'),
-        size: 13,
-        weight: FontWeight.w700,
+      final secs = m.callSeconds;
+      content = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          T(
+            m.callOutcome == 'missed'
+                ? st('messages.callMissed')
+                : m.callOutcome == 'no_answer'
+                ? st('messages.callNoAnswer')
+                : st('messages.call'),
+            size: 13,
+            weight: FontWeight.w700,
+            maxLines: 1,
+          ),
+          // How long an answered call lasted.
+          if (m.callOutcome == 'answered' && secs != null)
+            Directionality(
+              textDirection: TextDirection.ltr,
+              child: Text(
+                '${secs ~/ 60}:${(secs % 60).toString().padLeft(2, '0')}',
+                style: TextStyle(fontFamily: Fonts.text, fontSize: 12, color: c.muted, fontFeatures: Fonts.tabular),
+              ),
+            ),
+        ],
       );
     } else {
       content = SelectableText(
@@ -884,6 +915,8 @@ class ChatBubble extends StatelessWidget {
       return Align(
         alignment: mine ? AlignmentDirectional.centerStart : AlignmentDirectional.centerEnd,
         child: Container(
+          // Every call the same width (a missed call's), whatever its words.
+          width: m.call && !m.deleted ? 190 : null,
           margin: const EdgeInsets.symmetric(vertical: 4),
           padding: const EdgeInsetsDirectional.fromSTEB(6, 6, 14, 6),
           decoration: BoxDecoration(
@@ -914,7 +947,7 @@ class ChatBubble extends StatelessWidget {
                   style: TextStyle(fontFamily: Fonts.text, fontSize: 13, fontStyle: FontStyle.italic, color: c.muted),
                 )
               else
-                content,
+                Expanded(child: content),
               const SizedBox(width: 10),
               T(time, size: 11, color: c.faint),
             ],
@@ -1054,7 +1087,7 @@ class _ChatHeader extends StatelessWidget implements PreferredSizeWidget {
             padding: EdgeInsetsDirectional.fromSTEB(12, top + 8, 12, 10),
             child: Row(
               children: [
-                GlassIconButton(icon: PhBold.caretRight, label: 'رجوع', size: 40, onTap: () => Navigator.of(context).maybePop()),
+                GlassIconButton(icon: PhBold.caretRight, label: 'رجوع', size: GlassBack.size, onTap: () => Navigator.of(context).maybePop()),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Tap(

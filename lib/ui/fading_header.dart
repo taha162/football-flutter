@@ -10,7 +10,11 @@ import 'glass.dart';
 /// so nothing scrolls under the back button or the clock. For pages that
 /// open on a photo or a dark board (a venue, a match).
 class FadingHeaderScaffold extends StatefulWidget {
-  const FadingHeaderScaffold({super.key, required this.body, this.title, this.bottom, this.actions = const []});
+  const FadingHeaderScaffold({super.key, required this.body, this.title, this.bottom, this.actions = const [], this.darkTop = true, this.actionsFor});
+
+  /// The top of the page is a photo or the dark board (not while it loads,
+  /// or when it failed): the bar's buttons are white over it, dark otherwise.
+  final bool darkTop;
 
   final Widget body;
   final String? title;
@@ -18,6 +22,9 @@ class FadingHeaderScaffold extends StatefulWidget {
 
   /// Glass buttons on the other side of the bar (share…).
   final List<Widget> actions;
+
+  /// The same, told whether they sit over the dark top (white) or not.
+  final List<Widget> Function(bool onDark)? actionsFor;
 
   @override
   State<FadingHeaderScaffold> createState() => FadingHeaderScaffoldScaffoldState();
@@ -37,6 +44,8 @@ class FadingHeaderScaffoldScaffoldState extends State<FadingHeaderScaffold> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final solid = _t > 0.5;
+    final onDark = c.dark || (widget.darkTop && !solid);
+    final actions = [...widget.actions, ...?widget.actionsFor?.call(onDark)];
     return Scaffold(
       extendBodyBehindAppBar: true,
       extendBody: true,
@@ -44,8 +53,12 @@ class FadingHeaderScaffoldScaffoldState extends State<FadingHeaderScaffold> {
         backgroundColor: Colors.transparent,
         foregroundColor: solid ? c.ink : Colors.white,
         systemOverlayStyle: solid && !c.dark ? SystemUiOverlayStyle.dark : SystemUiOverlayStyle.light,
-        leading: GlassBack(onTap: () => Navigator.of(context).maybePop()),
-        actions: [...widget.actions, if (widget.actions.isNotEmpty) const SizedBox(width: 8)],
+        leadingWidth: GlassBack.width,
+        leading: GlassBack(onTap: () => Navigator.of(context).maybePop(), onDark: onDark),
+        actions: [
+          ...actions,
+          if (actions.isNotEmpty) const SizedBox(width: GlassBack.inset),
+        ],
         title: widget.title == null
             ? null
             : Opacity(

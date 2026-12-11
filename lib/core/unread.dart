@@ -33,7 +33,10 @@ class UnreadCounts extends ChangeNotifier {
           schema: 'public',
           table: 'notifications',
           filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'user_id', value: _userId),
-          callback: (_) => _soon(),
+          callback: (_) {
+            notificationArrived.value++;
+            _soon();
+          },
         )
         .onPostgresChanges(
           // The database's rules decide which messages reach the member.
@@ -58,6 +61,10 @@ class UnreadCounts extends ChangeNotifier {
   /// Goes up whenever something arrives (a message, a notification) or the
   /// app comes back: lists and chats listen to it to read themselves again.
   final activity = ValueNotifier<int>(0);
+
+  /// Goes up only when a notification arrives: the bell's page and the home
+  /// screen (an invitation…) read again then, not on every message.
+  final notificationArrived = ValueNotifier<int>(0);
 
   /// A burst of messages is counted once.
   void _soon() {
@@ -99,6 +106,7 @@ class UnreadCounts extends ChangeNotifier {
   @override
   void dispose() {
     activity.dispose();
+    notificationArrived.dispose();
     _disposed = true;
     _timer?.cancel();
     _debounce?.cancel();

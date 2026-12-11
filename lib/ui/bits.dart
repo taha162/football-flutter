@@ -58,7 +58,7 @@ class Section extends StatelessWidget {
   );
 }
 
-/// A white card with a hairline border.
+/// A card: a flat fill, no border and no shadow.
 class Panel extends StatelessWidget {
   const Panel({super.key, required this.children, this.padding = const EdgeInsets.all(16), this.gap = 10});
 
@@ -75,22 +75,11 @@ class Panel extends StatelessWidget {
         for (var i = 0; i < children.length; i++) ...[if (i > 0) SizedBox(height: gap), children[i]],
       ],
     );
-    // On iPhone a pane of Liquid Glass (drawn, not blurred: cheap in a list).
-    if (useGlass(context)) {
-      return LiquidGlass(
-        radius: 22,
-        opacity: c.dark ? 0.62 : 0.92,
-        child: Padding(padding: padding, child: column),
-      );
-    }
     return Container(
       padding: padding,
       decoration: ShapeDecoration(
         color: c.surface,
-        shape: RoundedSuperellipseBorder(
-          borderRadius: BorderRadius.circular(22),
-          side: BorderSide(color: c.line),
-        ),
+        shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(22)),
       ),
       child: column,
     );
@@ -185,8 +174,10 @@ class WideButton extends StatelessWidget {
       child: LiquidGlass(
         radius: null,
         interactive: true,
-        child: SizedBox(
+        child: Container(
           height: 52,
+          // Clear of the capsule's round ends, however long the label.
+          padding: const EdgeInsets.symmetric(horizontal: 18),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -308,16 +299,28 @@ class SheetOption extends StatelessWidget {
   }
 }
 
-/// A round back button of Liquid Glass that reads over a photo or the night board.
+/// A round back button of Liquid Glass that reads over a photo or the night
+/// board. Its bar gives it [width] (leadingWidth), so it sits [inset] from
+/// the screen's edge, as the buttons at the bar's other end do.
 class GlassBack extends StatelessWidget {
-  const GlassBack({super.key, required this.onTap});
+  const GlassBack({super.key, required this.onTap, this.onDark = true});
 
   final VoidCallback onTap;
 
+  /// Over a photo or the dark board (a white arrow), or over the page (dark).
+  final bool onDark;
+
+  /// The space from the screen's edge to the bar's round buttons, both ends.
+  static const inset = 16.0;
+
+  /// The round buttons' size in a bar.
+  static const size = 44.0;
+  static const width = inset + size;
+
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.all(4),
-    child: GlassIconButton(icon: PhBold.caretRight, label: 'رجوع', onTap: onTap, onDark: true),
+  Widget build(BuildContext context) => Align(
+    alignment: AlignmentDirectional.centerEnd,
+    child: GlassIconButton(icon: PhBold.caretRight, label: 'رجوع', size: size, onTap: onTap, onDark: onDark),
   );
 }
 

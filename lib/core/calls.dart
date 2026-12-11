@@ -20,6 +20,8 @@ import 'package:flutter/widgets.dart' show AppLifecycleState, WidgetsBinding;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
+import 'package:record/record.dart' show AudioRecorder;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/repository.dart' show publicUrl;
@@ -524,6 +526,37 @@ class CallEngine extends ChangeNotifier {
     }
   }
 
+  /// Waits (a few seconds at most) for the app to be on the screen.
+  static Future<void> _untilInFront({Duration most = const Duration(seconds: 6)}) async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    final binding = WidgetsBinding.instance;
+    final until = DateTime.now().add(most);
+    while (binding.lifecycleState != AppLifecycleState.resumed && DateTime.now().isBefore(until)) {
+      await Future<void>.delayed(const Duration(milliseconds: 120));
+    }
+  }
+
+  /// Ahead of any call, with the app in front (the Messages tab): the
+  /// microphone, and on Android the notifications and full-screen ringing.
+  /// Once per install; a call then never stops to ask.
+  Future<void> prepare() async {
+    if (kIsWeb) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (prefs.getBool(_preparedKey) ?? false) return;
+      await prefs.setBool(_preparedKey, true);
+      await _system?.prepare();
+      final recorder = AudioRecorder();
+      try {
+        await recorder.hasPermission();
+      } finally {
+        await recorder.dispose();
+      }
+    } catch (_) {}
+  }
+
+  static const _preparedKey = 'calls.prepared';
+
   Future<MediaStream?> _mic(int gen) async {
     try {
       final stream = await navigator.mediaDevices.getUserMedia({
@@ -604,6 +637,11 @@ class CallEngine extends ChangeNotifier {
     final gen = _generation;
     _buzz?.cancel();
     _set(() => phase = CallPhase.connecting);
+    // Answered on Android's call notification: the app is still coming to the
+    // front. The microphone (and, the first time, its permission) waits for
+    // it: asked from the background it is refused, and the call was declined.
+    await _untilInFront();
+    if (!_current(gen)) return;
     final stream = await _mic(gen);
     if (!_current(gen)) return;
     if (stream == null) {

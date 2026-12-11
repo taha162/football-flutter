@@ -39,7 +39,8 @@ Future<List<MatchCard>> myUpcomingMatches(String userId) async {
 /// Matches for the member (the site's dashboard suggestions): their city, the best fit first.
 Future<List<MatchCard>> suggestedMatches(String? cityId, {int limit = 8}) async {
   final data = await _db
-      .rpc('search_matches', params: {'p_sort': 'relevance', 'p_include_full': false, 'p_limit': limit, 'p_offset': 0, 'p_city_id': ?cityId})
+      // The soonest first, as in the matches list.
+      .rpc('search_matches', params: {'p_sort': 'time', 'p_include_full': false, 'p_limit': limit, 'p_offset': 0, 'p_city_id': ?cityId})
       .select(matchCardSelect);
   return _rows(data).map(MatchCard.fromJson).toList();
 }
@@ -99,7 +100,20 @@ Future<HomeData> loadHome(String userId, String? cityId) async {
     _db.from('match_invitations').select('id, match:matches(id, title, starts_at)').eq('invitee_id', userId).eq('status', 'pending'),
     _db.from('team_invitations').select('id, team:teams(id, name)').eq('invitee_id', userId).eq('status', 'pending'),
     _db.from('venue_staff').select('venue_id').eq('user_id', userId),
-    venuesQuery.order('verification_status', ascending: false).order('name').limit(8),
+    // The most booked first (…0056); before that update, verified first.
+    venuesQuery
+        .order('bookings_count', ascending: false)
+        .order('name')
+        .limit(8)
+        .catchError(
+          (Object _) =>
+              (cityId == null
+                      ? _db.from('venues').select(_venueCard).eq('is_hidden', false)
+                      : _db.from('venues').select(_venueCard).eq('is_hidden', false).eq('city_id', cityId))
+                  .order('verification_status', ascending: false)
+                  .order('name')
+                  .limit(8),
+        ),
     _db
         .from('match_participants')
         .select('id, match:matches!inner(status)')

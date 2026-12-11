@@ -1,5 +1,6 @@
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -7,6 +8,7 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as lg;
 
 import '../core/theme.dart';
 import 'icons.dart';
+import 'kit.dart';
 
 /// iPhone and iPad (and the Mac): the places that get Apple's look.
 bool isApple(BuildContext context) => switch (Theme.of(context).platform) {
@@ -321,11 +323,12 @@ class GlassAction {
   final IconData? icon;
 }
 
-/// An alert of Liquid Glass in the middle of the screen (iOS 26's, on both
-/// systems): its title, its message, a text field when asked, and its
-/// buttons, the first one the way out. It doesn't move under the finger;
-/// each button does what it says, right to left as left to right. The index
-/// of the button pressed, or null when dismissed.
+const _nativeAlert = MethodChannel('malaab/alert');
+
+/// An alert in the middle of the screen: its title, its message, a text field
+/// when asked, and its buttons, the first one the way out. On iPhone it is
+/// the system's own alert; on Android the same alert drawn as iOS 26 draws
+/// it. The index of the button pressed, or null when dismissed.
 Future<int?> showGlassAlert(
   BuildContext context, {
   required String title,
@@ -333,7 +336,28 @@ Future<int?> showGlassAlert(
   required List<GlassAction> actions,
   TextEditingController? field,
   String? placeholder,
-}) {
+}) async {
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+    try {
+      final answer = await _nativeAlert.invokeMapMethod<String, Object?>('show', {
+        'title': title,
+        'message': message,
+        'actions': [
+          for (final a in actions) {'label': a.label, 'destructive': a.destructive},
+        ],
+        if (field != null) 'field': {'text': field.text, 'placeholder': placeholder},
+      });
+      if (answer != null) {
+        if (field != null) field.text = (answer['text'] as String?) ?? field.text;
+        return answer['index'] as int?;
+      }
+    } on MissingPluginException {
+      // An older build without the native alert: the drawn one below.
+    } on PlatformException {
+      // Nothing to show it over: the drawn one below.
+    }
+    if (!context.mounted) return null;
+  }
   HapticFeedback.lightImpact();
   return showGeneralDialog<int>(
     context: context,
@@ -372,12 +396,9 @@ class _GlassAlert extends StatelessWidget {
         button: true,
         label: a.label,
         excludeSemantics: true,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () {
-            HapticFeedback.selectionClick();
-            Navigator.of(context).pop(i);
-          },
+        child: Tap(
+          depth: 0.95,
+          onTap: () => Navigator.of(context).pop(i),
           child: Container(
             height: 48,
             alignment: Alignment.center,

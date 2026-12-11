@@ -73,13 +73,20 @@ abstract class SystemCalls {
   /// The calls already answered on the phone's screen (the app may have been
   /// opened by that answer, before it knew of the call).
   Future<Set<String>> answered();
+
+  /// Asks, ahead of any call and while the app is in front, what a call
+  /// needs on Android: notifications and the full-screen ringing. Never
+  /// during a call: a settings page opening then would put the app in the
+  /// background just as the call's foreground service starts, which Android
+  /// refuses, and the call would lose its sound outside the app.
+  Future<void> prepare();
 }
 
 class _CallKitCalls implements SystemCalls {
   _CallKitCalls() {
     _sub = FlutterCallkitIncoming.onEvent.listen(_onEvent, onError: (_) {});
     // Android 13+ asks for notifications, Android 14+ for the full-screen
-    // incoming call; both are asked once, when the first call is made.
+    // incoming call: asked ahead of calls ([prepare]).
   }
 
   final _actions = StreamController<SystemCallAction>.broadcast();
@@ -169,10 +176,10 @@ class _CallKitCalls implements SystemCalls {
       _try(() => FlutterCallkitIncoming.showCallkitIncoming(_params(id, name, avatarUrl)));
 
   @override
-  Future<void> ongoing(String id, {required String name, String? avatarUrl}) async {
-    await _ask();
-    await _try(() => FlutterCallkitIncoming.startCall(_params(id, name, avatarUrl)));
-  }
+  Future<void> ongoing(String id, {required String name, String? avatarUrl}) => _try(() => FlutterCallkitIncoming.startCall(_params(id, name, avatarUrl)));
+
+  @override
+  Future<void> prepare() => _ask();
 
   @override
   Future<void> connected(String id) => _try(() => FlutterCallkitIncoming.setCallConnected(id));

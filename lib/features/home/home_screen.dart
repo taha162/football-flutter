@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/live.dart';
 import '../../core/errors.dart';
 import '../../core/format.dart';
 import '../../core/session.dart';
@@ -51,6 +52,32 @@ class HomeScreen extends ConsumerStatefulWidget {
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   String? _answering;
   String? _error;
+
+  // Read again when a match of the city changes or a notification arrives
+  // (an invitation, a booking answered): never on a timer.
+  LiveTopic? _live;
+  ValueNotifier<int>? _arrived;
+
+  void _refresh() {
+    if (mounted) ref.invalidate(homeProvider);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    final city = ref.read(authProvider).profile?.cityId;
+    if (city != null) _live = LiveTopic('matches:$city', _refresh, wait: const Duration(seconds: 2));
+    _arrived = ref.read(unreadProvider).notificationArrived..addListener(_refresh);
+  }
+
+  @override
+  void dispose() {
+    _live?.dispose();
+    try {
+      _arrived?.removeListener(_refresh);
+    } catch (_) {}
+    super.dispose();
+  }
 
   Future<void> _answer(Invitation inv, bool accept) async {
     setState(() {
@@ -400,19 +427,11 @@ class _Tile extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     const pad = EdgeInsets.symmetric(vertical: 14, horizontal: 6);
-    if (useGlass(context)) {
-      return LiquidGlass(
-        radius: 22,
-        opacity: c.dark ? 0.6 : 0.9,
-        child: Padding(padding: pad, child: child),
-      );
-    }
     return Container(
       padding: pad,
-      decoration: BoxDecoration(
+      decoration: ShapeDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: c.line),
+        shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(22)),
       ),
       child: child,
     );
@@ -628,15 +647,7 @@ class _Stat extends StatelessWidget {
           children: [
             Text(
               '$value',
-              style: TextStyle(
-                fontFamily: Fonts.score,
-                fontFeatures: Fonts.tabular,
-                fontFamilyFallback: const [Fonts.text],
-                fontWeight: FontWeight.w700,
-                fontSize: 34,
-                height: 1.15,
-                color: c.ink,
-              ),
+              style: TextStyle(fontFamily: Fonts.score, fontFeatures: Fonts.tabular, fontWeight: FontWeight.w700, fontSize: 34, height: 1.15, color: c.ink),
             ),
             T(label, muted: true, weight: FontWeight.w600, size: 12),
           ],

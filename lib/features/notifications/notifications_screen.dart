@@ -13,6 +13,7 @@ import '../../core/session.dart';
 import '../../core/unread.dart';
 import '../../core/texts.dart';
 import '../../core/theme.dart';
+import '../../ui/bits.dart' show GlassBack;
 import '../../ui/glass.dart';
 import '../../ui/icons.dart';
 import '../../ui/kit.dart';
@@ -72,10 +73,21 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
       if (_more && !_loading && _scroll.position.extentAfter < 500) _load(_page + 1);
     });
     _load(0);
+    // A new notification shows here the moment it arrives.
+    _arrived = ref.read(unreadProvider).notificationArrived..addListener(_fresh);
+  }
+
+  ValueNotifier<int>? _arrived;
+
+  void _fresh() {
+    if (mounted) _load(0);
   }
 
   @override
   void dispose() {
+    try {
+      _arrived?.removeListener(_fresh);
+    } catch (_) {}
     _markRead?.cancel();
     _scroll.dispose();
     super.dispose();
@@ -154,7 +166,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
           slivers: [
             SliverGlassBar(
               title: st('notificationsPage.title'),
-              leading: GlassIconButton(icon: PhBold.caretRight, label: 'رجوع', size: 40, onTap: () => context.pop()),
+              leading: GlassIconButton(icon: PhBold.caretRight, label: 'رجوع', size: GlassBack.size, onTap: () => context.pop()),
             ),
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),

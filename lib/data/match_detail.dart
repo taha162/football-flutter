@@ -68,6 +68,7 @@ class MatchDetail {
   String? get city => _nameAr(j['city']);
   String? get area => _nameAr(j['area']);
   String? get venueName => _map(j['venue'])?['name'] as String?;
+  String? get venueAddress => _map(j['venue'])?['address'] as String?;
   String? get fieldName => _map(j['field'])?['name'] as String?;
   String? get teamName => _map(j['team'])?['name'] as String?;
   String? get homeTeamName => _map(j['home_team'])?['name'] as String?;

@@ -4,8 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 
+import '../../core/live.dart';
 import '../../core/share.dart';
 import '../../core/errors.dart';
 import '../../core/format.dart';
@@ -98,6 +98,24 @@ class _MatchScreenState extends ConsumerState<MatchScreen> {
   ({Tone tone, String text})? _notice;
 
   Future<void> _reload() => ref.refresh(matchPageProvider(widget.id).future);
+
+  /// Read again only when the match or its players change (a join, a leave,
+  /// the organizer's edit), as the database says.
+  late final LiveTopic _live = LiveTopic('match:${widget.id}', () {
+    if (mounted) ref.invalidate(matchPageProvider(widget.id));
+  });
+
+  @override
+  void initState() {
+    super.initState();
+    _live;
+  }
+
+  @override
+  void dispose() {
+    _live.dispose();
+    super.dispose();
+  }
 
   /// Runs an action, shows the site's message for it, and reloads the page.
   Future<void> _act(String key, Future<dynamic> Function() run, [String? success]) async {
@@ -248,14 +266,16 @@ class _MatchScreenState extends ConsumerState<MatchScreen> {
     // The page runs under the glass bar at the bottom; the top bar turns to
     // glass once the board has scrolled away.
     return FadingHeaderScaffold(
+      darkTop: page != null,
       title: page?.match.title,
-      actions: [
+      actionsFor: (onDark) => [
         if (page != null)
           Builder(
             builder: (context) => GlassIconButton(
+              onDark: onDark,
               icon: PhBold.export,
               label: 'مشاركة',
-              size: 40,
+              size: GlassBack.size,
               onTap: () => shareLink(context, path: '/matches/${page.match.id}', title: page.match.title),
             ),
           ),
@@ -270,6 +290,8 @@ class _MatchScreenState extends ConsumerState<MatchScreen> {
               // In the match and it hasn't started: the position and leaving sit beside the chat.
               onPosition: _canLeave(page) ? () => _pickPosition(page, 'change') : null,
               onLeave: _canLeave(page) ? () => _confirmLeave(page.match) : null,
+              // To the venue, in the phone's maps app.
+              onDirections: page.match.point == null ? null : () => openDirections(page.match.point!.lat, page.match.point!.lng),
             ),
     );
   }
@@ -299,7 +321,6 @@ class _Page extends ConsumerWidget {
     final homeLabel = m.homeTeamName ?? st('result.home');
     final awayLabel = m.awayTeamName ?? st('result.away');
     final canReview = m.status == 'completed' && (isIn || me == m.organizerId) && !page.reviewed;
-    final point = m.point;
 
     ({IconData icon, String title, String? body, Color tone})? myState;
     if (isIn) {
@@ -391,8 +412,12 @@ class _Page extends ConsumerWidget {
             _FactRow(
               icon: PhFill.mapPin,
               label: st('matchDetail.where'),
+              // The venue's own place when the match is at one.
               value: m.venueName ?? (place.isEmpty ? '—' : place),
-              sub: [m.fieldName, if (m.venueName != null && place.isNotEmpty) place, m.locationNote].whereType<String>().where((s) => s.isNotEmpty).join(' · '),
+              sub: (m.venueName != null ? [m.fieldName, m.venueAddress ?? place] : [m.locationNote])
+                  .whereType<String>()
+                  .where((s) => s.trim().isNotEmpty)
+                  .join(' · '),
               onTap: m.venueId == null ? null : () => context.push('/venue/${m.venueId}'),
             ),
             _FactRow(
@@ -413,12 +438,6 @@ class _Page extends ConsumerWidget {
           ],
         ),
       ),
-      if (point != null && (isIn || page.isOrganizer))
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: SmallButton(icon: PhBold.navigationArrow, label: st('matchDetail.directions'), onTap: () => openDirections(point.lat, point.lng)),
-        ),
-
       if ((m.description ?? '').isNotEmpty || (m.rules ?? '').isNotEmpty)
         Section(
           index: 3,
@@ -564,14 +583,7 @@ class _Page extends ConsumerWidget {
                       width: 22,
                       child: Text(
                         '${i + 1}',
-                        style: TextStyle(
-                          fontFamily: Fonts.score,
-                          fontFeatures: Fonts.tabular,
-                          fontFamilyFallback: const [Fonts.text],
-                          fontWeight: FontWeight.w700,
-                          fontSize: 18,
-                          color: c.muted,
-                        ),
+                        style: TextStyle(fontFamily: Fonts.score, fontFeatures: Fonts.tabular, fontWeight: FontWeight.w700, fontSize: 18, color: c.muted),
                       ),
                     ),
                     Avatar(name: page.waitlist[i].person.name, url: publicUrl('avatars', page.waitlist[i].person.avatarPath), size: 30),
@@ -638,7 +650,9 @@ class _Hero extends StatelessWidget {
     final top = MediaQuery.of(context).padding.top;
     final time = formatTime(m.startsAt).split(' ');
     return Container(
-      padding: EdgeInsets.fromLTRB(20, top + 64, 20, 34),
+      // The page's top padding already counts the bar (its back and share
+      // buttons): the board starts right under them.
+      padding: EdgeInsets.fromLTRB(20, top + 6, 20, 30),
       decoration: const BoxDecoration(
         gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: night),
         borderRadius: BorderRadius.vertical(bottom: Radius.circular(34)),
@@ -670,14 +684,7 @@ class _Hero extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 10),
                     child: Text(
                       'VS',
-                      style: TextStyle(
-                        fontFamily: Fonts.score,
-                        fontFeatures: Fonts.tabular,
-                        fontFamilyFallback: const [Fonts.text],
-                        fontWeight: FontWeight.w700,
-                        fontSize: 20,
-                        color: c.accent,
-                      ),
+                      style: TextStyle(fontFamily: Fonts.score, fontFeatures: Fonts.tabular, fontWeight: FontWeight.w700, fontSize: 20, color: c.accent),
                     ),
                   ),
                   Flexible(
@@ -697,7 +704,6 @@ class _Hero extends StatelessWidget {
                   style: TextStyle(
                     fontFamily: Fonts.score,
                     fontFeatures: Fonts.tabular,
-                    fontFamilyFallback: const [Fonts.text],
                     fontWeight: FontWeight.w700,
                     fontSize: 56,
                     height: 1.05,
@@ -853,7 +859,6 @@ class _ResultBoard extends StatelessWidget {
                         style: const TextStyle(
                           fontFamily: Fonts.score,
                           fontFeatures: Fonts.tabular,
-                          fontFamilyFallback: [Fonts.text],
                           fontWeight: FontWeight.w700,
                           fontSize: 58,
                           height: 1.1,
@@ -1002,17 +1007,6 @@ class _OrganizerTools extends StatelessWidget {
                   context.push('/match-edit/${m.id}').then((_) => scope.invalidate(matchPageProvider(m.id)));
                 },
               ),
-            // A venue named but no booking with it yet (a match made before the
-            // request was sent, or one the venue turned down): ask it again.
-            if (m.active && !started && m.venueId != null && m.bookingStatus == 'none')
-              SmallButton(
-                icon: PhBold.paperPlaneRight,
-                label: 'إرسال طلب الحجز للملعب',
-                tone: ButtonTone.accent,
-                busy: busy == 'request_booking',
-                onTap: () =>
-                    onAct('request_booking', () => Supabase.instance.client.rpc('request_match_booking', params: {'p_match_id': m.id}), 'booking_requested'),
-              ),
             if (m.status == 'draft')
               SmallButton(
                 icon: PhBold.megaphone,
@@ -1021,8 +1015,6 @@ class _OrganizerTools extends StatelessWidget {
                 busy: busy == 'publish_match',
                 onTap: () => life('publish_match'),
               ),
-            if ((m.status == 'open' || m.status == 'full') && !started)
-              SmallButton(icon: PhBold.sealCheck, label: st('organizer.confirm'), busy: busy == 'confirm_match', onTap: () => life('confirm_match')),
             if (['open', 'full', 'confirmed'].contains(m.status) && soon)
               SmallButton(icon: PhBold.play, label: st('organizer.start'), busy: busy == 'start_match', onTap: () => life('start_match')),
             if (m.active && started && m.status != 'draft')
@@ -1244,7 +1236,6 @@ class _ScoreRow extends StatelessWidget {
             style: const TextStyle(
               fontFamily: Fonts.score,
               fontFeatures: Fonts.tabular,
-              fontFamilyFallback: [Fonts.text],
               fontWeight: FontWeight.w700,
               fontSize: 48,
               height: 1.1,
@@ -1262,12 +1253,12 @@ class _ScoreRow extends StatelessWidget {
 /// The bar at the bottom: the main action; for a member who is in, the chat
 /// with their position and leaving beside it.
 class _ActionBar extends StatelessWidget {
-  const _ActionBar({required this.action, required this.busy, required this.onTap, this.onPosition, this.onLeave});
+  const _ActionBar({required this.action, required this.busy, required this.onTap, this.onPosition, this.onLeave, this.onDirections});
 
   final MainAction action;
   final String? busy;
   final ValueChanged<ActionButton> onTap;
-  final VoidCallback? onPosition, onLeave;
+  final VoidCallback? onPosition, onLeave, onDirections;
 
   @override
   Widget build(BuildContext context) {
@@ -1329,10 +1320,9 @@ class _ActionBar extends StatelessWidget {
                     ActionNote() => Padding(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8), child: T(a.text, muted: true, size: 13)),
                   },
                 ),
-                if (onPosition != null) ...[
-                  const SizedBox(width: 4),
-                  side(PhBold.personSimpleRun, st('matchDetail.yourPosition'), onPosition, working: busy == 'position'),
-                ],
+                if (onDirections != null || onPosition != null || onLeave != null) const SizedBox(width: 4),
+                if (onDirections != null) side(PhBold.navigationArrow, 'الاتجاهات', onDirections),
+                if (onPosition != null) side(PhBold.personSimpleRun, st('matchDetail.yourPosition'), onPosition, working: busy == 'position'),
                 if (onLeave != null) side(PhBold.signOut, 'مغادرة', onLeave, danger: true, working: busy == 'leave'),
               ],
             ),

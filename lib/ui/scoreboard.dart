@@ -99,7 +99,6 @@ class _ScoreboardState extends State<Scoreboard> with SingleTickerProviderStateM
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(30),
           gradient: const LinearGradient(begin: Alignment(-0.6, -1), end: Alignment(0.6, 1), colors: night),
-          boxShadow: [BoxShadow(color: const Color(0xFF0B2415).withValues(alpha: 0.35), blurRadius: 24, offset: const Offset(0, 14))],
         ),
         clipBehavior: Clip.antiAlias,
         child: Stack(
@@ -246,7 +245,6 @@ class _Digit extends StatelessWidget {
               style: const TextStyle(
                 fontFamily: Fonts.score,
                 fontFeatures: Fonts.tabular,
-                fontFamilyFallback: [Fonts.text],
                 fontWeight: FontWeight.w700,
                 fontSize: 52,
                 height: 1.1,

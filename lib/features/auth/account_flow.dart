@@ -388,15 +388,7 @@ class CodeField extends StatelessWidget {
         textDirection: TextDirection.ltr,
         textInputAction: TextInputAction.done,
         onSubmitted: (_) => onDone?.call(),
-        style: TextStyle(
-          fontFamily: Fonts.score,
-          fontFeatures: Fonts.tabular,
-          fontFamilyFallback: const [Fonts.text],
-          fontSize: 30,
-          letterSpacing: 8,
-          fontWeight: FontWeight.w700,
-          color: c.ink,
-        ),
+        style: TextStyle(fontFamily: Fonts.score, fontFeatures: Fonts.tabular, fontSize: 30, letterSpacing: 8, fontWeight: FontWeight.w700, color: c.ink),
         decoration: const InputDecoration(hintText: '••••••'),
       ),
     );
@@ -492,7 +484,7 @@ class _VerifyWhatsappScreenState extends ConsumerState<VerifyWhatsappScreen> {
                 button: true,
                 label: 'الرمز ${t.code}، اضغط للنسخ',
                 excludeSemantics: true,
-                child: GestureDetector(
+                child: Tap(
                   onTap: () async {
                     await Clipboard.setData(ClipboardData(text: t.code));
                     HapticFeedback.selectionClick();
@@ -506,7 +498,6 @@ class _VerifyWhatsappScreenState extends ConsumerState<VerifyWhatsappScreen> {
                       style: TextStyle(
                         fontFamily: Fonts.score,
                         fontFeatures: Fonts.tabular,
-                        fontFamilyFallback: const [Fonts.text],
                         fontSize: 38,
                         letterSpacing: 4,
                         fontWeight: FontWeight.w700,

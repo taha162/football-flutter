@@ -33,9 +33,12 @@ class T extends StatelessWidget {
   }
 }
 
-/// Something to press: it sinks a little under the finger and springs back.
+/// Something to press, as a system button is: under the finger it dims and
+/// sinks a little, it stays so while the finger is held (and goes back if the
+/// finger slides away or the page scrolls), and a quick tap still shows
+/// clearly before it springs back.
 class Tap extends StatefulWidget {
-  const Tap({super.key, required this.child, this.onTap, this.depth = 0.97, this.label, this.haptic = false});
+  const Tap({super.key, required this.child, this.onTap, this.depth = 0.96, this.label, this.haptic = false});
 
   final Widget child;
   final VoidCallback? onTap;
@@ -49,33 +52,70 @@ class Tap extends StatefulWidget {
 
 class _TapState extends State<Tap> {
   bool _down = false;
+  Timer? _hide;
+  DateTime? _since;
+
+  /// A quick tap still shows its press this long.
+  static const _least = Duration(milliseconds: 130);
+
+  // The tap recognizer says "down" once the finger is plainly pressing (not
+  // scrolling the page): a moment after it lands, or as it lifts.
+  void _press() {
+    _hide?.cancel();
+    _set(true);
+  }
+
+  void _release() {
+    final shown = _since == null ? Duration.zero : DateTime.now().difference(_since!);
+    _hide?.cancel();
+    if (shown >= _least || !_down) {
+      _set(false);
+    } else {
+      _hide = Timer(_least - shown, () => _set(false));
+    }
+  }
 
   void _set(bool v) {
-    if (widget.onTap != null && _down != v) setState(() => _down = v);
+    if (!mounted || _down == v) return;
+    if (v) _since = DateTime.now();
+    setState(() => _down = v);
+  }
+
+  @override
+  void dispose() {
+    _hide?.cancel();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final reduce = MediaQuery.of(context).disableAnimations;
+    final down = _down && widget.onTap != null;
     return Semantics(
       button: widget.onTap != null,
       label: widget.label,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTapDown: (_) => _set(true),
-        onTapUp: (_) => _set(false),
-        onTapCancel: () => _set(false),
+        onTapDown: widget.onTap == null ? null : (_) => _press(),
+        onTapUp: (_) => _release(),
+        onTapCancel: _release,
         onTap: widget.onTap == null
             ? null
             : () {
+                HapticFeedback.selectionClick();
                 if (widget.haptic) HapticFeedback.lightImpact();
                 widget.onTap!();
               },
-        child: AnimatedScale(
-          scale: _down && !reduce ? widget.depth : 1,
-          duration: Duration(milliseconds: _down ? 100 : 200),
+        child: AnimatedOpacity(
+          opacity: down ? 0.62 : 1,
+          duration: Duration(milliseconds: down ? 60 : 220),
           curve: Motion.easeOut,
-          child: widget.child,
+          child: AnimatedScale(
+            scale: down && !reduce ? widget.depth : 1,
+            duration: Duration(milliseconds: down ? 90 : 220),
+            curve: Motion.easeOut,
+            child: widget.child,
+          ),
         ),
       ),
     );
@@ -203,8 +243,9 @@ class PrimaryButton extends StatelessWidget {
       label: label,
       child: LiquidGlass(
         radius: null,
-        tint: enabled || busy ? c.accent : c.lineStrong,
-        tintStrength: enabled || busy ? 0.92 : 0.5,
+        // Can't be pressed yet: a quiet grey with its label still readable.
+        tint: enabled || busy ? c.accent : c.surface3,
+        tintStrength: enabled || busy ? 0.92 : 1,
         interactive: enabled,
         child: Container(
           height: 54,

@@ -110,6 +110,8 @@ class _FakeSystem implements SystemCalls {
   Future<void> ended(String id) async => log.add('ended $id');
   @override
   Future<Set<String>> answered() async => const {};
+  @override
+  Future<void> prepare() async => log.add('prepare');
 }
 
 void systemCallTests() {

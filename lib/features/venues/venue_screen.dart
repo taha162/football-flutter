@@ -83,14 +83,16 @@ class VenueScreen extends ConsumerWidget {
     }
 
     return FadingHeaderScaffold(
+      darkTop: page != null,
       title: page?.venue.name,
-      actions: [
+      actionsFor: (onDark) => [
         if (page != null)
           Builder(
             builder: (context) => GlassIconButton(
+              onDark: onDark,
               icon: PhBold.export,
               label: 'مشاركة',
-              size: 40,
+              size: GlassBack.size,
               onTap: () => shareLink(context, path: '/venues/${page.venue.id}', title: page.venue.name),
             ),
           ),
@@ -167,14 +169,7 @@ class _Page extends StatelessWidget {
                         alignment: AlignmentDirectional.centerStart,
                         child: Text(
                           st('venuePage.perHour', {'price': formatPrice(f.price, v.currency)}),
-                          style: TextStyle(
-                            fontFamily: Fonts.score,
-                            fontFeatures: Fonts.tabular,
-                            fontFamilyFallback: const [Fonts.text],
-                            fontWeight: FontWeight.w700,
-                            fontSize: 22,
-                            color: c.ink,
-                          ),
+                          style: TextStyle(fontFamily: Fonts.score, fontFeatures: Fonts.tabular, fontWeight: FontWeight.w700, fontSize: 22, color: c.ink),
                         ),
                       ),
                     ),
@@ -439,7 +434,7 @@ class _PhotosState extends State<_Photos> {
             // At the top, level with the back button on the other side.
             PositionedDirectional(
               // Beside the share button.
-              end: 70,
+              end: GlassBack.width + 8,
               top: MediaQuery.of(context).padding.top - kToolbarHeight + 14,
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -521,14 +516,7 @@ class _BookBar extends StatelessWidget {
                           st('venues.fromPrice', {'price': formatPrice(v.minPrice!, v.currency)}),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontFamily: Fonts.score,
-                            fontFeatures: Fonts.tabular,
-                            fontFamilyFallback: const [Fonts.text],
-                            fontWeight: FontWeight.w700,
-                            fontSize: 20,
-                            color: c.ink,
-                          ),
+                          style: TextStyle(fontFamily: Fonts.score, fontFeatures: Fonts.tabular, fontWeight: FontWeight.w700, fontSize: 20, color: c.ink),
                         ),
                       T(v.autoConfirm && !page.depositOn ? st('venuePage.autoConfirm') : st('venues.bookable'), muted: true, size: 12, maxLines: 1),
                     ],

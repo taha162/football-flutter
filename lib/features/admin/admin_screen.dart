@@ -242,7 +242,7 @@ class _Code extends StatelessWidget {
           textDirection: TextDirection.ltr,
           child: SelectableText(
             const JsonEncoder.withIndent('  ').convert(value),
-            style: TextStyle(fontFamily: _mono(context), fontFamilyFallback: const [Fonts.text], fontSize: 12, color: c.muted),
+            style: TextStyle(fontFamily: _mono(context), fontSize: 12, color: c.muted),
           ),
         ),
       ),
@@ -329,14 +329,7 @@ class _OverviewState extends State<_Overview> {
                         children: [
                           Text(
                             groupDigits(s[k] ?? 0),
-                            style: TextStyle(
-                              fontFamily: Fonts.score,
-                              fontFeatures: Fonts.tabular,
-                              fontFamilyFallback: const [Fonts.text],
-                              fontSize: 28,
-                              height: 1.1,
-                              color: c.ink,
-                            ),
+                            style: TextStyle(fontFamily: Fonts.score, fontFeatures: Fonts.tabular, fontSize: 28, height: 1.1, color: c.ink),
                           ),
                           T(_a('stats.$k'), muted: true, size: 12, maxLines: 2),
                         ],
@@ -1228,7 +1221,7 @@ class _AuditState extends State<_Audit> {
                   textDirection: TextDirection.ltr,
                   child: Text(
                     '${r.action} · ${r.entityType}:${(r.entityId ?? '').length > 8 ? r.entityId!.substring(0, 8) : r.entityId ?? ''}',
-                    style: TextStyle(fontFamily: _mono(context), fontFamilyFallback: const [Fonts.text], fontSize: 13, color: context.colors.ink),
+                    style: TextStyle(fontFamily: _mono(context), fontSize: 13, color: context.colors.ink),
                   ),
                 ),
                 if (r.details is Map && (r.details as Map).isNotEmpty) _Code(r.details),
