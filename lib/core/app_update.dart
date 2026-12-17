@@ -17,7 +17,8 @@ const _snoozeKey = 'update.snoozed';
 /// with "update" (to the link for this phone) and "remind me later" (not
 /// again until tomorrow).
 Future<void> checkAppUpdate(BuildContext Function() contextOf, {DateTime? now}) async {
-  if (kIsWeb || appBuild == 0) return;
+  if (kIsWeb || appBuild == 0 || _asking) return;
+  _asking = true;
   try {
     final row = await Supabase.instance.client.from('platform_settings').select('value').eq('key', 'app.update').maybeSingle();
     final v = row?['value'];
@@ -45,5 +46,10 @@ Future<void> checkAppUpdate(BuildContext Function() contextOf, {DateTime? now}) 
     }
   } catch (_) {
     // Offline, or the setting isn't there yet: nothing to say.
+  } finally {
+    _asking = false;
   }
 }
+
+/// One notice at a time (at the opening, or live when the admins publish one).
+bool _asking = false;

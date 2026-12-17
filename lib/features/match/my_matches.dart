@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/errors.dart';
 import '../../core/session.dart';
+import '../../core/live_hub.dart';
 import '../../core/texts.dart';
 import '../../core/theme.dart';
 import '../../data/match_detail.dart';
@@ -62,7 +63,7 @@ class MyMatchesScreen extends ConsumerStatefulWidget {
   ConsumerState<MyMatchesScreen> createState() => _MyMatchesScreenState();
 }
 
-class _MyMatchesScreenState extends ConsumerState<MyMatchesScreen> {
+class _MyMatchesScreenState extends ConsumerState<MyMatchesScreen> with LiveScreen<MyMatchesScreen> {
   bool _past = false;
   List<({MatchCard match, String role})>? _rows;
   Map<String, List<Face>> _faces = const {};
@@ -72,6 +73,8 @@ class _MyMatchesScreenState extends ConsumerState<MyMatchesScreen> {
   void initState() {
     super.initState();
     _load();
+    // Invited, a booking answered: the list reads again.
+    live(kinds: [(h) => h.invitations, (h) => h.bookings], onChange: _load);
   }
 
   Future<void> _load() async {

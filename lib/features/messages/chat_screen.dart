@@ -475,7 +475,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                       ? Center(
                           child: Padding(padding: const EdgeInsets.all(20), child: Notice(errorText(_error))),
                         )
-                      : const Center(child: CircularProgressIndicator.adaptive()))
+                      : const _ChatSkeleton())
                 : list.isEmpty
                 ? EmptyState(icon: PhFill.chatCircleDots, title: st('messages.noMessages'))
                 : ListView.builder(
@@ -1138,3 +1138,27 @@ String messageSnippet(ChatMessage m) {
 
 /// As wide as the content when [on] (the bubble hugs its words).
 Widget _fit(bool on, {required Widget child}) => on ? IntrinsicWidth(child: child) : child;
+
+/// The conversation's shape while its messages load: bubbles on both sides.
+class _ChatSkeleton extends StatelessWidget {
+  const _ChatSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    const rows = [(true, 190.0), (false, 140.0), (false, 230.0), (true, 120.0), (false, 170.0), (true, 210.0)];
+    return ListView(
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+      children: [
+        for (final (mine, width) in rows)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Align(
+              alignment: mine ? AlignmentDirectional.centerStart : AlignmentDirectional.centerEnd,
+              child: Skeleton(height: 40, width: width, radius: 18),
+            ),
+          ),
+      ],
+    );
+  }
+}

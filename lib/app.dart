@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'core/home_widget_sync.dart';
+import 'core/live_hub.dart';
 import 'core/push.dart';
 import 'core/session.dart';
 import 'core/unread.dart';
@@ -315,6 +316,25 @@ class MalaabApp extends ConsumerStatefulWidget {
 
 class _MalaabAppState extends ConsumerState<MalaabApp> {
   StreamSubscription<Uri?>? _widgetTaps;
+  ProviderSubscription<LiveHub?>? _hubSub;
+  LiveHub? _hub;
+
+  /// The member's live topics follow whoever is signed in.
+  void _follow(LiveHub? hub) {
+    if (identical(hub, _hub)) return;
+    try {
+      _hub?.setting.removeListener(_settingChanged);
+    } catch (_) {}
+    _hub = hub?..setting.addListener(_settingChanged);
+  }
+
+  /// The admins published a new version: asked now, not at the next opening.
+  void _settingChanged() {
+    if (_hub?.setting.value != 'app.update' || !mounted) return;
+    final key = ref.read(routerProvider).routerDelegate.navigatorKey;
+    if (key.currentContext == null) return;
+    unawaited(checkAppUpdate(() => key.currentContext!));
+  }
 
   @override
   void initState() {
@@ -324,6 +344,8 @@ class _MalaabAppState extends ConsumerState<MalaabApp> {
     _widgetTaps = listenToWidgetTaps((route) => ref.read(routerProvider).push(route));
     // A tapped notification opens its page.
     listenToPushTaps((route) => ref.read(routerProvider).push(route));
+    // The member's live topics (account, roles, banners, settings…) for as long as they are signed in.
+    _hubSub = ref.listenManual<LiveHub?>(liveHubProvider, (_, hub) => _follow(hub), fireImmediately: true);
     // Signed in (now, or already when the app opens): this phone gets the
     // member's notifications.
     if (ref.read(authProvider).userId != null) registerForPush();
@@ -339,6 +361,8 @@ class _MalaabAppState extends ConsumerState<MalaabApp> {
   @override
   void dispose() {
     _widgetTaps?.cancel();
+    _hubSub?.close();
+    _follow(null);
     super.dispose();
   }
 

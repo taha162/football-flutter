@@ -9,6 +9,7 @@ import '../../core/live.dart';
 import '../../core/errors.dart';
 import '../../core/format.dart';
 import '../../core/session.dart';
+import '../../core/live_hub.dart';
 import '../../core/theme.dart';
 import '../../core/unread.dart';
 import '../../data/models.dart';
@@ -50,7 +51,7 @@ class HomeScreen extends ConsumerStatefulWidget {
   ConsumerState<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends ConsumerState<HomeScreen> {
+class _HomeScreenState extends ConsumerState<HomeScreen> with LiveScreen<HomeScreen> {
   String? _answering;
   String? _error;
 
@@ -69,6 +70,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final city = ref.read(authProvider).profile?.cityId;
     if (city != null) _live = LiveTopic('matches:$city', _refresh, wait: const Duration(seconds: 2));
     _arrived = ref.read(unreadProvider).notificationArrived..addListener(_refresh);
+    // The admins' banners, and what concerns the member (an invitation, a
+    // booking answered, a team): the board reads again.
+    live(kinds: [(h) => h.banners, (h) => h.invitations, (h) => h.bookings, (h) => h.teams], onChange: _refresh, wait: const Duration(seconds: 1));
   }
 
   @override

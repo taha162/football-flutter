@@ -1,4 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -23,6 +24,7 @@ import '../../data/deposit.dart' show bookingReceiptUrl;
 import '../../ui/media_player.dart' show openImage;
 import 'deposit_methods_editor.dart';
 import 'manage_venues.dart';
+import '../../core/live_hub.dart';
 
 const dashboardTabs = ['bookings', 'fields', 'hours', 'profile', 'staff', 'reports'];
 const _days = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
@@ -59,20 +61,41 @@ class ManageVenueScreen extends ConsumerStatefulWidget {
   ConsumerState<ManageVenueScreen> createState() => _ManageVenueScreenState();
 }
 
-class _ManageVenueScreenState extends ConsumerState<ManageVenueScreen> {
+class _ManageVenueScreenState extends ConsumerState<ManageVenueScreen> with LiveScreen<ManageVenueScreen> {
   late ManagedData? _data = widget.preview;
   late String _tab = dashboardTabs.contains(widget.tab) ? widget.tab! : 'bookings';
   ({Tone tone, String text})? _notice;
   String? _loadError;
   int _version = 0;
 
+  /// Goes up on every live change, for the tabs that read their own lists.
+  final _tick = ValueNotifier<int>(0);
+
   @override
   void initState() {
     super.initState();
     _load();
+    // A booking request, a court, the hours, the staff changed (by anyone):
+    // the dashboard and its open tab read again; a form being filled keeps
+    // what was typed.
+    if (widget.preview == null) {
+      live(
+        topics: ['venue:${widget.id}'],
+        onChange: () {
+          _tick.value++;
+          _load(keepForm: true);
+        },
+      );
+    }
   }
 
-  Future<void> _load() async {
+  @override
+  void dispose() {
+    _tick.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load({bool keepForm = false}) async {
     final me = ref.read(authProvider).userId;
     if (me == null || widget.preview != null) return;
     try {
@@ -81,7 +104,7 @@ class _ManageVenueScreenState extends ConsumerState<ManageVenueScreen> {
         setState(() {
           _data = d;
           _loadError = null;
-          _version++;
+          if (!keepForm) _version++;
         });
       }
     } catch (e) {
@@ -212,9 +235,9 @@ class _ManageVenueScreenState extends ConsumerState<ManageVenueScreen> {
               'fields' => _FieldsTab(venue: v, act: _act),
               'hours' => _HoursTab(venue: v, act: _act),
               'profile' => _ProfileTab(key: ValueKey('profile$_version'), venue: v, deposit: data.deposit, act: _act, reload: _load, say: _say),
-              'staff' => _StaffTab(venueId: v.id, owner: data.role == 'owner', act: _act),
+              'staff' => _StaffTab(venueId: v.id, owner: data.role == 'owner', act: _act, tick: _tick),
               'reports' => _ReportsTab(venueId: v.id, currency: v.currency),
-              _ => _BookingsTab(venue: v, act: _act),
+              _ => _BookingsTab(venue: v, act: _act, tick: _tick),
             },
           ),
         ),
@@ -258,10 +281,13 @@ class _Alert extends StatelessWidget {
 /// Requests to answer, deposits to give back, a day's calendar by court, and
 /// recording a booking by hand.
 class _BookingsTab extends StatefulWidget {
-  const _BookingsTab({required this.venue, required this.act});
+  const _BookingsTab({required this.venue, required this.act, this.tick});
 
   final ManagedVenue venue;
   final StaffAct act;
+
+  /// The dashboard's live changes.
+  final ValueListenable<int>? tick;
 
   @override
   State<_BookingsTab> createState() => _BookingsTabState();
@@ -282,10 +308,12 @@ class _BookingsTabState extends State<_BookingsTab> {
   void initState() {
     super.initState();
     _load();
+    widget.tick?.addListener(_load);
   }
 
   @override
   void dispose() {
+    widget.tick?.removeListener(_load);
     _name.dispose();
     _price.dispose();
     super.dispose();
@@ -1243,11 +1271,14 @@ class _ProfileTabState extends State<_ProfileTab> {
 /// The staff: owner, managers (settings and bookings) and staff (bookings);
 /// the owner adds and removes.
 class _StaffTab extends StatefulWidget {
-  const _StaffTab({required this.venueId, required this.owner, required this.act});
+  const _StaffTab({required this.venueId, required this.owner, required this.act, this.tick});
 
   final String venueId;
   final bool owner;
   final StaffAct act;
+
+  /// The dashboard's live changes.
+  final ValueListenable<int>? tick;
 
   @override
   State<_StaffTab> createState() => _StaffTabState();
@@ -1264,10 +1295,12 @@ class _StaffTabState extends State<_StaffTab> {
   void initState() {
     super.initState();
     _load();
+    widget.tick?.addListener(_load);
   }
 
   @override
   void dispose() {
+    widget.tick?.removeListener(_load);
     _q.dispose();
     super.dispose();
   }

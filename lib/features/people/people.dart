@@ -8,6 +8,7 @@ import '../../core/calls.dart';
 import '../../core/errors.dart';
 import '../../core/format.dart';
 import '../../core/session.dart';
+import '../../core/live_hub.dart';
 import '../../core/texts.dart';
 import '../../core/theme.dart';
 import '../../data/repository.dart' show dbCode, publicUrl;
@@ -70,7 +71,7 @@ class FriendsScreen extends ConsumerStatefulWidget {
   ConsumerState<FriendsScreen> createState() => _FriendsScreenState();
 }
 
-class _FriendsScreenState extends ConsumerState<FriendsScreen> {
+class _FriendsScreenState extends ConsumerState<FriendsScreen> with LiveScreen<FriendsScreen> {
   List<FriendRow>? _people;
   final _query = TextEditingController();
   FriendRow? _found;
@@ -81,6 +82,8 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> {
   void initState() {
     super.initState();
     _load();
+    // A request sent, accepted or removed: the list reads again.
+    live(kinds: [(h) => h.friends], onChange: _load);
   }
 
   @override

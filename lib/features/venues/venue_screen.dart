@@ -17,6 +17,7 @@ import '../../ui/glass.dart';
 import '../../ui/icons.dart';
 import '../../ui/kit.dart';
 import '../../ui/match_card.dart';
+import '../../core/live.dart';
 
 final venuePageProvider = FutureProvider.autoDispose.family<VenuePage?, String>((ref, id) {
   final me = ref.watch(authProvider.select((a) => a.userId));
@@ -28,6 +29,13 @@ String ratingLabel(num average, int count) {
   final a = (average * 10).round() / 10;
   return '★ ${a == a.roundToDouble() ? a.toInt() : a} ($count)';
 }
+
+/// The venue's live topic for as long as its page is open: a change reads
+/// the page again, the old one staying on screen until the new one is in.
+final _venueLive = Provider.autoDispose.family<void, String>((ref, id) {
+  final topic = LiveTopic('venue:$id', () => ref.invalidate(venuePageProvider(id)));
+  ref.onDispose(topic.dispose);
+});
 
 /// A pricing rule as one line: "خميس، جمعة 4:00 م–12:00 ص: 30,000 د.ع".
 String ruleLine(PricingRule r, String currency) =>
@@ -47,6 +55,8 @@ class VenueScreen extends ConsumerWidget {
     final async = ref.watch(venuePageProvider(id));
     final page = async.value;
     Future<void> reload() => ref.refresh(venuePageProvider(id).future);
+    // Courts, prices, hours, pictures, bookings: the page reads again (kept on screen meanwhile).
+    ref.watch(_venueLive(id));
 
     Widget body;
     if (page == null && async.isLoading) {
