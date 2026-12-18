@@ -60,6 +60,19 @@ jobs:
           else
             echo "Notifications: off (no GOOGLE_SERVICES_JSON secret)"
           fi
+      - name: Release signing key (from the ANDROID_SIGNING_SEED secret)
+        env:
+          ANDROID_SIGNING_SEED: ${{ secrets.ANDROID_SIGNING_SEED }}
+        run: |
+          if [ -z "$ANDROID_SIGNING_SEED" ]; then
+            echo "Signing: debug key (no ANDROID_SIGNING_SEED secret): a new version can't install over another, links don't open the app"
+            exit 0
+          fi
+          python3 -m venv /tmp/signing
+          /tmp/signing/bin/pip install --quiet "cryptography==50.0.2"
+          # Prints the keystore password's mask (hidden from the log) and the public SHA-256.
+          echo "Signing: release key, SHA-256:"
+          /tmp/signing/bin/python tool/signing_key.py --out android/app/release.p12 --github-env "$GITHUB_ENV" --fingerprint
       - name: APK
         env:
           SITE_URL: ${{ inputs.site_url }}

@@ -322,6 +322,7 @@ class MalaabApp extends ConsumerStatefulWidget {
 class _MalaabAppState extends ConsumerState<MalaabApp> {
   StreamSubscription<Uri?>? _widgetTaps;
   ProviderSubscription<LiveHub?>? _hubSub;
+  AppLifecycleListener? _life;
   LiveHub? _hub;
 
   /// The member's live topics follow whoever is signed in.
@@ -349,6 +350,13 @@ class _MalaabAppState extends ConsumerState<MalaabApp> {
     _widgetTaps = listenToWidgetTaps((route) => ref.read(routerProvider).push(route));
     // A tapped notification opens its page.
     listenToPushTaps((route) => ref.read(routerProvider).push(route));
+    // Back in front: the phone registered again for notifications now and then
+    // (a token it changed, a permission given in its settings meanwhile).
+    _life = AppLifecycleListener(
+      onResume: () {
+        if (ref.read(authProvider).userId != null) unawaited(refreshPushRegistration());
+      },
+    );
     // The member's live topics (account, roles, banners, settings…) for as long as they are signed in.
     _hubSub = ref.listenManual<LiveHub?>(liveHubProvider, (_, hub) => _follow(hub), fireImmediately: true);
     // Signed in (now, or already when the app opens): this phone gets the
@@ -367,6 +375,7 @@ class _MalaabAppState extends ConsumerState<MalaabApp> {
   void dispose() {
     _widgetTaps?.cancel();
     _hubSub?.close();
+    _life?.dispose();
     _follow(null);
     super.dispose();
   }

@@ -50,3 +50,9 @@ app.*.map.json
 # Firebase settings: a CI secret, never committed.
 /android/app/google-services.json
 /ios/Runner/GoogleService-Info.plist
+
+# The release key is made by CI from a secret (tool/signing_key.py), never committed.
+android/app/release.p12
+*.p12
+*.jks
+*.keystore

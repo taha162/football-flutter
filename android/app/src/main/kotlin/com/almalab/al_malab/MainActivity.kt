@@ -8,6 +8,7 @@ import android.media.MediaMetadataRetriever
 import android.os.Build
 import android.telecom.CallAudioState
 import androidx.core.app.ActivityCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.google.firebase.FirebaseApp
 import com.hiennv.flutter_callkit_incoming.CallkitConnection
@@ -35,6 +36,13 @@ class MainActivity : FlutterActivity() {
       setMethodCallHandler { call, result ->
         when (call.method) {
           "token" -> token(result)
+          // Whether notifications can reach this phone: the build has Firebase's
+          // settings, and the member hasn't turned the app's notifications off.
+          "status" -> result.success(
+              mapOf(
+                  "configured" to (FirebaseApp.getApps(this).isNotEmpty() || FirebaseApp.initializeApp(this) != null),
+                  "allowed" to NotificationManagerCompat.from(this).areNotificationsEnabled(),
+              ))
           "initialHref" -> {
             result.success(intent?.getStringExtra("href") ?: sharedLink(intent))
             intent?.removeExtra("href")
@@ -142,8 +150,15 @@ class MainActivity : FlutterActivity() {
    */
   private fun sharedLink(intent: Intent?): String? {
     val data = intent?.data ?: return null
-    if (intent.action != Intent.ACTION_VIEW || data.scheme != "almalab" || data.host != "open") return null
-    return data.getQueryParameter("to")?.takeIf { it.startsWith("/") }
+    if (intent.action != Intent.ACTION_VIEW) return null
+    if (data.scheme == "almalab" && data.host == "open") return data.getQueryParameter("to")?.takeIf { it.startsWith("/") }
+    // The site's own link (App Links): /ar/matches/<id>?invite=… → /matches/<id>?invite=…
+    if (data.scheme == "https" && data.host == "al-malab.vercel.app") {
+      val path = (data.path ?: return null).replace(Regex("^/(ar|en)(?=/)"), "")
+      val invite = data.getQueryParameter("invite")?.takeIf { Regex("^[0-9a-f]{32}$").matches(it) }
+      return if (invite != null) "$path?invite=$invite" else path
+    }
+    return null
   }
 
   companion object {
