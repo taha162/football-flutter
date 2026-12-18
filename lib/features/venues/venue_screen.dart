@@ -149,7 +149,7 @@ class _Page extends StatelessWidget {
                 child: WideButton(
                   icon: PhFill.mapPin,
                   label: 'الموقع على الخريطة',
-                  onTap: () => openInMaps(lat, lng, name: v.name),
+                  onTap: () => openInMaps(context, lat, lng, name: v.name),
                 ),
               ),
             if (lat != null && lng != null && page.staff) const SizedBox(width: 10),

@@ -322,7 +322,7 @@ class _MatchScreenState extends ConsumerState<MatchScreen> {
               onPosition: _canLeave(page) ? () => _pickPosition(page, 'change') : null,
               onLeave: _canLeave(page) ? () => _confirmLeave(page.match) : null,
               // To the venue, in the phone's maps app.
-              onDirections: page.match.point == null ? null : () => openDirections(page.match.point!.lat, page.match.point!.lng),
+              onDirections: page.match.point == null ? null : () => openDirections(context, page.match.point!.lat, page.match.point!.lng),
             ),
     );
   }
