@@ -6,10 +6,12 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.telecom.Connection
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
+import com.hiennv.flutter_callkit_incoming.CallkitConnection
 import com.hiennv.flutter_callkit_incoming.CallkitIncomingBroadcastReceiver
 import com.hiennv.flutter_callkit_incoming.Data
 import com.hiennv.flutter_callkit_incoming.getDataActiveCalls
@@ -57,6 +59,13 @@ class PushService : FirebaseMessagingService() {
 
   private fun ring(data: Map<String, String>) {
     val id = data["id"] ?: return
+    // Already on this phone (the app rang it, or it was answered there): a
+    // second ringing screen would ring an answered call again, and its time
+    // running out would end it.
+    if (MainActivity.knownCall(this, id)) return
+    // The app is on the screen: it rings the call itself, once, rather than
+    // the phone's screen on top of it.
+    if (MainActivity.inFront && MainActivity.current?.tellCall(id) == true) return
     val caller = data["caller"].orEmpty().ifEmpty { "لاعب" }
     val call = Data(
         hashMapOf<String, Any?>(
@@ -104,6 +113,11 @@ class PushService : FirebaseMessagingService() {
     }
     // In a call on this phone (this one or another): nothing to stop.
     if (calls.any { it.isAccepted }) return
+    // Under way in Telecom (answered in the app, or a call it placed): goes on.
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+      val state = (CallkitConnection.find(id) ?: CallkitConnection.find(id.lowercase()))?.state
+      if (state == Connection.STATE_ACTIVE || state == Connection.STATE_DIALING || state == Connection.STATE_HOLDING) return
+    }
     val ringing = calls.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: return
     sendBroadcast(CallkitIncomingBroadcastReceiver.getIntentEnded(this, Data(hashMapOf<String, Any?>("id" to ringing.id)).toBundle()))
   }

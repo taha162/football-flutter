@@ -9,6 +9,7 @@ import 'dart:io' show Platform;
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show MethodChannel;
 import 'package:flutter_callkit_incoming/entities/entities.dart';
 import 'package:flutter_callkit_incoming/flutter_callkit_incoming.dart';
 
@@ -76,6 +77,25 @@ abstract class SystemCalls {
 
   /// Whether the phone shows [id] ringing on its own screen right now.
   Future<bool> isRinging(String id);
+
+  /// Whether the phone already knows the call [id]: ringing on its screen,
+  /// answered there, or under way.
+  Future<bool> isKnown(String id);
+
+  /// Answers the call [id] that rings on the phone's own screen, as its
+  /// answer button would (Android): the phone's call carries on, with the
+  /// service that keeps its sound outside the app. False where the phone
+  /// doesn't ring it, or can't be told (iPhone).
+  Future<bool> acceptRinging(String id);
+
+  /// The call is connected with the app on the screen: the service that
+  /// keeps its microphone and sound outside the app runs (Android).
+  Future<void> keepAlive(String id);
+
+  /// The call's sound to the loudspeaker or the earpiece, through the
+  /// phone's call (Android's Telecom owns the route of a call it hosts).
+  /// False when the phone can't set it: the app then sets it itself.
+  Future<bool> route(String id, {required bool speaker});
 
   /// Asks, ahead of any call and while the app is in front, what a call
   /// needs on Android: notifications and the full-screen ringing. Never
@@ -192,6 +212,51 @@ class _CallKitCalls implements SystemCalls {
 
   @override
   Future<void> ended(String id) => _try(() => FlutterCallkitIncoming.endCall(id));
+
+  static const _call = MethodChannel('malaab/call');
+
+  @override
+  Future<bool> isKnown(String id) async {
+    if (Platform.isAndroid) {
+      try {
+        return await _call.invokeMethod<bool>('known', {'id': id}) ?? false;
+      } catch (_) {}
+    }
+    try {
+      final calls = await FlutterCallkitIncoming.activeCalls();
+      return calls.any((c) => c.id.toLowerCase() == id.toLowerCase());
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Future<bool> acceptRinging(String id) async {
+    if (!Platform.isAndroid) return false;
+    try {
+      return await _call.invokeMethod<bool>('accept', {'id': id}) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Future<void> keepAlive(String id) async {
+    if (!Platform.isAndroid) return;
+    try {
+      await _call.invokeMethod<bool>('keep', {'id': id});
+    } catch (_) {}
+  }
+
+  @override
+  Future<bool> route(String id, {required bool speaker}) async {
+    if (!Platform.isAndroid) return false;
+    try {
+      return await _call.invokeMethod<bool>('route', {'id': id, 'speaker': speaker}) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
 
   @override
   Future<bool> isRinging(String id) async {

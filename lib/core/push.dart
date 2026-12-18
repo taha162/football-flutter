@@ -101,12 +101,17 @@ Future<void> unregisterPush() async {
   } catch (_) {}
 }
 
+/// A call the site's push rings while the app is on the screen (Android): the
+/// app rings it itself (the call engine listens here).
+void Function(String callId)? onPushedCall;
+
 /// Opens the page of a tapped notification: the one that started the app,
 /// and every one tapped while it runs.
 void listenToPushTaps(void Function(String route) open) {
   if (!_supported) return;
   _channel.setMethodCallHandler((call) async {
     if (call.method == 'tap' && call.arguments is String) open(screenFor(call.arguments as String));
+    if (call.method == 'call' && call.arguments is String) onPushedCall?.call(call.arguments as String);
     if (call.method == 'voipToken' && call.arguments is String) await _registerVoip(call.arguments as String);
   });
   _channel.invokeMethod<String>('initialHref').then((href) {

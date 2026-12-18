@@ -25,6 +25,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/repository.dart' show publicUrl;
+import 'push.dart' show onPushedCall;
 import 'session.dart';
 import 'site_api.dart';
 import 'system_call.dart';
@@ -80,6 +81,15 @@ class CallEngine extends ChangeNotifier {
   /// A call answered on the phone's screen before the app knew of it (the
   /// app was closed: the site's push rang the phone, migration 0054).
   String? _answeredEarly;
+
+  /// Calls the app itself took off the phone's screen. Their screen reports
+  /// it back (an unanswered call ended by the app as a refusal): that is
+  /// not the member refusing, and nothing is passed on to the site.
+  final _selfEnded = <String>{};
+
+  /// Tests: the calls ended on the site, instead of asking the database.
+  @visibleForTesting
+  List<String>? debugServerEnds;
 
   @visibleForTesting
   set debugSystemId(String id) => _systemId = id;
@@ -189,6 +199,8 @@ class CallEngine extends ChangeNotifier {
 
   Future<void> _endOnServer(String? callId, String reason) async {
     if (callId == null) return;
+    final record = debugServerEnds;
+    if (record != null) return record.add('$callId $reason');
     try {
       await _db.rpc('end_call', params: {'p_call_id': callId, 'p_reason': reason});
     } catch (_) {}
@@ -272,8 +284,12 @@ class CallEngine extends ChangeNotifier {
     // already show it (the app was closed), so answering or declining here
     // also takes it away there.
     _systemId = callId;
-    // Out of the app (or the screen locked): the phone's own ringing screen.
-    if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+    final known = await system.isKnown(callId);
+    if (!_current(gen) || phase != CallPhase.incoming) return;
+    // Out of the app (or the screen locked): the phone's own ringing screen,
+    // unless the push already rings it there (a second one would ring again
+    // after an answer, and its time running out would end the call).
+    if (!known && WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
       unawaited(system.incoming(callId, name: peer?.name ?? '', avatarUrl: peer?.avatarUrl));
     }
     // Answered there already: the call goes on at once.
@@ -285,17 +301,26 @@ class CallEngine extends ChangeNotifier {
     }
   }
 
+  bool get _free => phase == CallPhase.idle || phase == CallPhase.ended;
+
   Future<void> _checkWaiting() async {
     final me = _me;
-    if (me == null || phase != CallPhase.idle) return;
+    if (me == null || !_free) return;
     try {
       final rows = await _db.from('calls').select().eq('callee_id', me).eq('status', 'ringing').order('created_at', ascending: false).limit(1);
-      if (rows.isEmpty || phase != CallPhase.idle) return;
+      if (rows.isEmpty || !_free) return;
       final row = rows.first;
       // The check-in closes a call that rang out long ago instead of ringing again.
       final status = await _db.rpc('call_heartbeat', params: {'p_call_id': row['id']});
-      if (status == 'ringing' && phase == CallPhase.idle) unawaited(_ring(row));
+      if (status == 'ringing' && _free) unawaited(_ring(row));
     } catch (_) {}
+  }
+
+  /// The site's push says a call rings while the app is on the screen
+  /// (Android): the app rings it itself, if a live update didn't already.
+  void pushedCall(String id) {
+    if (_me == null || !_free) return;
+    unawaited(_checkWaiting());
   }
 
   /// Listens for calls to (and answers to calls from) [me].
@@ -482,8 +507,16 @@ class CallEngine extends ChangeNotifier {
     });
     unawaited(HapticFeedback.mediumImpact());
     final id = _systemId;
-    if (id != null) unawaited(_system?.connected(id));
-    unawaited(_applyRoute());
+    final system = _system;
+    if (id != null && system != null) {
+      unawaited(() async {
+        await system.keepAlive(id);
+        await system.connected(id);
+        await _applyRoute();
+      }());
+    } else {
+      unawaited(_applyRoute());
+    }
   }
 
   void _failed(int gen) {
@@ -650,20 +683,15 @@ class CallEngine extends ChangeNotifier {
       return _finish(CallNote.micDenied);
     }
     // Answered on the phone's screen: that call carries on there. Answered
-    // in the app: the phone shows the call from now on. Only a ringing
-    // screen the phone really shows is taken away first (under a new id);
-    // ending a call the phone never showed, then starting one, made Android
-    // stop the service that keeps the microphone outside the app.
+    // in the app while the phone's screen rings it too (the site's push):
+    // the phone's call is answered (Android), and goes on under its id with
+    // the service that keeps the microphone outside the app. Ending it
+    // instead was reported back as a refusal and ended the call. Where the
+    // phone can't be told (iPhone), its ringing screen is taken away and the
+    // call shown under a new id; where it never rang, the call is shown.
     if (!_systemAnswered) {
-      final system = _system;
-      final shown = _systemId != null && system != null && await system.isRinging(_systemId!);
+      await _takeOverSystemCall(callId);
       if (!_current(gen)) return;
-      if (shown) {
-        _endSystem();
-        _showOngoing(SystemCalls.newId());
-      } else {
-        _showOngoing(callId);
-      }
     }
     _local = stream;
     _ice = _iceFor(callId);
@@ -682,6 +710,26 @@ class CallEngine extends ChangeNotifier {
     _armConnectTimeout(gen);
     await _createPeer(gen);
   }
+
+  /// Answered in the app: the phone's own screens follow (see [accept]).
+  Future<void> _takeOverSystemCall(String callId) async {
+    final system = _system;
+    final id = _systemId;
+    if (system == null) return;
+    if (id != null && await system.acceptRinging(id)) {
+      _systemAnswered = true;
+      return;
+    }
+    if (id != null && await system.isRinging(id)) {
+      _endSystem();
+      _showOngoing(SystemCalls.newId());
+      return;
+    }
+    _showOngoing(callId);
+  }
+
+  @visibleForTesting
+  Future<void> debugTakeOverSystemCall(String callId) => _takeOverSystemCall(callId);
 
   void decline() {
     unawaited(_endOnServer(_callId, 'decline'));
@@ -725,11 +773,16 @@ class CallEngine extends ChangeNotifier {
     final id = _systemId;
     _systemId = null;
     _systemAnswered = false;
-    if (id != null) unawaited(_system?.ended(id));
+    if (id == null) return;
+    _selfEnded.add(id.toLowerCase());
+    if (_selfEnded.length > 16) _selfEnded.remove(_selfEnded.first);
+    unawaited(_system?.ended(id));
   }
 
   /// The member answered, declined, ended or muted on the phone's screen.
   void _onSystem(SystemCallAction a) {
+    // The app's own ending, reported back: not the member's doing.
+    if (a is! SystemMute && _selfEnded.contains(a.id.toLowerCase())) return;
     if (a.id != _systemId) {
       // A call the app doesn't follow yet (rung by the site's push).
       switch (a) {
@@ -774,19 +827,14 @@ class CallEngine extends ChangeNotifier {
     unawaited(_applyRoute());
   }
 
-  static const _audio = MethodChannel('malaab/audio');
-
   /// The sound to the loudspeaker or the earpiece. On Android a call lives
   /// in the phone's Telecom, which owns the route: it is asked through the
   /// call itself (a change made the usual way is undone at once). Elsewhere,
   /// or before the phone knows of the call, WebRTC sets it.
   Future<void> _applyRoute() async {
     final id = _systemId;
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android && id != null) {
-      try {
-        if (await _audio.invokeMethod<bool>('route', {'id': id, 'speaker': speaker}) == true) return;
-      } catch (_) {}
-    }
+    final system = _system;
+    if (id != null && system != null && await system.route(id, speaker: speaker)) return;
     try {
       await Helper.setSpeakerphoneOn(speaker);
     } catch (_) {}
@@ -814,6 +862,11 @@ class CallEngine extends ChangeNotifier {
 /// The signed-in member's calls: a new engine for each member.
 final callProvider = ChangeNotifierProvider<CallEngine>((ref) {
   final engine = CallEngine(system: SystemCalls.forPlatform());
+  // The site's push for a call while the app is on the screen (Android).
+  onPushedCall = engine.pushedCall;
+  ref.onDispose(() {
+    if (onPushedCall == engine.pushedCall) onPushedCall = null;
+  });
   final me = ref.watch(authProvider.select((a) => a.userId));
   if (me != null) engine.watch(me);
   return engine;
