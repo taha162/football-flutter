@@ -372,9 +372,9 @@ enum WidgetStore {
   /// wrapper around a property list), or nil (the simulator, the App Store).
   private static func provision() -> [String: Any]? {
     guard let url = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"),
-      let data = try? Data(contentsOf: url),
-      let start = data.range(of: Data("<?xml".utf8)),
-      let end = data.range(of: Data("</plist>".utf8), in: start.lowerBound..<data.endIndex)
+      let data = try? Foundation.Data(contentsOf: url),
+      let start = data.range(of: Foundation.Data("<?xml".utf8)),
+      let end = data.range(of: Foundation.Data("</plist>".utf8), in: start.lowerBound..<data.endIndex)
     else { return nil }
     let plist = data.subdata(in: start.lowerBound..<end.upperBound)
     return (try? PropertyListSerialization.propertyList(from: plist, options: [], format: nil)) as? [String: Any]
@@ -410,7 +410,7 @@ enum WidgetStore {
     var status = SecItemCopyMatching(read as CFDictionary, &found)
     if status == errSecItemNotFound {
       var add = probe
-      add[kSecValueData as String] = Data()
+      add[kSecValueData as String] = Foundation.Data()
       add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
       SecItemAdd(add as CFDictionary, nil)
       status = SecItemCopyMatching(read as CFDictionary, &found)
@@ -478,7 +478,7 @@ enum WidgetStore {
     read[kSecReturnData as String] = true
     read[kSecMatchLimit as String] = kSecMatchLimitOne
     var found: CFTypeRef?
-    guard SecItemCopyMatching(read as CFDictionary, &found) == errSecSuccess, let data = found as? Data else { return nil }
+    guard SecItemCopyMatching(read as CFDictionary, &found) == errSecSuccess, let data = found as? Foundation.Data else { return nil }
     return (try? JSONSerialization.jsonObject(with: data)) as? [String: String]
   }
 
