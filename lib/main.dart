@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'app.dart';
 import 'core/config.dart';
 import 'core/texts.dart';
+import 'core/net.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -35,6 +36,8 @@ Future<void> _start() async {
     // the phone itself pauses the app): a call in progress keeps hearing
     // its answers and its end, and a call can still ring.
     realtimeLifecycleOptions: const RealtimeLifecycleOptions.manual(),
+    // Time limits on every request, and reads tried again on a weak signal (core/net.dart).
+    httpClient: SteadyClient(),
   );
   runApp(
     lg.LiquidGlassWidgets.wrap(

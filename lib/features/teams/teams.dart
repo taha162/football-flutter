@@ -11,6 +11,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/errors.dart';
 import '../../core/format.dart';
 import '../../core/session.dart';
+import '../../core/live_hub.dart';
 import '../../core/texts.dart';
 import '../../core/theme.dart';
 import '../../core/upload.dart';
@@ -145,7 +146,7 @@ class TeamsScreen extends ConsumerStatefulWidget {
   ConsumerState<TeamsScreen> createState() => _TeamsScreenState();
 }
 
-class _TeamsScreenState extends ConsumerState<TeamsScreen> {
+class _TeamsScreenState extends ConsumerState<TeamsScreen> with LiveScreen<TeamsScreen> {
   List<({String role, TeamCard team})>? _mine;
   List<TeamCard>? _items;
   bool _mineFailed = false;
@@ -164,6 +165,8 @@ class _TeamsScreenState extends ConsumerState<TeamsScreen> {
     cities().then((l) => mounted ? setState(() => _cities = l) : null, onError: (_) {});
     _loadMine();
     _load(0);
+    // Joined, left, invited, answered: the member's teams read again.
+    live(kinds: [(h) => h.teams, (h) => h.invitations], onChange: _loadMine);
   }
 
   @override
@@ -373,7 +376,7 @@ class TeamScreen extends ConsumerStatefulWidget {
   ConsumerState<TeamScreen> createState() => _TeamScreenState();
 }
 
-class _TeamScreenState extends ConsumerState<TeamScreen> {
+class _TeamScreenState extends ConsumerState<TeamScreen> with LiveScreen<TeamScreen> {
   Awaited? _page;
   ({Tone tone, String text})? _notice;
 
@@ -381,6 +384,8 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
   void initState() {
     super.initState();
     _load();
+    // Members, requests, invitations, challenges: the page reads again.
+    live(topics: ['team:${widget.id}'], onChange: _load);
   }
 
   Future<void> _load() async {

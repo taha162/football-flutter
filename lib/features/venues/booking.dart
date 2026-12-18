@@ -11,6 +11,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/errors.dart';
 import '../../core/format.dart';
 import '../../core/session.dart';
+import '../../core/live_hub.dart';
 import '../../core/site_api.dart';
 import '../../core/texts.dart';
 import '../../core/theme.dart';
@@ -748,7 +749,7 @@ class BookingsScreen extends ConsumerStatefulWidget {
   ConsumerState<BookingsScreen> createState() => _BookingsScreenState();
 }
 
-class _BookingsScreenState extends ConsumerState<BookingsScreen> {
+class _BookingsScreenState extends ConsumerState<BookingsScreen> with LiveScreen<BookingsScreen> {
   List<_Booking>? _rows;
   Map<String, String> _chats = const {};
   ({Tone tone, String text})? _message;
@@ -758,6 +759,8 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> {
     super.initState();
     if (widget.justBooked) _message = (tone: Tone.success, text: 'تم إرسال الحجز. ستجده هنا مع حالته.');
     _load();
+    // Confirmed, declined, a deposit marked: the list reads again.
+    live(kinds: [(h) => h.bookings], onChange: _load);
   }
 
   Future<void> _load() async {

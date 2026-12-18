@@ -9,6 +9,7 @@ import '../../core/share.dart';
 import '../../core/errors.dart';
 import '../../core/format.dart';
 import '../../core/session.dart';
+import '../../core/live_hub.dart';
 import '../../core/texts.dart';
 import '../../core/theme.dart';
 import '../../data/repository.dart' show dbCode;
@@ -157,7 +158,7 @@ class TournamentsScreen extends ConsumerStatefulWidget {
   ConsumerState<TournamentsScreen> createState() => _TournamentsScreenState();
 }
 
-class _TournamentsScreenState extends ConsumerState<TournamentsScreen> {
+class _TournamentsScreenState extends ConsumerState<TournamentsScreen> with LiveScreen<TournamentsScreen> {
   late String _scope = widget.mine ? 'mine' : 'current';
   List<TournamentRow>? _rows;
   String? _error;
@@ -166,6 +167,7 @@ class _TournamentsScreenState extends ConsumerState<TournamentsScreen> {
   void initState() {
     super.initState();
     _load();
+    live(topics: const ['tournaments'], onChange: _load, wait: const Duration(seconds: 2));
   }
 
   Future<void> _load() async {
@@ -666,7 +668,7 @@ class TournamentScreen extends ConsumerStatefulWidget {
   ConsumerState<TournamentScreen> createState() => _TournamentScreenState();
 }
 
-class _TournamentScreenState extends ConsumerState<TournamentScreen> {
+class _TournamentScreenState extends ConsumerState<TournamentScreen> with LiveScreen<TournamentScreen> {
   TournamentPage? _page;
   String? _team;
   ({Tone tone, String text})? _notice;
@@ -675,6 +677,8 @@ class _TournamentScreenState extends ConsumerState<TournamentScreen> {
   void initState() {
     super.initState();
     _load();
+    // Teams, fixtures, results, announcements: the page reads again.
+    live(topics: ['tournament:${widget.id}'], onChange: _load);
   }
 
   Future<void> _load() async {

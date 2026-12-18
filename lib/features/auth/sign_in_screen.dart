@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/errors.dart';
 import '../../core/session.dart';
+import '../../core/texts.dart';
 import '../../core/theme.dart';
 import '../../ui/bits.dart';
 import '../../ui/icons.dart';
@@ -104,6 +105,16 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                       ),
                     ),
                     const SizedBox(height: 26),
+                    // Signed out by the admins a moment ago: why.
+                    ValueListenableBuilder(
+                      valueListenable: accountEndedBy,
+                      builder: (_, ended, _) => ended == null
+                          ? const SizedBox.shrink()
+                          : Padding(
+                              padding: const EdgeInsets.only(bottom: 16),
+                              child: Notice(st(ended == 'deleted' ? 'auth.accountDeletedByAdmin' : 'auth.accountSuspendedByAdmin')),
+                            ),
+                    ),
                     if (_error != null) ...[Notice(errorText(_error)), const SizedBox(height: 16)],
                     _Label('رقم واتساب أو البريد الإلكتروني'),
                     TextField(

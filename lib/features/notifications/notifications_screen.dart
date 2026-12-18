@@ -63,16 +63,15 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   List<NotificationRow>? _rows;
   bool _failed = false;
   bool _more = false, _loading = false;
-  int _page = 0;
   Timer? _markRead;
 
   @override
   void initState() {
     super.initState();
     _scroll.addListener(() {
-      if (_more && !_loading && _scroll.position.extentAfter < 500) _load(_page + 1);
+      if (_more && !_loading && _scroll.position.extentAfter < 500) _load(more: true);
     });
-    _load(0);
+    _load();
     // A new notification shows here the moment it arrives.
     _arrived = ref.read(unreadProvider).notificationArrived..addListener(_fresh);
   }
@@ -80,7 +79,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   ValueNotifier<int>? _arrived;
 
   void _fresh() {
-    if (mounted) _load(0);
+    if (mounted) _load();
   }
 
   @override
@@ -93,26 +92,28 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     super.dispose();
   }
 
-  Future<void> _load(int page) async {
+  /// The newest first; [more] continues after the last one shown (by its
+  /// time and id, so a page never skips or repeats one when new ones arrive
+  /// meanwhile, and the database starts right there on its index instead of
+  /// counting past every earlier row).
+  Future<void> _load({bool more = false}) async {
     final me = ref.read(authProvider).userId;
     if (me == null) return;
+    final after = more ? _rows?.lastOrNull : null;
+    if (more && after == null) return;
     _loading = true;
     try {
-      final data = await _db
-          .from('notifications')
-          .select('id, type, payload, read_at, created_at')
-          .eq('user_id', me)
-          .not('type', 'in', chatNotificationTypes)
-          .order('created_at', ascending: false)
-          .order('id', ascending: false)
-          .range(page * _size, page * _size + _size);
+      var q = _db.from('notifications').select('id, type, payload, read_at, created_at').eq('user_id', me).not('type', 'in', chatNotificationTypes);
+      if (after != null) {
+        q = q.or('created_at.lt."${after.createdAt}",and(created_at.eq."${after.createdAt}",id.lt.${after.id})');
+      }
+      final data = await q.order('created_at', ascending: false).order('id', ascending: false).limit(_size + 1);
       final list = (data as List).whereType<Map<String, dynamic>>().map(NotificationRow.new).toList();
       if (!mounted) return;
       setState(() {
         _failed = false;
-        _rows = page == 0 ? list.take(_size).toList() : [...?_rows, ...list.take(_size)];
+        _rows = more ? [...?_rows, ...list.take(_size)] : list.take(_size).toList();
         _more = list.length > _size;
-        _page = page;
       });
       _scheduleRead();
     } catch (_) {
@@ -159,7 +160,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
       body: RefreshIndicator.adaptive(
         color: c.accentText,
         edgeOffset: MediaQuery.paddingOf(context).top + 48,
-        onRefresh: () => _load(0),
+        onRefresh: () => _load(),
         child: CustomScrollView(
           controller: _scroll,
           physics: const AlwaysScrollableScrollPhysics(),
@@ -192,7 +193,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                   child: LoadFailed(
                     onRetry: () {
                       setState(() => _failed = false);
-                      _load(0);
+                      _load();
                     },
                   ),
                 ),

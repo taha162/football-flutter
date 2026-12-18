@@ -162,7 +162,17 @@ class _DepositPaymentScreenState extends State<DepositPaymentScreen> {
         leading: IconButton(tooltip: 'رجوع', icon: const Icon(PhBold.caretRight), onPressed: () => Navigator.of(context).maybePop()),
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator.adaptive())
+          ? ListView(
+              physics: const NeverScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(18, 8, 18, 0),
+              children: const [
+                Skeleton(height: 110, radius: 22),
+                SizedBox(height: 14),
+                Skeleton(height: 180, radius: 22),
+                SizedBox(height: 14),
+                Skeleton(height: 52, radius: 26),
+              ],
+            )
           : ListView(
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               padding: EdgeInsets.fromLTRB(18, 8, 18, 120 + bottom),
