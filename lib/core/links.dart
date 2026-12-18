@@ -13,6 +13,13 @@ const _venueStaffBookings = {
 
 /// The site's link for a notification (its src/lib/notifications.ts).
 String notificationHref(String type, Map<String, dynamic> p) {
+  // From the admins to everyone (the site's 0062): their link, a page of the
+  // site ("/…", never "//…", another site) or a web address.
+  if (type == 'broadcast') {
+    final link = _str(p['link']);
+    if (RegExp(r'^/(?!/)[A-Za-z0-9/_?=&.-]*$').hasMatch(link) || RegExp(r'^https://\S+$').hasMatch(link)) return link;
+    return '/notifications';
+  }
   if (type == 'friend_request' || type == 'friend_accepted') return '/friends';
   if (type == 'phone_changed' || type == 'email_changed') return '/settings';
   if (p['match_id'] != null) return '/matches/${_str(p['match_id'])}';

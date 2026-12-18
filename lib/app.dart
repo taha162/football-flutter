@@ -39,6 +39,7 @@ import 'features/venues/booking.dart';
 import 'features/venues/venue_screen.dart';
 import 'features/venues/venues_screen.dart';
 import 'ui/glass_tab_bar.dart';
+import 'ui/link_text.dart' show openLink;
 import 'core/app_update.dart';
 import 'ui/keyboard.dart';
 import 'ui/icons.dart';
@@ -349,7 +350,13 @@ class _MalaabAppState extends ConsumerState<MalaabApp> {
     // redirect still applies to a member who has signed out).
     _widgetTaps = listenToWidgetTaps((route) => ref.read(routerProvider).push(route));
     // A tapped notification opens its page.
-    listenToPushTaps((route) => ref.read(routerProvider).push(route));
+    listenToPushTaps(
+      (route) => ref.read(routerProvider).push(route),
+      openWeb: (link) {
+        final context = ref.read(routerProvider).routerDelegate.navigatorKey.currentContext;
+        if (context != null) unawaited(openLink(context, link));
+      },
+    );
     // Back in front: the phone registered again for notifications now and then
     // (a token it changed, a permission given in its settings meanwhile).
     _life = AppLifecycleListener(
