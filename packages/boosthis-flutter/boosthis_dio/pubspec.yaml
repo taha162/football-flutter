@@ -1,0 +1,25 @@
+# Boosthis Dio add-on — OPTIONAL, for apps that already use Dio.
+#
+# One interceptor that feeds every Dio call into the same network,
+# outbound-span and AI-call readings the chained HttpOverrides feed, on any
+# Dio adapter. Pure Dart: it imports `dart:` libraries, the pure `boosthis`
+# core and the app's OWN Dio, nothing else. It adds no new package to an app:
+# it lists Dio only so the app's existing copy is the one it is compiled
+# against. An app that does not use Dio leaves this package out entirely.
+#
+# Supported Dio: 5.2.0 and every later 5.x release (Dio 4.x is not supported).
+name: boosthis_dio
+description: >-
+  Optional Boosthis add-on for apps that already use Dio. One interceptor feeds
+  every Dio call into the kit's network, outbound-span and AI-call readings.
+version: 0.1.98
+publish_to: none
+
+environment:
+  # The same Dart floor as the core and the adapter.
+  sdk: ">=3.0.0 <4.0.0"
+
+dependencies:
+  boosthis:
+    path: ../boosthis
+  dio: ">=5.2.0 <6.0.0"

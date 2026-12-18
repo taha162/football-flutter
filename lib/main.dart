@@ -1,3 +1,4 @@
+import 'package:boosthis_flutter/boosthis_flutter.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -39,7 +40,11 @@ Future<void> _start() async {
     // Time limits on every request, and reads tried again on a weak signal (core/net.dart).
     httpClient: SteadyClient(),
   );
-  runApp(
+  // Boosthis (boosthis.com): the app's crashes and problems, from the phones
+  // it runs on. Issues only (anonymous problem signatures) until the owner
+  // turns more on from the Boosthis dashboard; the app's network calls are
+  // left unwrapped. BOOSTHIS_DISABLED=1 (a --dart-define) silences it.
+  BoosthisFlutter.runApp(
     lg.LiquidGlassWidgets.wrap(
       brightnessResolver: Theme.maybeBrightnessOf,
       // Android: frosted glass (blur, tint, rim) with no refraction shader,
@@ -52,7 +57,21 @@ Future<void> _start() async {
           : null,
       child: const ProviderScope(child: MalaabApp()),
     ),
+    installId: _boosthisInstall,
+    inviteKey: const String.fromEnvironment('BOOSTHIS_PROJECT_KEY', defaultValue: _boosthisSendOnlyKey),
+    appName: 'الملعب',
+    issuesOnly: true,
+    autoWrapNetwork: false,
   );
 }
+
+/// This app's install id on Boosthis: made once, never changed (a new one
+/// registers a second app under the same project).
+const _boosthisInstall = '5afe59c4-df4d-4e4e-a279-f74043402004';
+
+/// Boosthis's send-only key for this project: it registers the app and sends
+/// its readings, and reads nothing back, so it is meant to sit in the code
+/// and in every published copy. Revocable on its own from the Boosthis dashboard.
+const _boosthisSendOnlyKey = 'bksend_ab459e2462b05134b1751f944c0c2eb54a2fb01316c3955bdb01b4f16bf16467';
 
 bool get _android => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;

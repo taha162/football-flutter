@@ -1,0 +1,13 @@
+# Boosthis Dio add-on — kept out of the HOST app's analyzer.
+#
+# This add-on is OPTIONAL and compiles against the app's own Dio. Every Flutter
+# app receives this folder with the rest of the kit, but only an app whose
+# pubspec already lists Dio adds it. In an app with no Dio, `package:dio` has
+# nothing to resolve against, so analysing this unused folder would report
+# errors in code the app never imports. Excluding it keeps that app's
+# `flutter analyze` exactly as it was. An app that does add the add-on still
+# has its own imports of it checked as usual; Boosthis analyses and tests the
+# add-on itself before it ships.
+analyzer:
+  exclude:
+    - "**"
