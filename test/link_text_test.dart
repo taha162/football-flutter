@@ -16,7 +16,10 @@ void main() {
   });
 
   test("a link to the site's shared pages opens the app's own page", () {
-    expect(appRouteFor(Uri.parse('https://al-malab.vercel.app/ar/matches/0b3f1c2e-1111-4222-8333-944455556666')), '/match/0b3f1c2e-1111-4222-8333-944455556666');
+    expect(
+      appRouteFor(Uri.parse('https://al-malab.vercel.app/ar/matches/0b3f1c2e-1111-4222-8333-944455556666')),
+      '/match/0b3f1c2e-1111-4222-8333-944455556666',
+    );
     expect(appRouteFor(Uri.parse('https://example.com/ar/matches/0b3f1c2e-1111-4222-8333-944455556666')), isNull);
   });
 }

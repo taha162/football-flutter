@@ -135,6 +135,9 @@ abstract final class PhBold {
   static const chatCircle = IconData(0xe168, fontFamily: 'PhosphorBold');
   static const chatsCircle = IconData(0xe17e, fontFamily: 'PhosphorBold');
   static const check = IconData(0xe182, fontFamily: 'PhosphorBold');
+  static const checks = IconData(0xe53a, fontFamily: 'PhosphorBold');
+  static const clock = IconData(0xe19a, fontFamily: 'PhosphorBold');
+  static const warningCircle = IconData(0xe4e2, fontFamily: 'PhosphorBold');
   static const copy = IconData(0xe1ca, fontFamily: 'PhosphorBold');
   static const flag = IconData(0xe244, fontFamily: 'PhosphorBold');
   static const image = IconData(0xe2ca, fontFamily: 'PhosphorBold');
