@@ -165,8 +165,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with LiveScreen<HomeScr
         ),
       ),
       data: (data) {
-        final next = data.upcoming.isEmpty ? null : data.upcoming.first;
-        final hero = next ?? (data.suggested.isEmpty ? null : data.suggested.first);
+        // The board shows only a match the member joined or organizes: never a suggestion in its place.
+        final hero = data.upcoming.isEmpty ? null : data.upcoming.first;
         final others = data.suggested.where((m) => m.id != hero?.id).take(4).toList();
         void openMatch(MatchCard m) => context.push('/match/${m.id}');
 
@@ -200,13 +200,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with LiveScreen<HomeScr
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: hero == null
-                  ? EmptyBoard(onCreate: () => context.push('/new-match'))
-                  : Scoreboard(
-                      match: hero,
-                      faces: data.faces[hero.id] ?? const [],
-                      kicker: next != null ? 'مباراتك القادمة' : 'مباراة تناسبك',
-                      onTap: () => openMatch(hero),
-                    ),
+                  // «تصفّح المباريات»: the Matches tab.
+                  ? EmptyBoard(onCreate: () => context.go('/matches'))
+                  : Scoreboard(match: hero, faces: data.faces[hero.id] ?? const [], kicker: 'مباراتك القادمة', onTap: () => openMatch(hero)),
             ),
           ),
           Rise(
@@ -214,7 +210,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with LiveScreen<HomeScr
             child: _Shortcuts(
               onTap: (q) => switch (q) {
                 0 => context.push('/new-match'),
-                1 => context.go('/matches'),
+                1 => context.push('/people'),
                 2 => context.push('/opponents'),
                 _ => context.go('/venues'),
               },
@@ -293,7 +289,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with LiveScreen<HomeScr
             ),
           _Section(
             index: 5,
-            title: next != null ? 'مباريات تناسبك' : 'مباريات قريبة منك',
+            title: hero != null ? 'مباريات تناسبك' : 'مباريات قريبة منك',
             action: ('تصفّح', () => context.go('/matches')),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -433,7 +429,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with LiveScreen<HomeScr
 
 const _quick = [
   (icon: PhFill.calendarPlus, label: 'أنشئ مباراة'),
-  (icon: PhFill.personSimpleRun, label: 'العب الآن'),
+  (icon: PhFill.userCircle, label: 'ابحث عن لاعب'),
   (icon: PhFill.sword, label: 'تحدَّ فريقاً'),
   (icon: PhFill.mapPin, label: 'احجز ملعباً'),
 ];

@@ -3,10 +3,12 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/app_update.dart' show buildOfVersion, versionOfBuild;
 import '../../core/errors.dart';
 import '../../core/upload.dart';
 import '../../data/models.dart';
 import '../../data/repository.dart' show dbCode, publicUrl;
+import '../../ui/toast.dart';
 import '../../ui/bits.dart';
 import '../../ui/form.dart';
 import '../../ui/glass.dart';
@@ -62,7 +64,8 @@ class _AdminAppSectionState extends State<AdminAppSection> {
         _banners = [for (final r in rows) (banner: HomeBanner.fromJson(r), active: r['is_active'] == true)];
         if (v is Map) {
           _updateActive = v['active'] == true;
-          _build.text = '${v['build'] ?? 0}';
+          final b = (v['build'] as num?)?.toInt() ?? 0;
+          _build.text = versionOfBuild(b) ?? (b == 0 ? '' : '$b');
           _title.text = '${v['title'] ?? ''}';
           _body.text = '${v['body'] ?? ''}';
           _android.text = '${v['android_url'] ?? ''}';
@@ -149,12 +152,16 @@ class _AdminAppSectionState extends State<AdminAppSection> {
 
   Future<void> _saveUpdate() async {
     FocusScope.of(context).unfocus();
+    if (_updateActive && buildOfVersion(_build.text) == null) {
+      showToast(context, 'اكتب الإصدار الجديد هكذا: 1.0.1', tone: Tone.danger);
+      return;
+    }
     await _do(
       () => _db.rpc(
         'admin_set_app_update',
         params: {
           'p_active': _updateActive,
-          'p_build': int.tryParse(_build.text.trim()) ?? 0,
+          'p_build': buildOfVersion(_build.text) ?? int.tryParse(_build.text.trim()) ?? 0,
           'p_title': _title.text.trim(),
           'p_body': _body.text.trim(),
           'p_android_url': _android.text.trim(),
@@ -228,9 +235,15 @@ class _AdminAppSectionState extends State<AdminAppSection> {
           children: [
             Panel(
               children: [
-                T('تظهر عند فتح التطبيق لمن رقم بنائه أقل من الرقم أدناه. «ذكّرني لاحقًا» يخفيها حتى اليوم التالي.', muted: true, size: 13),
+                T('تظهر عند فتح التطبيق لمن إصداره أقل من الإصدار أدناه. «ذكّرني لاحقًا» يخفيها حتى اليوم التالي.', muted: true, size: 13),
                 SwitchRow(label: 'تفعيل نافذة التحديث', value: _updateActive, onChanged: (v) => setState(() => _updateActive = v)),
-                Field(label: 'رقم البناء المطلوب', controller: _build, ltr: true, keyboardType: TextInputType.number),
+                Field(
+                  label: 'الإصدار الجديد',
+                  controller: _build,
+                  ltr: true,
+                  placeholder: '1.0.1',
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                ),
                 Field(label: 'العنوان', controller: _title, maxLength: 80),
                 Field(label: 'ما الجديد', controller: _body, lines: 4, maxLength: 600, keyboardType: TextInputType.multiline),
                 Field(label: 'رابط التحديث للأندرويد', controller: _android, ltr: true, keyboardType: TextInputType.url, placeholder: 'https://…'),

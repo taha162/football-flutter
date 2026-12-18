@@ -16,23 +16,22 @@ String? publicUrl(String bucket, String? path) {
 
 List<Map<String, dynamic>> _rows(dynamic data) => (data as List? ?? const []).whereType<Map<String, dynamic>>().toList();
 
-/// The member's own coming matches (as a player).
+/// The member's own coming matches: the ones they joined (confirmed, not a
+/// request still waiting) and the ones they organize, soonest first.
 Future<List<MatchCard>> myUpcomingMatches(String userId) async {
-  final data = await _db
-      .from('match_participants')
-      .select('match:matches($matchCardSelect)')
-      .eq('user_id', userId)
-      .inFilter('status', ['confirmed', 'pending'])
-      .limit(50);
   final since = DateTime.now().toUtc().subtract(const Duration(hours: 2));
-  final list =
-      _rows(data)
-          .map((r) => r['match'])
-          .whereType<Map<String, dynamic>>()
-          .map(MatchCard.fromJson)
-          .where((m) => DateTime.parse(m.startsAt).isAfter(since) && m.status != 'cancelled')
-          .toList()
-        ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
+  final results = await Future.wait<dynamic>([
+    _db.from('match_participants').select('match:matches($matchCardSelect)').eq('user_id', userId).eq('status', 'confirmed').limit(50),
+    _db.from('matches').select(matchCardSelect).eq('organizer_id', userId).gte('starts_at', since.toIso8601String()).limit(50),
+  ]);
+  final byId = <String, MatchCard>{};
+  for (final m in [
+    ..._rows(results[0]).map((r) => r['match']).whereType<Map<String, dynamic>>().map(MatchCard.fromJson),
+    ..._rows(results[1]).map(MatchCard.fromJson),
+  ]) {
+    if (DateTime.parse(m.startsAt).isAfter(since) && m.status != 'cancelled') byId[m.id] = m;
+  }
+  final list = byId.values.toList()..sort((a, b) => a.startsAt.compareTo(b.startsAt));
   return list.take(10).toList();
 }
 

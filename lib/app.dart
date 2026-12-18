@@ -28,6 +28,7 @@ import 'features/messages/chat_screen.dart';
 import 'features/messages/messages_screen.dart';
 import 'features/notifications/notifications_screen.dart';
 import 'features/people/people.dart';
+import 'features/people/people_search.dart';
 import 'features/profile/profile_screen.dart';
 import 'features/teams/opponents.dart';
 import 'features/tournaments/tournament_manage.dart';
@@ -143,6 +144,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/bookings',
         builder: (_, s) => Readable(child: BookingsScreen(justBooked: s.extra == true)),
+      ),
+      GoRoute(
+        path: '/people',
+        builder: (_, _) => const Readable(child: PeopleSearchScreen()),
       ),
       GoRoute(
         path: '/friends',
@@ -393,11 +398,17 @@ class _MalaabAppState extends ConsumerState<MalaabApp> {
           child: BackdropGroup(
             child: MediaQuery(
               data: MediaQuery.of(context).copyWith(platformBrightness: dark ? Brightness.dark : Brightness.light),
-              child: DefaultTextStyle.merge(
-                style: const TextStyle(fontFamily: Fonts.text),
-                // The call screen over every page (a call carries on as the member moves).
-                child: KeyboardHelper(
-                  child: Stack(fit: StackFit.expand, children: [child!, const CallOverlay()]),
+              // A see-through Material under everything drawn above the pages (the
+              // keyboard's «تم», the call pill, the in-app notices): text outside one
+              // gets Flutter's yellow double underline.
+              child: Material(
+                type: MaterialType.transparency,
+                child: DefaultTextStyle.merge(
+                  style: const TextStyle(fontFamily: Fonts.text),
+                  // The call screen over every page (a call carries on as the member moves).
+                  child: KeyboardHelper(
+                    child: Stack(fit: StackFit.expand, children: [child!, const CallOverlay()]),
+                  ),
                 ),
               ),
             ),

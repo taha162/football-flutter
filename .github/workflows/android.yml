@@ -67,9 +67,16 @@ jobs:
           if [ -n "$SITE_URL" ]; then DEFINE="--dart-define=SITE_URL=$SITE_URL"; fi
           # The build number: minutes since 1970 at the commit, the same on both
           # systems and always growing; the admins' update notice compares it.
-          BUILD=$(( $(git log -1 --format=%ct) / 60 ))
-          echo "Build number: $BUILD"
-          flutter build apk --release --build-number=$BUILD --dart-define=APP_BUILD=$BUILD $DEFINE
+          # The version from pubspec.yaml ("1.0.0", changed by hand for a release),
+          # and a build number made from it: 40000000 + major*10000 + minor*100 + patch.
+          # Older builds carried the minute they were made (about 29.9 million), so a
+          # version's number is always above theirs (the app's update notice compares it).
+          VERSION=$(sed -n 's/^version: *\([0-9]\{1,2\}\.[0-9]\{1,2\}\.[0-9]\{1,2\}\).*/\1/p' pubspec.yaml)
+          if [ -z "$VERSION" ]; then echo "pubspec.yaml: version must look like 1.0.0"; exit 1; fi
+          IFS=. read -r MAJOR MINOR PATCH <<< "$VERSION"
+          BUILD=$(( 40000000 + MAJOR * 10000 + MINOR * 100 + PATCH ))
+          echo "Version $VERSION, build number $BUILD"
+          flutter build apk --release --build-name=$VERSION --build-number=$BUILD --dart-define=APP_BUILD=$BUILD --dart-define=APP_VERSION=$VERSION $DEFINE
           cp build/app/outputs/flutter-apk/app-release.apk al-malab-flutter.apk
           ls -lh al-malab-flutter.apk
       - uses: actions/upload-artifact@v7

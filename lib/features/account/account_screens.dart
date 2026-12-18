@@ -451,6 +451,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
             ],
           ),
+          // The last thing on the page: deleting the account, away from everything else.
+          Padding(
+            padding: const EdgeInsets.only(top: 8, bottom: 12),
+            child: Center(
+              child: TextButton(
+                onPressed: () => context.push('/delete-account'),
+                child: T('حذف الحساب', color: c.danger, weight: FontWeight.w600),
+              ),
+            ),
+          ),
         ],
       ],
     );

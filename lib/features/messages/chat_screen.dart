@@ -24,6 +24,7 @@ import 'swipe_to_reply.dart';
 import '../../data/models.dart';
 import '../../data/repository.dart';
 import '../../ui/kit.dart';
+import '../../ui/link_text.dart';
 import '../../ui/bits.dart';
 import '../../ui/glass.dart';
 import '../../ui/image_editor.dart';
@@ -685,12 +686,27 @@ class ChatComposer extends StatelessWidget {
         ],
       );
     } else {
+      // Send (or the microphone) at the start (the right, in Arabic), the
+      // plus for attachments at the end, as the member asked.
       bar = Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          Builder(
-            builder: (source) => round(icon: PhBold.plus, label: st('messages.attach'), onTap: sending ? null : () => onAttach(source)),
-          ),
+          if (sending)
+            SizedBox.square(
+              dimension: 44,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: CircularProgressIndicator(strokeWidth: 2, color: c.accentText),
+              ),
+            )
+          else if (hasText)
+            // The arrow points the way the text runs (leftward in Arabic).
+            Transform.flip(
+              flipX: Directionality.of(context) == TextDirection.rtl,
+              child: round(icon: PhFill.paperPlaneRight, label: st('messages.send'), onTap: onSend, tint: c.accent, ink: c.accentInk),
+            )
+          else
+            round(icon: PhFill.microphone, label: st('messages.record'), onTap: onRecord, tint: c.accent, ink: c.accentInk),
           const SizedBox(width: 8),
           Expanded(
             // One line is exactly as tall as the round buttons beside it,
@@ -725,22 +741,9 @@ class ChatComposer extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          if (sending)
-            SizedBox.square(
-              dimension: 44,
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: CircularProgressIndicator(strokeWidth: 2, color: c.accentText),
-              ),
-            )
-          else if (hasText)
-            // The arrow points the way the text runs (leftward in Arabic).
-            Transform.flip(
-              flipX: Directionality.of(context) == TextDirection.rtl,
-              child: round(icon: PhFill.paperPlaneRight, label: st('messages.send'), onTap: onSend, tint: c.accent, ink: c.accentInk),
-            )
-          else
-            round(icon: PhFill.microphone, label: st('messages.record'), onTap: onRecord, tint: c.accent, ink: c.accentInk),
+          Builder(
+            builder: (source) => round(icon: PhBold.plus, label: st('messages.attach'), onTap: sending ? null : () => onAttach(source)),
+          ),
         ],
       );
     }
@@ -852,7 +855,7 @@ class ChatBubble extends StatelessWidget {
                     ),
             ),
           ),
-          if (m.body.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: T(m.body)),
+          if (m.body.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: LinkText(m.body)),
         ],
       );
     } else if (m.voicePath != null) {
@@ -866,7 +869,7 @@ class ChatBubble extends StatelessWidget {
           m.videoUrl != null
               ? VideoThumb(url: m.videoUrl!, poster: m.posterUrl, fresh: () => signedFile('message-videos', m.videoPath!))
               : _Label(icon: PhFill.videoCamera, text: st('messages.video')),
-          if (m.body.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: T(m.body)),
+          if (m.body.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: LinkText(m.body)),
         ],
       );
     } else if (m.hasLocation) {
@@ -902,7 +905,8 @@ class ChatBubble extends StatelessWidget {
         ],
       );
     } else {
-      content = SelectableText(
+      // Links in the text open where the member's phone opens them (link_text.dart).
+      content = LinkText(
         m.body,
         style: TextStyle(fontFamily: Fonts.text, fontSize: 15, color: c.ink, height: 1.45),
       );
