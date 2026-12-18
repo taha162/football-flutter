@@ -24,7 +24,7 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Newest Xcode on the runner
         run: |
           XCODE=$(ls -d /Applications/Xcode*.app | sort -V | tail -n 1)
@@ -56,7 +56,7 @@ jobs:
           (cd "$OUT" && zip -qry al-malab-flutter.ipa Payload)
           ls -lh "$OUT/al-malab-flutter.ipa"
           echo "IPA=$OUT/al-malab-flutter.ipa" >> "$GITHUB_ENV"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: al-malab-flutter-ipa
           path: ${{ env.IPA }}
