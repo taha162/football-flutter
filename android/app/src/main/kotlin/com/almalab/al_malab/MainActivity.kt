@@ -38,11 +38,15 @@ class MainActivity : FlutterActivity() {
           "token" -> token(result)
           // Whether notifications can reach this phone: the build has Firebase's
           // settings, and the member hasn't turned the app's notifications off.
-          "status" -> result.success(
-              mapOf(
-                  "configured" to (FirebaseApp.getApps(this).isNotEmpty() || FirebaseApp.initializeApp(this) != null),
-                  "allowed" to NotificationManagerCompat.from(this).areNotificationsEnabled(),
-              ))
+          // (Inside `apply`, a bare `this` is the channel: the activity is named.)
+          "status" -> {
+            val activity = this@MainActivity
+            result.success(
+                mapOf(
+                    "configured" to (FirebaseApp.getApps(activity).isNotEmpty() || FirebaseApp.initializeApp(activity) != null),
+                    "allowed" to NotificationManagerCompat.from(activity).areNotificationsEnabled(),
+                ))
+          }
           "initialHref" -> {
             result.success(intent?.getStringExtra("href") ?: sharedLink(intent))
             intent?.removeExtra("href")
