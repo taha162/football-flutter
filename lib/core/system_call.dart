@@ -74,6 +74,9 @@ abstract class SystemCalls {
   /// opened by that answer, before it knew of the call).
   Future<Set<String>> answered();
 
+  /// Whether the phone shows [id] ringing on its own screen right now.
+  Future<bool> isRinging(String id);
+
   /// Asks, ahead of any call and while the app is in front, what a call
   /// needs on Android: notifications and the full-screen ringing. Never
   /// during a call: a settings page opening then would put the app in the
@@ -189,6 +192,16 @@ class _CallKitCalls implements SystemCalls {
 
   @override
   Future<void> ended(String id) => _try(() => FlutterCallkitIncoming.endCall(id));
+
+  @override
+  Future<bool> isRinging(String id) async {
+    try {
+      final calls = await FlutterCallkitIncoming.activeCalls();
+      return calls.any((c) => c.id.toLowerCase() == id.toLowerCase() && !c.isAccepted);
+    } catch (_) {
+      return false;
+    }
+  }
 
   @override
   Future<Set<String>> answered() async {

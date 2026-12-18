@@ -111,6 +111,8 @@ class _FakeSystem implements SystemCalls {
   @override
   Future<Set<String>> answered() async => const {};
   @override
+  Future<bool> isRinging(String id) async => false;
+  @override
   Future<void> prepare() async => log.add('prepare');
 }
 

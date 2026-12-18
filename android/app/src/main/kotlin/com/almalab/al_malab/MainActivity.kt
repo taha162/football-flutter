@@ -6,9 +6,11 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
 import android.os.Build
+import android.telecom.CallAudioState
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import com.google.firebase.FirebaseApp
+import com.hiennv.flutter_callkit_incoming.CallkitConnection
 import com.google.firebase.messaging.FirebaseMessaging
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -41,6 +43,29 @@ class MainActivity : FlutterActivity() {
           }
           else -> result.notImplemented()
         }
+      }
+    }
+    // The call's sound: loudspeaker or earpiece. A call runs in Android's
+    // Telecom (the call plugin), which owns the route: it is asked through
+    // the call's connection, or a change made elsewhere is undone.
+    MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "malaab/audio").setMethodCallHandler { call, result ->
+      val id = call.argument<String>("id")
+      val speaker = call.argument<Boolean>("speaker") ?: false
+      if (call.method != "route" || id == null) {
+        result.notImplemented()
+        return@setMethodCallHandler
+      }
+      val connection = CallkitConnection.find(id) ?: CallkitConnection.find(id.lowercase()) ?: CallkitConnection.find(id.uppercase())
+      if (connection == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+        result.success(false)
+        return@setMethodCallHandler
+      }
+      try {
+        @Suppress("DEPRECATION")
+        connection.setAudioRoute(if (speaker) CallAudioState.ROUTE_SPEAKER else CallAudioState.ROUTE_WIRED_OR_EARPIECE)
+        result.success(true)
+      } catch (_: Exception) {
+        result.success(false)
       }
     }
     // A video picked to send: a still of its first half second (the video stays as it is).

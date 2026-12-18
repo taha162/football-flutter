@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/audio_focus.dart';
 import '../../core/calls.dart';
 import '../../core/errors.dart';
 import '../../core/format.dart';
@@ -148,6 +149,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     'location_off' || 'location_failed' => st('messages.locationFailed'),
     'mic_denied' => 'لم يُسمح باستخدام الميكروفون. فعّله من إعدادات هاتفك (الإعدادات ← الملعب ← الميكروفون) ثم حاول مجدداً.',
     'record_failed' => st('messages.recordFailed'),
+    'in_call' => 'لا يمكن تسجيل رسالة صوتية أثناء مكالمة. أنهِ المكالمة ثم سجّل.',
     'record_limit' => st('messages.recordLimit'),
     _ => errorText(code),
   };
@@ -221,6 +223,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   Future<void> _startRecording() async {
     FocusScope.of(context).unfocus();
+    // The microphone is the call's: recording would take it from the call (as on WhatsApp, not during a call).
+    if (callAudioActive.value) {
+      HapticFeedback.heavyImpact();
+      setState(() => _error = 'in_call');
+      return;
+    }
     setState(() => _error = null);
     final recorder = VoiceRecorder();
     try {
