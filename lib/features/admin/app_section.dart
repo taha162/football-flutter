@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:typed_data';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
@@ -5,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/app_update.dart' show buildOfVersion, versionOfBuild;
 import '../../core/errors.dart';
+import '../../core/format.dart' show formatListTime;
 import '../../core/upload.dart';
 import '../../data/models.dart';
 import '../../data/repository.dart' show dbCode, publicUrl;
@@ -18,10 +22,11 @@ import '../../ui/kit.dart';
 
 SupabaseClient get _db => Supabase.instance.client;
 
-/// The admins' section for what the app shows (the site's /admin/app, …0058):
-/// the home banners (2:1, up to ten: add, link, show or hide, order,
-/// delete) and the new-version notice. The database checks the admin role
-/// on every call; storage lets only admins write the pictures.
+/// The admins' section for what the app shows (the site's /admin/app, …0058,
+/// …0062): a notification to everyone, the home banners (2:1, up to ten:
+/// add, link, show or hide, order, delete) and the new-version notice. The
+/// database checks the admin role on every call; storage lets only admins
+/// write the pictures.
 class AdminAppSection extends StatefulWidget {
   const AdminAppSection({super.key, required this.say});
 
@@ -39,6 +44,12 @@ class _AdminAppSectionState extends State<AdminAppSection> {
   final _android = TextEditingController(), _ios = TextEditingController();
   bool _updateActive = false;
 
+  // A notification to everyone (…0062): its title, text, picture and link, and the last ones sent.
+  final _bTitle = TextEditingController(), _bBody = TextEditingController(), _bLink = TextEditingController();
+  Uint8List? _bPicture;
+  List<Map<String, dynamic>>? _sent;
+  bool _sentMissing = false;
+
   @override
   void initState() {
     super.initState();
@@ -47,13 +58,14 @@ class _AdminAppSectionState extends State<AdminAppSection> {
 
   @override
   void dispose() {
-    for (final c in [_link, _build, _title, _body, _android, _ios]) {
+    for (final c in [_link, _build, _title, _body, _android, _ios, _bTitle, _bBody, _bLink]) {
       c.dispose();
     }
     super.dispose();
   }
 
   Future<void> _load() async {
+    unawaited(_loadSent());
     try {
       final rows = await _db.from('home_banners').select('id, image_path, link, is_active').order('position').order('created_at');
       final update = await _db.from('platform_settings').select('value').eq('key', 'app.update').maybeSingle();
@@ -75,6 +87,77 @@ class _AdminAppSectionState extends State<AdminAppSection> {
     } catch (_) {
       if (mounted) setState(() => _missing = true);
     }
+  }
+
+  Future<void> _loadSent() async {
+    try {
+      final rows = await _db.from('broadcasts').select('id, title, body, image_path, recipients, created_at').order('created_at', ascending: false).limit(5);
+      if (!mounted) return;
+      setState(() {
+        _sent = List<Map<String, dynamic>>.from(rows);
+        _sentMissing = false;
+      });
+    } catch (_) {
+      // Before …0062 the table is missing.
+      if (mounted) setState(() => _sentMissing = true);
+    }
+  }
+
+  /// The notification's picture: from the phone, cropped to 2:1.
+  Future<void> _pickBroadcastPicture() async {
+    final picked = await pickPicture(ImageSource.gallery, max: 2400);
+    if (picked == null || !mounted) return;
+    final cropped = await editPicture(context, picked, ratio: 2, action: 'استخدام الصورة');
+    if (cropped == null || !mounted) return;
+    final bytes = await cropped.readAsBytes();
+    if (mounted) setState(() => _bPicture = bytes);
+  }
+
+  /// To every active member, once the admin confirms: it can't be taken back.
+  Future<void> _sendBroadcast() async {
+    FocusScope.of(context).unfocus();
+    final title = _bTitle.text.trim(), body = _bBody.text.trim(), link = _bLink.text.trim();
+    if (title.isEmpty || body.isEmpty) {
+      showToast(context, 'اكتب العنوان والنص.', tone: Tone.danger);
+      return;
+    }
+    final ok = await confirmDialog(
+      context,
+      title: 'إرسال إلى كل الأعضاء؟',
+      body: 'يصل الإشعار إلى كل الأعضاء في الجرس وعلى هواتفهم، ولا يمكن سحبه بعد الإرسال.',
+      confirm: 'إرسال',
+    );
+    if (!ok || !mounted) return;
+    final picture = _bPicture;
+    var count = 0;
+    await _do(() async {
+      String? path;
+      if (picture != null) {
+        path = '${DateTime.now().millisecondsSinceEpoch}-${picture.length}.jpg';
+        await _db.storage
+            .from('broadcasts')
+            .uploadBinary(
+              path,
+              picture,
+              fileOptions: const FileOptions(contentType: 'image/jpeg', cacheControl: '31536000'),
+            );
+      }
+      try {
+        final sent = await _db.rpc(
+          'admin_send_broadcast',
+          params: {'p_title': title, 'p_body': body, 'p_image_path': ?path, if (link.isNotEmpty) 'p_link': link},
+        );
+        count = (sent as num?)?.toInt() ?? 0;
+      } catch (_) {
+        if (path != null) await _db.storage.from('broadcasts').remove([path]);
+        rethrow;
+      }
+      _bTitle.clear();
+      _bBody.clear();
+      _bLink.clear();
+      if (mounted) setState(() => _bPicture = null);
+    }, 'أُرسل الإشعار.');
+    if (count > 0 && mounted) showToast(context, 'وصل الإشعار إلى $count عضو.', tone: Tone.success);
   }
 
   Future<void> _do(Future<void> Function() run, String done) async {
@@ -177,9 +260,63 @@ class _AdminAppSectionState extends State<AdminAppSection> {
     if (_missing) return const Notice('شغّل تحديث قاعدة البيانات 0058 لتظهر هذه الإعدادات.', tone: Tone.info);
     final list = _banners;
     if (list == null) return const Skeleton(height: 220, radius: 22);
+    final sent = _sent;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Section(
+          title: 'إشعار للجميع',
+          children: [
+            if (_sentMissing)
+              const Notice('شغّل تحديث قاعدة البيانات 0062 لإرسال إشعار للجميع.', tone: Tone.info)
+            else ...[
+              T('يصل إلى كل الأعضاء في الجرس وعلى هواتفهم، بعنوانك ونصك وصورتك.', muted: true, size: 13),
+              Panel(
+                children: [
+                  Field(label: 'العنوان', controller: _bTitle, maxLength: 80),
+                  Field(label: 'النص', controller: _bBody, lines: 4, maxLength: 500, keyboardType: TextInputType.multiline),
+                  Field(label: 'رابط عند الضغط (اختياري)', controller: _bLink, ltr: true, placeholder: '/tournaments · https://…'),
+                  if (_bPicture != null)
+                    ClipRSuperellipse(
+                      borderRadius: BorderRadius.circular(16),
+                      child: AspectRatio(aspectRatio: 2, child: Image.memory(_bPicture!, fit: BoxFit.cover)),
+                    ),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      SmallButton(icon: PhBold.image, label: _bPicture == null ? 'إضافة صورة' : 'تغيير الصورة', onTap: _busy ? null : _pickBroadcastPicture),
+                      if (_bPicture != null)
+                        SmallButton(
+                          icon: PhBold.trash,
+                          label: 'بلا صورة',
+                          tone: ButtonTone.danger,
+                          onTap: _busy ? null : () => setState(() => _bPicture = null),
+                        ),
+                    ],
+                  ),
+                  PrimaryButton(label: 'إرسال الإشعار', busy: _busy, onPressed: _busy ? null : _sendBroadcast),
+                ],
+              ),
+              if (sent != null && sent.isNotEmpty)
+                Panel(
+                  children: [
+                    T('آخر ما أُرسل', weight: FontWeight.w700),
+                    for (final b in sent)
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          T('${b['title']}', weight: FontWeight.w600, maxLines: 1),
+                          T('${b['body']}', muted: true, size: 13, maxLines: 2),
+                          T('${formatListTime('${b['created_at']}')} · وصل إلى ${b['recipients']} عضو', size: 12, muted: true),
+                        ],
+                      ),
+                  ],
+                ),
+            ],
+          ],
+        ),
+        const SizedBox(height: 22),
         Section(
           title: 'إعلانات الصفحة الرئيسية',
           children: [

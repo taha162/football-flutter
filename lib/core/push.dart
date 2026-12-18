@@ -101,15 +101,27 @@ Future<void> unregisterPush() async {
   } catch (_) {}
 }
 
+/// A call the site's push rings while the app is on the screen (Android): the
+/// app rings it itself (the call engine listens here).
+void Function(String callId)? onPushedCall;
+
 /// Opens the page of a tapped notification: the one that started the app,
-/// and every one tapped while it runs.
-void listenToPushTaps(void Function(String route) open) {
+/// and every one tapped while it runs. A web address (the admins' link on a
+/// notification to everyone) goes to [openWeb].
+void listenToPushTaps(void Function(String route) open, {void Function(Uri link)? openWeb}) {
   if (!_supported) return;
+  void handle(String href) {
+    final web = href.startsWith('https://') ? Uri.tryParse(href) : null;
+    if (web != null && openWeb != null) return openWeb(web);
+    open(screenFor(href));
+  }
+
   _channel.setMethodCallHandler((call) async {
-    if (call.method == 'tap' && call.arguments is String) open(screenFor(call.arguments as String));
+    if (call.method == 'tap' && call.arguments is String) handle(call.arguments as String);
+    if (call.method == 'call' && call.arguments is String) onPushedCall?.call(call.arguments as String);
     if (call.method == 'voipToken' && call.arguments is String) await _registerVoip(call.arguments as String);
   });
   _channel.invokeMethod<String>('initialHref').then((href) {
-    if (href != null && href.isNotEmpty) open(screenFor(href));
+    if (href != null && href.isNotEmpty) handle(href);
   }, onError: (_) {});
 }

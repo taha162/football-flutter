@@ -2,12 +2,15 @@ import 'dart:async';
 
 import '../../core/chat_types.dart';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/format.dart';
+import '../../data/repository.dart' show publicUrl;
+import '../../ui/link_text.dart' show openLink;
 import '../../core/links.dart';
 import '../../core/session.dart';
 import '../../core/unread.dart';
@@ -36,6 +39,7 @@ class NotificationRow {
 
 /// The kind of news, by its icon.
 IconData notificationIcon(String type) {
+  if (type == 'broadcast') return PhFill.megaphone;
   if (type.startsWith('friend')) return PhFill.userPlus;
   if (type.startsWith('booking')) return PhFill.calendarCheck;
   if (type.startsWith('challenge')) return PhFill.sword;
@@ -143,7 +147,13 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   }
 
   void _open(NotificationRow r) {
-    final route = screenFor(notificationHref(r.type, r.payload));
+    final href = notificationHref(r.type, r.payload);
+    // The admins' web address: opened as any link (the app's own screen for the site's pages).
+    if (href.startsWith('https://')) {
+      unawaited(openLink(context, Uri.parse(href)));
+      return;
+    }
+    final route = screenFor(href);
     if (route == '/notifications') return;
     if (screenBuilt(route)) {
       context.push(route);
@@ -241,7 +251,10 @@ class _Item extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final unread = !row.read;
-    final text = notificationText(row.type, row.payload);
+    final broadcast = row.type == 'broadcast';
+    String part(String k) => row.payload[k] is String ? row.payload[k] as String : '';
+    final text = broadcast ? '${part('title')}: ${part('body')}' : notificationText(row.type, row.payload);
+    final image = broadcast ? publicUrl('broadcasts', part('image').isEmpty ? null : part('image')) : null;
     return Tap(
       onTap: onTap,
       depth: 0.98,
@@ -270,7 +283,28 @@ class _Item extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  T(text, weight: unread ? FontWeight.w600 : FontWeight.w400),
+                  if (broadcast) ...[
+                    // The admins' own title and text.
+                    T(part('title'), weight: FontWeight.w700),
+                    const SizedBox(height: 2),
+                    T(part('body'), color: c.muted),
+                  ] else
+                    T(text, weight: unread ? FontWeight.w600 : FontWeight.w400),
+                  if (image != null) ...[
+                    const SizedBox(height: 10),
+                    ClipRSuperellipse(
+                      borderRadius: BorderRadius.circular(14),
+                      child: AspectRatio(
+                        aspectRatio: 2,
+                        child: CachedNetworkImage(
+                          imageUrl: image,
+                          fit: BoxFit.cover,
+                          memCacheWidth: 900,
+                          errorWidget: (_, _, _) => ColoredBox(color: c.surface2),
+                        ),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 4),
                   T(formatListTime(row.createdAt), size: 12, color: c.faint),
                 ],

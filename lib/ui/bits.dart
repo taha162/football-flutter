@@ -11,26 +11,77 @@ import 'glass.dart';
 import 'icons.dart';
 import 'kit.dart';
 
-/// Directions to a point in the phone's maps app (the browser as a fallback).
-Future<void> openDirections(double lat, double lng) async {
-  final web = Uri.parse('https://www.google.com/maps/dir/?api=1&destination=$lat,$lng');
-  Uri app = web;
-  if (!kIsWeb && Platform.isIOS) app = Uri.parse('maps:0,0?daddr=$lat,$lng');
-  if (!kIsWeb && Platform.isAndroid) app = Uri.parse('google.navigation:q=$lat,$lng');
-  try {
-    if (await launchUrl(app, mode: LaunchMode.externalApplication)) return;
-  } catch (_) {}
-  await launchUrl(web, mode: LaunchMode.externalApplication);
+/// A maps app that can show a place, or the way to it.
+class MapApp {
+  const MapApp(this.label, this.icon, this.uri);
+
+  final String label;
+  final IconData icon;
+  final Uri uri;
 }
 
-/// A place shown in the phone's maps app with a pin and its name (Apple Maps
-/// on iPhone, the maps app on Android), or Google Maps on the web.
-Future<void> openInMaps(double lat, double lng, {String? name}) async {
+/// The maps apps offered on iPhone for a point: Apple Maps, Google Maps (its
+/// app when the phone has it, else its site), and Waze when the phone has
+/// it. [directions]: the way there, else the place with its name.
+List<MapApp> mapAppsFor(double lat, double lng, {String? name, required bool directions, bool hasGoogle = false, bool hasWaze = false}) {
+  final at = '$lat,$lng';
+  final label = (name ?? '').trim();
+  return [
+    MapApp(
+      'خرائط Apple',
+      PhFill.mapTrifold,
+      directions ? Uri.parse('maps://?daddr=$at&dirflg=d') : Uri.parse('maps://?ll=$at&q=${Uri.encodeQueryComponent(label.isEmpty ? at : label)}'),
+    ),
+    MapApp(
+      'خرائط Google',
+      PhFill.mapPin,
+      hasGoogle
+          ? Uri.parse(directions ? 'comgooglemaps://?daddr=$at&directionsmode=driving' : 'comgooglemaps://?q=$at&center=$at&zoom=16')
+          : Uri.parse(directions ? 'https://www.google.com/maps/dir/?api=1&destination=$at' : 'https://www.google.com/maps/search/?api=1&query=$at'),
+    ),
+    if (hasWaze) MapApp('Waze', PhFill.navigationArrow, Uri.parse(directions ? 'waze://?ll=$at&navigate=yes' : 'waze://?ll=$at')),
+  ];
+}
+
+/// Directions to a point: on iPhone the member picks the maps app (Apple
+/// Maps, Google Maps, Waze); on Android the phone's maps app (the browser as
+/// a fallback).
+Future<void> openDirections(BuildContext context, double lat, double lng) => _openMap(context, lat, lng, directions: true);
+
+/// A place with a pin and its name: on iPhone in the maps app the member
+/// picks; on Android in the phone's maps app; Google Maps on the web.
+Future<void> openInMaps(BuildContext context, double lat, double lng, {String? name}) => _openMap(context, lat, lng, name: name, directions: false);
+
+Future<void> _openMap(BuildContext context, double lat, double lng, {String? name, required bool directions}) async {
+  final web = Uri.parse(
+    directions ? 'https://www.google.com/maps/dir/?api=1&destination=$lat,$lng' : 'https://www.google.com/maps/search/?api=1&query=$lat,$lng',
+  );
+  if (!kIsWeb && Platform.isIOS) {
+    // Which of the maps apps the phone has (Info.plist lists their schemes).
+    final [hasGoogle, hasWaze] = await Future.wait([
+      for (final s in ['comgooglemaps://', 'waze://']) canLaunchUrl(Uri.parse(s)).catchError((_) => false),
+    ]);
+    if (!context.mounted) return;
+    final apps = mapAppsFor(lat, lng, name: name, directions: directions, hasGoogle: hasGoogle, hasWaze: hasWaze);
+    final pick = await showSheet<MapApp>(
+      context,
+      title: directions ? 'الطريق إلى المكان' : 'افتح الموقع في',
+      builder: (sheet) => Column(
+        children: [for (final a in apps) SheetOption(icon: a.icon, label: a.label, onTap: () => Navigator.pop(sheet, a))],
+      ),
+    );
+    if (pick == null) return;
+    try {
+      if (await launchUrl(pick.uri, mode: LaunchMode.externalApplication)) return;
+    } catch (_) {}
+    await launchUrl(web, mode: LaunchMode.externalApplication);
+    return;
+  }
   final label = Uri.encodeComponent(name ?? '');
-  final web = Uri.parse('https://www.google.com/maps/search/?api=1&query=$lat,$lng');
   Uri app = web;
-  if (!kIsWeb && Platform.isIOS) app = Uri.parse('maps://?ll=$lat,$lng&q=${label.isEmpty ? '$lat,$lng' : label}');
-  if (!kIsWeb && Platform.isAndroid) app = Uri.parse('geo:$lat,$lng?q=$lat,$lng${label.isEmpty ? '' : '($label)'}');
+  if (!kIsWeb && Platform.isAndroid) {
+    app = directions ? Uri.parse('google.navigation:q=$lat,$lng') : Uri.parse('geo:$lat,$lng?q=$lat,$lng${label.isEmpty ? '' : '($label)'}');
+  }
   try {
     if (await launchUrl(app, mode: LaunchMode.externalApplication)) return;
   } catch (_) {}

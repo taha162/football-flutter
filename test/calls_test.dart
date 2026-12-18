@@ -93,6 +93,11 @@ void main() {
 }
 
 class _FakeSystem implements SystemCalls {
+  _FakeSystem({this.ringing = const {}, this.canAccept = false});
+
+  /// Calls the phone's own screen rings, and whether it can answer them for the app (Android).
+  final Set<String> ringing;
+  final bool canAccept;
   final _c = StreamController<SystemCallAction>.broadcast();
   final log = <String>[];
   void send(SystemCallAction a) => _c.add(a);
@@ -111,7 +116,25 @@ class _FakeSystem implements SystemCalls {
   @override
   Future<Set<String>> answered() async => const {};
   @override
-  Future<bool> isRinging(String id) async => false;
+  Future<bool> isRinging(String id) async => ringing.contains(id);
+  @override
+  Future<bool> isKnown(String id) async => ringing.contains(id);
+  @override
+  Future<bool> acceptRinging(String id) async {
+    if (!canAccept || !ringing.contains(id)) return false;
+    log.add('accept $id');
+    return true;
+  }
+
+  @override
+  Future<void> keepAlive(String id) async => log.add('keep $id');
+
+  @override
+  Future<bool> route(String id, {required bool speaker}) async {
+    log.add('route $id ${speaker ? 'speaker' : 'earpiece'}');
+    return true;
+  }
+
   @override
   Future<void> prepare() async => log.add('prepare');
 }
@@ -148,6 +171,61 @@ void systemCallTests() {
     await Future<void>.delayed(Duration.zero);
     expect(engine.phase, CallPhase.idle);
     expect(system.log, isEmpty);
+    engine.dispose();
+  });
+
+  const call = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
+
+  test("answered in the app while the phone's screen rings it (Android): the phone's call is answered, not ended", () async {
+    final system = _FakeSystem(ringing: {call}, canAccept: true);
+    final engine = CallEngine(system: system)
+      ..debugServerEnds = []
+      ..debugSystemId = call;
+    await engine.debugTakeOverSystemCall(call);
+    expect(system.log, ['accept $call']);
+    // The phone's answer comes back as an event: the call isn't answered twice or ended.
+    system.send(const SystemAccept(call));
+    await Future<void>.delayed(Duration.zero);
+    expect(engine.debugServerEnds, isEmpty);
+    // The sound goes through that same call.
+    engine.toggleSpeaker();
+    await Future<void>.delayed(Duration.zero);
+    expect(system.log.last, 'route $call speaker');
+    engine.dispose();
+  });
+
+  test("where the phone can't answer for the app (iPhone), its ringing screen goes away without refusing the call", () async {
+    final system = _FakeSystem(ringing: {call});
+    final engine = CallEngine(system: system)
+      ..debugServerEnds = []
+      ..debugSystemId = call;
+    await engine.debugTakeOverSystemCall(call);
+    expect(system.log.first, 'ended $call');
+    expect(system.log.last, startsWith('ongoing '));
+    expect(system.log.last, isNot('ongoing $call'));
+    // The plugin reports the app's own ending of an unanswered call as a
+    // refusal: it is not passed on to the site (that ended the call as it was answered).
+    system.send(const SystemDecline(call));
+    system.send(const SystemEnd(call));
+    await Future<void>.delayed(Duration.zero);
+    expect(engine.debugServerEnds, isEmpty);
+    engine.dispose();
+  });
+
+  test('answered in the app with nothing ringing on the phone: the phone shows the call from now on', () async {
+    final system = _FakeSystem();
+    final engine = CallEngine(system: system)..debugSystemId = call;
+    await engine.debugTakeOverSystemCall(call);
+    expect(system.log, ['ongoing $call']);
+    engine.dispose();
+  });
+
+  test("a refusal on the phone's screen before the app follows the call still reaches the site", () async {
+    final system = _FakeSystem();
+    final engine = CallEngine(system: system)..debugServerEnds = [];
+    system.send(const SystemDecline(call));
+    await Future<void>.delayed(Duration.zero);
+    expect(engine.debugServerEnds, ['$call decline']);
     engine.dispose();
   });
 

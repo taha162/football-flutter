@@ -80,6 +80,7 @@ abstract final class PhFill {
   static const lightning = IconData(0xe2de, fontFamily: 'PhosphorFill');
   static const lock = IconData(0xe2fa, fontFamily: 'PhosphorFill');
   static const mapPin = IconData(0xe316, fontFamily: 'PhosphorFill');
+  static const mapTrifold = IconData(0xe31a, fontFamily: 'PhosphorFill');
   static const mapPinArea = IconData(0xee3a, fontFamily: 'PhosphorFill');
   static const megaphone = IconData(0xe324, fontFamily: 'PhosphorFill');
   static const microphone = IconData(0xe326, fontFamily: 'PhosphorFill');

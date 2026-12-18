@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -246,7 +247,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     } else if (status != null && !status.allowed) {
       message = 'الإشعارات مغلقة لهذا التطبيق. افتح إعدادات الهاتف ← التطبيقات ← الملعب ← الإشعارات، وفعّلها ثم جرّب مرة أخرى.';
     } else if (!await registerForPush()) {
-      message = 'تعذّر تسجيل هذا الهاتف للإشعارات. تأكد من الاتصال ثم جرّب مرة أخرى.';
+      // An iPhone install without Apple's notification capability (installed
+      // with a certificate, without the app's Apple developer account) has no
+      // notifications with the app closed: Apple gives it none.
+      message = defaultTargetPlatform == TargetPlatform.iOS
+          ? 'على الآيفون تصلك الإشعارات وأنت داخل التطبيق. إشعارات الآيفون والتطبيق مغلق تحتاج نسخة موقّعة بحساب Apple للمطوّرين.'
+          : 'تعذّر تسجيل هذا الهاتف للإشعارات. تأكد من الاتصال ثم جرّب مرة أخرى.';
+      if (defaultTargetPlatform == TargetPlatform.iOS) tone = Tone.info;
     } else {
       try {
         await Supabase.instance.client.rpc('send_test_notification');

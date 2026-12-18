@@ -2,8 +2,10 @@ import AVFoundation
 import CallKit
 import Flutter
 import PushKit
+import Security
 import UIKit
 import UserNotifications
+import WidgetKit
 import flutter_callkit_incoming
 
 @main
@@ -119,6 +121,9 @@ import flutter_callkit_incoming
     }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "MalaabVideo") {
       MalaabVideo.register(with: registrar)
+    }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "MalaabWidget") {
+      MalaabWidget.register(with: registrar)
     }
   }
 }
@@ -321,4 +326,163 @@ final class MalaabAlert: NSObject, FlutterPlugin {
     while let presented = top?.presentedViewController, !presented.isBeingDismissed { top = presented }
     return top
   }
+}
+
+/// The home-screen widget's next match (the channel «malaab/widget»), left
+/// where the widget can read it on this install (see WidgetStore), then the
+/// widget redrawn.
+final class MalaabWidget: NSObject, FlutterPlugin {
+  static func register(with registrar: FlutterPluginRegistrar) {
+    let channel = FlutterMethodChannel(name: "malaab/widget", binaryMessenger: registrar.messenger())
+    registrar.addMethodCallDelegate(MalaabWidget(), channel: channel)
+  }
+
+  func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    guard call.method == "save", let raw = call.arguments as? [String: Any] else {
+      result(FlutterMethodNotImplemented)
+      return
+    }
+    var values = [String: String]()
+    for (key, value) in raw {
+      if let text = value as? String { values[key] = text }
+    }
+    DispatchQueue.global(qos: .utility).async {
+      let saved = WidgetStore.save(values)
+      DispatchQueue.main.async {
+        WidgetCenter.shared.reloadAllTimelines()
+        result(saved)
+      }
+    }
+  }
+}
+
+/// Where the app leaves the widget its next match, and the widget reads it.
+/// The App Group, when the install grants it (Xcode, AltStore). An install
+/// re-signed with a certificate (ESign, Scarlet) grants no App Group, and
+/// UserDefaults(suiteName:) then quietly keeps what is written to the app
+/// alone: the widget stayed empty. Such an install does share the
+/// certificate team's keychain between the app and its widget, so the match
+/// is left there too.
+enum WidgetStore {
+  static let appGroup = "group.com.almalab.flutter"
+  private static let service = "com.almalab.widget"
+  private static let account = "next_match"
+
+  /// The install's provisioning profile (embedded.mobileprovision: a signed
+  /// wrapper around a property list), or nil (the simulator, the App Store).
+  private static func provision() -> [String: Any]? {
+    guard let url = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"),
+      let data = try? Foundation.Data(contentsOf: url),
+      let start = data.range(of: Foundation.Data("<?xml".utf8)),
+      let end = data.range(of: Foundation.Data("</plist>".utf8), in: start.lowerBound..<data.endIndex)
+    else { return nil }
+    let plist = data.subdata(in: start.lowerBound..<end.upperBound)
+    return (try? PropertyListSerialization.propertyList(from: plist, options: [], format: nil)) as? [String: Any]
+  }
+
+  /// The App Groups this install really has: the app's own, and any its
+  /// profile grants under another name (re-signing tools rename them).
+  static func groups() -> [String] {
+    var names = [appGroup]
+    if let entitlements = provision()?["Entitlements"] as? [String: Any],
+      let granted = entitlements["com.apple.security.application-groups"] as? [String]
+    {
+      names += granted.filter { !$0.contains("*") && $0 != appGroup }
+    }
+    return names.filter { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: $0) != nil }
+  }
+
+  /// The certificate's team: from the profile, or from the keychain, whose
+  /// default group for this app starts with it.
+  private static func team() -> String? {
+    if let profile = provision() {
+      if let id = (profile["TeamIdentifier"] as? [String])?.first, !id.isEmpty { return id }
+      if let id = (profile["ApplicationIdentifierPrefix"] as? [String])?.first, !id.isEmpty { return id }
+    }
+    let probe: [String: Any] = [
+      kSecClass as String: kSecClassGenericPassword,
+      kSecAttrService as String: "com.almalab.team",
+      kSecAttrAccount as String: "probe",
+    ]
+    var found: CFTypeRef?
+    var read = probe
+    read[kSecReturnAttributes as String] = true
+    var status = SecItemCopyMatching(read as CFDictionary, &found)
+    if status == errSecItemNotFound {
+      var add = probe
+      add[kSecValueData as String] = Foundation.Data()
+      add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
+      SecItemAdd(add as CFDictionary, nil)
+      status = SecItemCopyMatching(read as CFDictionary, &found)
+    }
+    guard status == errSecSuccess, let attributes = found as? [String: Any],
+      let group = attributes[kSecAttrAccessGroup as String] as? String,
+      let prefix = group.split(separator: ".").first
+    else { return nil }
+    return String(prefix)
+  }
+
+  /// The keychain group the app and the widget share: the team's (a
+  /// certificate's profile grants the team's whole keychain, "TEAM.*").
+  private static func keychainGroup() -> String? {
+    team().map { "\($0).com.almalab.shared" }
+  }
+
+  private static func query(_ group: String) -> [String: Any] {
+    [
+      kSecClass as String: kSecClassGenericPassword,
+      kSecAttrService as String: service,
+      kSecAttrAccount as String: account,
+      kSecAttrAccessGroup as String: group,
+    ]
+  }
+
+  /// The app: the match ([values], empty for none) in every place the
+  /// widget may read. True when at least one place took it.
+  @discardableResult
+  static func save(_ values: [String: String]) -> Bool {
+    var saved = false
+    for group in groups() {
+      guard let defaults = UserDefaults(suiteName: group) else { continue }
+      for key in keys {
+        if let value = values[key] { defaults.set(value, forKey: key) } else { defaults.removeObject(forKey: key) }
+      }
+      saved = true
+    }
+    if let group = keychainGroup(), let data = try? JSONSerialization.data(withJSONObject: values) {
+      let item = query(group)
+      let change: [String: Any] = [
+        kSecValueData as String: data,
+        kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlock,
+      ]
+      var status = SecItemUpdate(item as CFDictionary, change as CFDictionary)
+      if status == errSecItemNotFound {
+        let added = item.merging(change) { _, new in new }
+        status = SecItemAdd(added as CFDictionary, nil)
+      }
+      if status == errSecSuccess { saved = true }
+    }
+    return saved
+  }
+
+  /// The widget: what the app last left, from the App Group, else the keychain.
+  static func load() -> [String: String]? {
+    for group in groups() {
+      guard let defaults = UserDefaults(suiteName: group), defaults.string(forKey: "match_id") != nil else { continue }
+      var values = [String: String]()
+      for key in keys { if let v = defaults.string(forKey: key) { values[key] = v } }
+      return values
+    }
+    guard let group = keychainGroup() else { return nil }
+    var read = query(group)
+    read[kSecReturnData as String] = true
+    read[kSecMatchLimit as String] = kSecMatchLimitOne
+    var found: CFTypeRef?
+    guard SecItemCopyMatching(read as CFDictionary, &found) == errSecSuccess, let data = found as? Foundation.Data else { return nil }
+    return (try? JSONSerialization.jsonObject(with: data)) as? [String: String]
+  }
+
+  static let keys = [
+    "match_id", "match_title", "match_date", "match_time", "match_place", "match_players", "match_starts", "match_ends",
+  ]
 }

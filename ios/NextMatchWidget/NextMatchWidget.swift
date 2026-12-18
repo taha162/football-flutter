@@ -1,14 +1,15 @@
 //  The home-screen and lock-screen widget: the member's next match, written
-//  by the app (lib/core/home_widget_sync.dart) into the shared App Group.
+//  by the app (lib/core/home_widget_sync.dart) into the shared App Group, or
+//  the team's shared keychain where the install has no App Group (see
+//  WidgetStore below, the same as in the app's AppDelegate.swift).
 //  A tap opens that match. On iOS 26 the system draws it as Liquid Glass in
 //  the clear and tinted home-screen styles; the parts marked accentable keep
 //  their emphasis there. The extension needs iOS 16 (lock-screen widgets);
 //  the app itself still runs on iOS 15.
 
+import Security
 import SwiftUI
 import WidgetKit
-
-private let appGroup = "group.com.almalab.flutter"
 
 private let lime = Color(red: 184.0 / 255, green: 242.0 / 255, blue: 63.0 / 255)
 private let pitch = Color(red: 47.0 / 255, green: 138.0 / 255, blue: 76.0 / 255)
@@ -33,20 +34,20 @@ struct NextMatch {
   }
 
   /// What the app last wrote, or nothing (signed out, no match, or an
-  /// install where the App Group isn't granted).
+  /// install where neither the App Group nor the keychain is shared).
   static func stored() -> NextMatch? {
-    guard let data = UserDefaults(suiteName: appGroup),
-      let id = data.string(forKey: "match_id"), !id.isEmpty,
-      let starts = data.string(forKey: "match_starts").flatMap(Double.init),
-      let ends = data.string(forKey: "match_ends").flatMap(Double.init)
+    guard let data = WidgetStore.load(),
+      let id = data["match_id"], !id.isEmpty,
+      let starts = data["match_starts"].flatMap(Double.init),
+      let ends = data["match_ends"].flatMap(Double.init)
     else { return nil }
     return NextMatch(
       id: id,
-      title: data.string(forKey: "match_title") ?? "مباراة",
-      date: data.string(forKey: "match_date") ?? "",
-      time: data.string(forKey: "match_time") ?? "",
-      place: data.string(forKey: "match_place") ?? "",
-      players: data.string(forKey: "match_players") ?? "",
+      title: data["match_title"] ?? "مباراة",
+      date: data["match_date"] ?? "",
+      time: data["match_time"] ?? "",
+      place: data["match_place"] ?? "",
+      players: data["match_players"] ?? "",
       starts: Date(timeIntervalSince1970: starts / 1000),
       ends: Date(timeIntervalSince1970: ends / 1000))
   }
@@ -323,4 +324,135 @@ struct NextMatchWidgetBundle: WidgetBundle {
   var body: some Widget {
     NextMatchWidget()
   }
+}
+
+/// Where the app leaves the widget its next match, and the widget reads it.
+/// The App Group, when the install grants it (Xcode, AltStore). An install
+/// re-signed with a certificate (ESign, Scarlet) grants no App Group, and
+/// UserDefaults(suiteName:) then quietly keeps what is written to the app
+/// alone: the widget stayed empty. Such an install does share the
+/// certificate team's keychain between the app and its widget, so the match
+/// is left there too.
+enum WidgetStore {
+  static let appGroup = "group.com.almalab.flutter"
+  private static let service = "com.almalab.widget"
+  private static let account = "next_match"
+
+  /// The install's provisioning profile (embedded.mobileprovision: a signed
+  /// wrapper around a property list), or nil (the simulator, the App Store).
+  private static func provision() -> [String: Any]? {
+    guard let url = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"),
+      let data = try? Data(contentsOf: url),
+      let start = data.range(of: Data("<?xml".utf8)),
+      let end = data.range(of: Data("</plist>".utf8), in: start.lowerBound..<data.endIndex)
+    else { return nil }
+    let plist = data.subdata(in: start.lowerBound..<end.upperBound)
+    return (try? PropertyListSerialization.propertyList(from: plist, options: [], format: nil)) as? [String: Any]
+  }
+
+  /// The App Groups this install really has: the app's own, and any its
+  /// profile grants under another name (re-signing tools rename them).
+  static func groups() -> [String] {
+    var names = [appGroup]
+    if let entitlements = provision()?["Entitlements"] as? [String: Any],
+      let granted = entitlements["com.apple.security.application-groups"] as? [String]
+    {
+      names += granted.filter { !$0.contains("*") && $0 != appGroup }
+    }
+    return names.filter { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: $0) != nil }
+  }
+
+  /// The certificate's team: from the profile, or from the keychain, whose
+  /// default group for this app starts with it.
+  private static func team() -> String? {
+    if let profile = provision() {
+      if let id = (profile["TeamIdentifier"] as? [String])?.first, !id.isEmpty { return id }
+      if let id = (profile["ApplicationIdentifierPrefix"] as? [String])?.first, !id.isEmpty { return id }
+    }
+    let probe: [String: Any] = [
+      kSecClass as String: kSecClassGenericPassword,
+      kSecAttrService as String: "com.almalab.team",
+      kSecAttrAccount as String: "probe",
+    ]
+    var found: CFTypeRef?
+    var read = probe
+    read[kSecReturnAttributes as String] = true
+    var status = SecItemCopyMatching(read as CFDictionary, &found)
+    if status == errSecItemNotFound {
+      var add = probe
+      add[kSecValueData as String] = Data()
+      add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
+      SecItemAdd(add as CFDictionary, nil)
+      status = SecItemCopyMatching(read as CFDictionary, &found)
+    }
+    guard status == errSecSuccess, let attributes = found as? [String: Any],
+      let group = attributes[kSecAttrAccessGroup as String] as? String,
+      let prefix = group.split(separator: ".").first
+    else { return nil }
+    return String(prefix)
+  }
+
+  /// The keychain group the app and the widget share: the team's (a
+  /// certificate's profile grants the team's whole keychain, "TEAM.*").
+  private static func keychainGroup() -> String? {
+    team().map { "\($0).com.almalab.shared" }
+  }
+
+  private static func query(_ group: String) -> [String: Any] {
+    [
+      kSecClass as String: kSecClassGenericPassword,
+      kSecAttrService as String: service,
+      kSecAttrAccount as String: account,
+      kSecAttrAccessGroup as String: group,
+    ]
+  }
+
+  /// The app: the match ([values], empty for none) in every place the
+  /// widget may read. True when at least one place took it.
+  @discardableResult
+  static func save(_ values: [String: String]) -> Bool {
+    var saved = false
+    for group in groups() {
+      guard let defaults = UserDefaults(suiteName: group) else { continue }
+      for key in keys {
+        if let value = values[key] { defaults.set(value, forKey: key) } else { defaults.removeObject(forKey: key) }
+      }
+      saved = true
+    }
+    if let group = keychainGroup(), let data = try? JSONSerialization.data(withJSONObject: values) {
+      let item = query(group)
+      let change: [String: Any] = [
+        kSecValueData as String: data,
+        kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlock,
+      ]
+      var status = SecItemUpdate(item as CFDictionary, change as CFDictionary)
+      if status == errSecItemNotFound {
+        let added = item.merging(change) { _, new in new }
+        status = SecItemAdd(added as CFDictionary, nil)
+      }
+      if status == errSecSuccess { saved = true }
+    }
+    return saved
+  }
+
+  /// The widget: what the app last left, from the App Group, else the keychain.
+  static func load() -> [String: String]? {
+    for group in groups() {
+      guard let defaults = UserDefaults(suiteName: group), defaults.string(forKey: "match_id") != nil else { continue }
+      var values = [String: String]()
+      for key in keys { if let v = defaults.string(forKey: key) { values[key] = v } }
+      return values
+    }
+    guard let group = keychainGroup() else { return nil }
+    var read = query(group)
+    read[kSecReturnData as String] = true
+    read[kSecMatchLimit as String] = kSecMatchLimitOne
+    var found: CFTypeRef?
+    guard SecItemCopyMatching(read as CFDictionary, &found) == errSecSuccess, let data = found as? Data else { return nil }
+    return (try? JSONSerialization.jsonObject(with: data)) as? [String: String]
+  }
+
+  static let keys = [
+    "match_id", "match_title", "match_date", "match_time", "match_place", "match_players", "match_starts", "match_ends",
+  ]
 }

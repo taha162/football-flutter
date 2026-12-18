@@ -724,7 +724,8 @@
     "group_added": "{by_name} أضافك إلى مجموعة «{group_name}».",
     "phone_changed": "تم ربط حسابك برقم هاتف جديد ينتهي بـ {phone_end}. إن لم تكن أنت، غيّر كلمة المرور الآن.",
     "email_changed": "تم تغيير بريد حسابك إلى {email_hint}. إن لم تكن أنت، غيّر كلمة المرور الآن.",
-    "push_test": "إشعار تجريبي: إشعارات «الملعب» تصل إلى هاتفك."
+    "push_test": "إشعار تجريبي: إشعارات «الملعب» تصل إلى هاتفك.",
+    "broadcast": "{title}: {body}"
   },
   "notificationTypes": {
     "match_participant_joined": "انضمام لاعب لمباراتي",

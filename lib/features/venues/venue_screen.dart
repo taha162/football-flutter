@@ -149,7 +149,7 @@ class _Page extends StatelessWidget {
                 child: WideButton(
                   icon: PhFill.mapPin,
                   label: 'الموقع على الخريطة',
-                  onTap: () => openInMaps(lat, lng, name: v.name),
+                  onTap: () => openInMaps(context, lat, lng, name: v.name),
                 ),
               ),
             if (lat != null && lng != null && page.staff) const SizedBox(width: 10),
@@ -535,23 +535,55 @@ class _BookBar extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 12),
-                Tap(
-                  onTap: () => context.push('/book/${v.id}'),
-                  label: st('venuePage.book'),
-                  child: Container(
-                    height: 52,
-                    padding: const EdgeInsets.symmetric(horizontal: 22),
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(color: c.accent, borderRadius: BorderRadius.circular(999)),
-                    child: Text(
-                      st('venuePage.book'),
-                      maxLines: 1,
-                      softWrap: false,
-                      style: TextStyle(fontFamily: Fonts.text, fontSize: 16, fontWeight: FontWeight.w700, color: c.accentInk),
-                    ),
-                  ),
-                ),
+                BookButton(label: st('venuePage.book'), onTap: () => context.push('/book/${v.id}')),
               ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The lime button that books: as wide as its label, up to about half the
+/// bar; a label too long for that (a large text size) goes onto a second
+/// line and the button grows taller, never cut.
+///
+/// The label is laid out within that width. Laid out with no limit (a
+/// button in a row, its text kept on one line), Flutter measures the text,
+/// then lays it out again at exactly that width: on iPhone a rounding
+/// difference moved the last word («موعداً») to a second line that one line
+/// hid, and the button showed «احجز» alone.
+class BookButton extends StatelessWidget {
+  const BookButton({super.key, required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final screen = MediaQuery.sizeOf(context).width;
+    return Tap(
+      onTap: onTap,
+      label: label,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: 52, minWidth: 112, maxWidth: (screen * 0.5).clamp(150.0, 320.0)),
+        child: DecoratedBox(
+          decoration: BoxDecoration(color: c.accent, borderRadius: BorderRadius.circular(999)),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 10),
+            child: Align(
+              widthFactor: 1,
+              heightFactor: 1,
+              child: Text(
+                label,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                textWidthBasis: TextWidthBasis.longestLine,
+                style: TextStyle(fontFamily: Fonts.text, fontSize: 16, height: 1.2, fontWeight: FontWeight.w700, color: c.accentInk),
+              ),
             ),
           ),
         ),

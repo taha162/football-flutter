@@ -1035,7 +1035,7 @@ class ChatBubble extends StatelessWidget {
       );
     } else if (m.hasLocation) {
       content = Tap(
-        onTap: () => openDirections(m.lat!, m.lng!),
+        onTap: () => openDirections(context, m.lat!, m.lng!),
         label: 'فتح الموقع في الخرائط',
         child: _Label(icon: PhFill.mapPin, text: '${st('messages.location')} · افتح في الخرائط'),
       );

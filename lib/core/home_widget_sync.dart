@@ -6,6 +6,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show MethodChannel;
 
 import 'links.dart';
 
@@ -82,17 +83,37 @@ Future<void> syncHomeWidget(MatchCard? next) async {
   final entries = widgetEntries(next);
   final key = entries.toString();
   if (key == _lastWritten) return;
+  var saved = false;
+  // iPhone: also where an install without the App Group (re-signed with a
+  // certificate, as ESign or Scarlet do) still shares it with the widget:
+  // the team's keychain (ios/Runner/AppDelegate.swift, WidgetStore). The
+  // widget there stayed empty, whatever the next match.
+  if (defaultTargetPlatform == TargetPlatform.iOS) {
+    try {
+      saved =
+          await _widget.invokeMethod<bool>('save', {
+            for (final e in entries.entries)
+              if (e.value != null) e.key: e.value,
+          }) ??
+          false;
+    } catch (e) {
+      debugPrint('home widget (keychain): $e');
+    }
+  }
   try {
     await HomeWidget.setAppGroupId(widgetAppGroup);
     for (final e in entries.entries) {
       await HomeWidget.saveWidgetData<String>(e.key, e.value);
     }
     await HomeWidget.updateWidget(iOSName: _iosWidget, qualifiedAndroidName: _androidWidget);
-    _lastWritten = key;
+    saved = true;
   } catch (e) {
     debugPrint('home widget: $e');
   }
+  if (saved) _lastWritten = key;
 }
+
+const _widget = MethodChannel('malaab/widget');
 
 /// Opens the match the widget was tapped on: the tap that started the app,
 /// and every tap while it runs.

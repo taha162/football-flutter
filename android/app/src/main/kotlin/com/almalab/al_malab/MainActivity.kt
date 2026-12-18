@@ -6,12 +6,18 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.telecom.CallAudioState
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.google.firebase.FirebaseApp
 import com.hiennv.flutter_callkit_incoming.CallkitConnection
+import com.hiennv.flutter_callkit_incoming.CallkitConstants
+import com.hiennv.flutter_callkit_incoming.CallkitNotificationService
+import com.hiennv.flutter_callkit_incoming.CallkitIncomingBroadcastReceiver
+import com.hiennv.flutter_callkit_incoming.getDataActiveCalls
 import com.google.firebase.messaging.FirebaseMessaging
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -31,6 +37,7 @@ class MainActivity : FlutterActivity() {
 
   override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
     super.configureFlutterEngine(flutterEngine)
+    current = this
     PushService.ensureChannel(this)
     channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "malaab/push").apply {
       setMethodCallHandler { call, result ->
@@ -57,27 +64,20 @@ class MainActivity : FlutterActivity() {
         }
       }
     }
-    // The call's sound: loudspeaker or earpiece. A call runs in Android's
-    // Telecom (the call plugin), which owns the route: it is asked through
-    // the call's connection, or a change made elsewhere is undone.
-    MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "malaab/audio").setMethodCallHandler { call, result ->
+    // The call on the phone's own screens (the call plugin, in Android's
+    // Telecom): its sound, loudspeaker or earpiece, and answering it.
+    MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "malaab/call").setMethodCallHandler { call, result ->
       val id = call.argument<String>("id")
-      val speaker = call.argument<Boolean>("speaker") ?: false
-      if (call.method != "route" || id == null) {
+      if (id == null) {
         result.notImplemented()
         return@setMethodCallHandler
       }
-      val connection = CallkitConnection.find(id) ?: CallkitConnection.find(id.lowercase()) ?: CallkitConnection.find(id.uppercase())
-      if (connection == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
-        result.success(false)
-        return@setMethodCallHandler
-      }
-      try {
-        @Suppress("DEPRECATION")
-        connection.setAudioRoute(if (speaker) CallAudioState.ROUTE_SPEAKER else CallAudioState.ROUTE_WIRED_OR_EARPIECE)
-        result.success(true)
-      } catch (_: Exception) {
-        result.success(false)
+      when (call.method) {
+        "route" -> result.success(route(id, call.argument<Boolean>("speaker") ?: false))
+        "accept" -> result.success(acceptRinging(id))
+        "known" -> result.success(knownCall(this, id))
+        "keep" -> result.success(keepCallService(id))
+        else -> result.notImplemented()
       }
     }
     // A video picked to send: a still of its first half second (the video stays as it is).
@@ -165,7 +165,107 @@ class MainActivity : FlutterActivity() {
     return null
   }
 
+  /**
+   * The call's sound to the loudspeaker or the earpiece. Telecom owns the
+   * route of a call it hosts: it is asked through the call's connection, or
+   * a change made elsewhere is undone at once.
+   */
+  private fun route(id: String, speaker: Boolean): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
+    val connection = CallkitConnection.find(id) ?: CallkitConnection.find(id.lowercase()) ?: CallkitConnection.find(id.uppercase()) ?: return false
+    return try {
+      @Suppress("DEPRECATION")
+      connection.setAudioRoute(if (speaker) CallAudioState.ROUTE_SPEAKER else CallAudioState.ROUTE_WIRED_OR_EARPIECE)
+      true
+    } catch (_: Exception) {
+      false
+    }
+  }
+
+  /**
+   * Answered in the app while the phone's own screen rings the same call
+   * (the site's push): that call is answered, as its own answer button
+   * would. Ending it instead made the plugin report a refusal, which the
+   * app passed on to the site, and the call ended as it was answered. The
+   * phone's call then carries on, with the service that keeps its sound
+   * outside the app. False: the phone doesn't ring it.
+   */
+  private fun acceptRinging(id: String): Boolean {
+    val ringing = try {
+      getDataActiveCalls(this).firstOrNull { it.id.equals(id, ignoreCase = true) }
+    } catch (_: Exception) {
+      null
+    } ?: return false
+    if (ringing.isAccepted) return true
+    sendBroadcast(CallkitIncomingBroadcastReceiver.getIntentAccept(this, ringing.toBundle()))
+    return true
+  }
+
+  /**
+   * The call is connected with the app on the screen: the plugin's service
+   * that keeps the microphone and the sound going outside the app is
+   * started (again), in case anything stopped it before: without it Android
+   * silences the microphone and freezes the app once it leaves the screen.
+   * Only from the front, where Android allows a microphone service to start.
+   */
+  private fun keepCallService(id: String): Boolean {
+    if (!inFront) return false
+    val call = try {
+      getDataActiveCalls(this).firstOrNull { it.id.equals(id, ignoreCase = true) }
+    } catch (_: Exception) {
+      null
+    } ?: return false
+    return try {
+      CallkitNotificationService.startServiceWithAction(this, CallkitConstants.ACTION_CALL_START, call.toBundle())
+      true
+    } catch (_: Exception) {
+      false
+    }
+  }
+
+  override fun onDestroy() {
+    if (current === this) current = null
+    inFront = false
+    super.onDestroy()
+  }
+
+  override fun onResume() {
+    super.onResume()
+    inFront = true
+  }
+
+  override fun onPause() {
+    inFront = false
+    super.onPause()
+  }
+
+  /**
+   * The site's push says a call rings while the app is on the screen: the
+   * app rings it itself (once), rather than the phone's screen on top of it.
+   * False when the app can't be told.
+   */
+  fun tellCall(id: String): Boolean {
+    val ch = channel ?: return false
+    Handler(Looper.getMainLooper()).post { ch.invokeMethod("call", id) }
+    return true
+  }
+
   companion object {
     private const val ASK = 4711
+
+    /** The app on the screen (resumed): calls ring in it. */
+    @Volatile var inFront = false
+
+    @Volatile var current: MainActivity? = null
+
+    /** Whether the phone already knows this call (ringing, answered or under way). */
+    fun knownCall(context: android.content.Context, id: String): Boolean {
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && (CallkitConnection.find(id) != null || CallkitConnection.find(id.lowercase()) != null)) return true
+      return try {
+        getDataActiveCalls(context).any { it.id.equals(id, ignoreCase = true) }
+      } catch (_: Exception) {
+        false
+      }
+    }
   }
 }
