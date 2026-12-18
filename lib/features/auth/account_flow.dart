@@ -149,7 +149,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
           controller: _password,
           password: true,
           autofill: const [AutofillHints.newPassword],
-          hint: '8 أحرف على الأقل.',
+          hint: st('auth.passwordHint'),
           error: _err('password'),
           action: TextInputAction.done,
         ),
@@ -577,7 +577,7 @@ class _NewPasswordScreenState extends ConsumerState<NewPasswordScreen> {
       title: 'كلمة مرور جديدة',
       children: [
         if (_error != null) Notice(_error!),
-        Field(label: 'كلمة المرور الجديدة', controller: _password, password: true, autofill: const [AutofillHints.newPassword], hint: '8 أحرف على الأقل.'),
+        Field(label: 'كلمة المرور الجديدة', controller: _password, password: true, autofill: const [AutofillHints.newPassword], hint: st('auth.passwordHint')),
         Field(label: 'أعد كتابتها', controller: _confirm, password: true, autofill: const [AutofillHints.newPassword], action: TextInputAction.done),
         PrimaryButton(label: 'حفظ كلمة المرور', busy: _busy, onPressed: _password.text.isEmpty || _confirm.text.isEmpty ? null : _submit),
       ],
