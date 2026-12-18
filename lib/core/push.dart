@@ -21,18 +21,49 @@ const _voipKey = 'malaab.voipToken';
 
 bool get _supported => !kIsWeb && (defaultTargetPlatform == TargetPlatform.iOS || defaultTargetPlatform == TargetPlatform.android);
 
-/// Registers this phone for the signed-in member's notifications.
-Future<void> registerForPush() async {
-  if (!_supported) return;
+/// Whether notifications can reach this phone: the build has what they need
+/// (Firebase's settings on Android), and the member allows them.
+typedef PushStatus = ({bool configured, bool allowed});
+
+Future<PushStatus?> pushStatus() async {
+  if (!_supported) return null;
   try {
-    final token = await _channel.invokeMethod<String>('token').timeout(const Duration(seconds: 30));
-    if (token == null || token.isEmpty) return;
+    final m = await _channel.invokeMapMethod<String, Object?>('status');
+    if (m == null) return null;
+    return (configured: m['configured'] == true, allowed: m['allowed'] == true);
+  } catch (_) {
+    return null;
+  }
+}
+
+DateTime? _registeredAt;
+
+/// Registers again when the app comes back to the front, at most every 6
+/// hours: a token the phone changed meanwhile, or a permission given in the
+/// phone's settings, then reaches the site without signing out and in.
+Future<void> refreshPushRegistration() async {
+  final at = _registeredAt;
+  if (at != null && DateTime.now().difference(at) < const Duration(hours: 6)) return;
+  await registerForPush();
+}
+
+/// Registers this phone for the signed-in member's notifications. True when
+/// the phone has a token and the site has it.
+Future<bool> registerForPush() async {
+  if (!_supported) return false;
+  var ok = false;
+  try {
+    // The first time, the phone asks the member: they may take their time.
+    final token = await _channel.invokeMethod<String>('token').timeout(const Duration(minutes: 3));
+    if (token == null || token.isEmpty) return false;
     await Supabase.instance.client.rpc(
       'register_push_device',
       params: {'p_token': token, 'p_platform': defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android'},
     );
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_tokenKey, token);
+    _registeredAt = DateTime.now();
+    ok = true;
   } catch (_) {
     // No notifications on this phone; everything else works.
   }
@@ -41,6 +72,7 @@ Future<void> registerForPush() async {
       await _registerVoip(await _channel.invokeMethod<String>('voipToken'));
     } catch (_) {}
   }
+  return ok;
 }
 
 /// iPhone: the PushKit token calls ring through with the app closed (the

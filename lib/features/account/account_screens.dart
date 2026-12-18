@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../ui/toast.dart';
+import '../../core/push.dart';
 import '../../core/errors.dart';
 import '../../core/session.dart';
 import '../../core/site_api.dart';
@@ -232,6 +234,33 @@ class SettingsScreen extends ConsumerStatefulWidget {
 }
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
+  bool _testing = false;
+
+  Future<void> _testPush() async {
+    setState(() => _testing = true);
+    String message;
+    var tone = Tone.danger;
+    final status = await pushStatus();
+    if (status != null && !status.configured) {
+      message = 'هذه النسخة من التطبيق بلا إشعارات (ينقصها إعداد Firebase). ثبّت أحدث نسخة.';
+    } else if (status != null && !status.allowed) {
+      message = 'الإشعارات مغلقة لهذا التطبيق. افتح إعدادات الهاتف ← التطبيقات ← الملعب ← الإشعارات، وفعّلها ثم جرّب مرة أخرى.';
+    } else if (!await registerForPush()) {
+      message = 'تعذّر تسجيل هذا الهاتف للإشعارات. تأكد من الاتصال ثم جرّب مرة أخرى.';
+    } else {
+      try {
+        await Supabase.instance.client.rpc('send_test_notification');
+        message = 'أُرسل إشعار تجريبي ويصلك خلال ثوانٍ. اخرج من التطبيق لتراه في أعلى الشاشة.';
+        tone = Tone.success;
+      } catch (e) {
+        message = errorText(dbCode(e));
+      }
+    }
+    if (!mounted) return;
+    setState(() => _testing = false);
+    showToast(context, message, tone: tone, duration: const Duration(seconds: 6));
+  }
+
   Set<String>? _muted;
   bool _hidden = false;
   ({bool bookings, bool promos})? _whatsapp;
@@ -390,6 +419,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     ),
                 ],
               ),
+              // Do notifications reach this phone? A test that goes the whole way: the
+              // phone's permission, its registration, the site, and back.
+              WideButton(
+                icon: PhFill.bell,
+                label: _testing ? 'جارٍ الإرسال…' : 'أرسل إشعاراً تجريبياً',
+                onTap: () {
+                  if (!_testing) _testPush();
+                },
+              ),
             ],
           ),
           if (_whatsapp != null)
@@ -450,6 +488,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ],
               ),
             ],
+          ),
+          // The last thing on the page: deleting the account, away from everything else.
+          Padding(
+            padding: const EdgeInsets.only(top: 8, bottom: 12),
+            child: Center(
+              child: TextButton(
+                onPressed: () => context.push('/delete-account'),
+                child: T('حذف الحساب', color: c.danger, weight: FontWeight.w600),
+              ),
+            ),
           ),
         ],
       ],

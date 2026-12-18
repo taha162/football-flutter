@@ -12,6 +12,7 @@ import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import com.hiennv.flutter_callkit_incoming.CallkitIncomingBroadcastReceiver
 import com.hiennv.flutter_callkit_incoming.Data
+import com.hiennv.flutter_callkit_incoming.getDataActiveCalls
 
 /**
  * A notification that arrives while the app is open still shows (the
@@ -87,9 +88,24 @@ class PushService : FirebaseMessagingService() {
     sendBroadcast(CallkitIncomingBroadcastReceiver.getIntentIncoming(this, call.toBundle()))
   }
 
+  /**
+   * The site says a call stopped ringing (answered, declined, missed). Only a
+   * call still ringing on this phone is taken away: the site says so when the
+   * call is answered too, and on the phone that answered it the call goes on.
+   * Ending it there hung the call up at once, and stopped the service that
+   * keeps the microphone working outside the app.
+   */
   private fun stopRinging(id: String?) {
     if (id == null) return
-    sendBroadcast(CallkitIncomingBroadcastReceiver.getIntentEnded(this, Data(hashMapOf<String, Any?>("id" to id)).toBundle()))
+    val calls = try {
+      getDataActiveCalls(this)
+    } catch (_: Exception) {
+      return
+    }
+    // In a call on this phone (this one or another): nothing to stop.
+    if (calls.any { it.isAccepted }) return
+    val ringing = calls.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: return
+    sendBroadcast(CallkitIncomingBroadcastReceiver.getIntentEnded(this, Data(hashMapOf<String, Any?>("id" to ringing.id)).toBundle()))
   }
 
   // The app sends the token again each time it opens after sign-in.

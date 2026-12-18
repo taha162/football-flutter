@@ -71,6 +71,10 @@ class _VoiceNoteState extends State<VoiceNote> {
   VideoPlayerController? _player;
   bool _loading = false, _failed = false;
 
+  /// Whether the player was made during a call (it then plays alongside the
+  /// call's sound instead of taking it over).
+  bool _madeInCall = false;
+
   @override
   void dispose() {
     _player?.dispose();
@@ -80,7 +84,14 @@ class _VoiceNoteState extends State<VoiceNote> {
   Future<void> _toggle() async {
     HapticFeedback.selectionClick();
     var p = _player;
+    // Made before a call began (or during one that has ended): made again, so
+    // it neither cuts the call's sound nor stays tied to a call that is over.
+    if (p != null && !p.value.isPlaying && _madeInCall != callAudioActive.value) {
+      await p.dispose();
+      p = _player = null;
+    }
     if (p == null) {
+      _madeInCall = callAudioActive.value;
       setState(() => _loading = true);
       p = await _openPlayer(widget.url, widget.fresh);
       if (p == null) {

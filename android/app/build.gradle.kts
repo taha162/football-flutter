@@ -63,11 +63,29 @@ android {
         resValues = true
     }
 
+    // The release key: android/app/release.p12, made by CI from the
+    // ANDROID_SIGNING_SEED secret (tool/signing_key.py), the same for every
+    // build so a new version installs over the old one and Android links open
+    // the app. Without it (a build by hand, a pull request from Dependabot)
+    // the debug key signs, as before.
+    val releaseKeystore = file("release.p12")
+    val releasePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+    val hasReleaseKey = releaseKeystore.exists() && !releasePassword.isNullOrEmpty()
+    signingConfigs {
+        if (hasReleaseKey) {
+            create("release") {
+                storeFile = releaseKeystore
+                storeType = "PKCS12"
+                storePassword = releasePassword
+                keyAlias = "almalab"
+                keyPassword = releasePassword
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (hasReleaseKey) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
         }
     }
 }

@@ -6,9 +6,29 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../ui/glass.dart';
 
-/// This build's number (CI sets it: minutes since 1970 at the commit, the
-/// same on Android and iPhone). 0 on a build made by hand: never asked.
+/// This version, as the member sees it ("1.0.0", from pubspec.yaml; CI sets
+/// it). Empty on a build made by hand.
+const appVersion = String.fromEnvironment('APP_VERSION');
+
+/// This build's number, made from the version ([buildOfVersion]): what the
+/// admins' notice compares. Older builds carried the minute they were made
+/// (about 29.9 million); a version's number is always above them, so those
+/// phones are told of a new version too. 0 on a build made by hand: never asked.
 const appBuild = int.fromEnvironment('APP_BUILD');
+
+/// "1.2.3" → 40010203 (each part 0 to 99), or null when it isn't a version.
+int? buildOfVersion(String version) {
+  final m = RegExp(r'^(\d{1,2})\.(\d{1,2})\.(\d{1,2})$').firstMatch(version.trim());
+  if (m == null) return null;
+  return 40000000 + int.parse(m[1]!) * 10000 + int.parse(m[2]!) * 100 + int.parse(m[3]!);
+}
+
+/// 40010203 → "1.2.3"; null for an older build's number.
+String? versionOfBuild(int build) {
+  if (build < 40000000 || build > 40999999) return null;
+  final code = build - 40000000;
+  return '${code ~/ 10000}.${code ~/ 100 % 100}.${code % 100}';
+}
 
 const _snoozeKey = 'update.snoozed';
 

@@ -56,7 +56,9 @@
             android:textDirection="rtl"
             android:textSize="12sp" />
 
-        <View
+        <!-- A home-screen widget may hold only the views Android lists for
+             RemoteViews: a plain <View> made the whole widget fail to load. -->
+        <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1" />

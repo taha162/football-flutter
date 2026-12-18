@@ -86,7 +86,8 @@ class CallEngine extends ChangeNotifier {
 
   CallPhase phase = CallPhase.idle;
   CallPeer? peer;
-  bool ringing = false, muted = false, speaker = true, reconnecting = false, minimized = false;
+  // A call starts on the earpiece, as a phone call does; the button moves it to the loudspeaker.
+  bool ringing = false, muted = false, speaker = false, reconnecting = false, minimized = false;
   DateTime? connectedAt;
   int? durationAtEnd;
   CallNote? note;
@@ -155,7 +156,7 @@ class CallEngine extends ChangeNotifier {
     _offered = false;
     connectedAt = null;
     muted = false;
-    speaker = true;
+    speaker = false;
     reconnecting = false;
     ringing = false;
   }
@@ -480,9 +481,9 @@ class CallEngine extends ChangeNotifier {
       reconnecting = false;
     });
     unawaited(HapticFeedback.mediumImpact());
-    unawaited(Helper.setSpeakerphoneOn(speaker).catchError((_) {}));
     final id = _systemId;
     if (id != null) unawaited(_system?.connected(id));
+    unawaited(_applyRoute());
   }
 
   void _failed(int gen) {
@@ -649,10 +650,20 @@ class CallEngine extends ChangeNotifier {
       return _finish(CallNote.micDenied);
     }
     // Answered on the phone's screen: that call carries on there. Answered
-    // in the app: its ringing screen goes, and the phone shows the call.
+    // in the app: the phone shows the call from now on. Only a ringing
+    // screen the phone really shows is taken away first (under a new id);
+    // ending a call the phone never showed, then starting one, made Android
+    // stop the service that keeps the microphone outside the app.
     if (!_systemAnswered) {
-      _endSystem();
-      _showOngoing(SystemCalls.newId());
+      final system = _system;
+      final shown = _systemId != null && system != null && await system.isRinging(_systemId!);
+      if (!_current(gen)) return;
+      if (shown) {
+        _endSystem();
+        _showOngoing(SystemCalls.newId());
+      } else {
+        _showOngoing(callId);
+      }
     }
     _local = stream;
     _ice = _iceFor(callId);
@@ -760,7 +771,25 @@ class CallEngine extends ChangeNotifier {
 
   void toggleSpeaker() {
     _set(() => speaker = !speaker);
-    unawaited(Helper.setSpeakerphoneOn(speaker).catchError((_) {}));
+    unawaited(_applyRoute());
+  }
+
+  static const _audio = MethodChannel('malaab/audio');
+
+  /// The sound to the loudspeaker or the earpiece. On Android a call lives
+  /// in the phone's Telecom, which owns the route: it is asked through the
+  /// call itself (a change made the usual way is undone at once). Elsewhere,
+  /// or before the phone knows of the call, WebRTC sets it.
+  Future<void> _applyRoute() async {
+    final id = _systemId;
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android && id != null) {
+      try {
+        if (await _audio.invokeMethod<bool>('route', {'id': id, 'speaker': speaker}) == true) return;
+      } catch (_) {}
+    }
+    try {
+      await Helper.setSpeakerphoneOn(speaker);
+    } catch (_) {}
   }
 
   void setMinimized(bool value) => _set(() => minimized = value);

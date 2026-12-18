@@ -101,7 +101,9 @@ void main() {
     await tester.tap(find.bySemanticsLabel(st('messages.record')));
     expect(recorded, 1);
     await tester.enterText(find.byType(TextField), 'أهلاً');
-    await tester.pump();
+    // The microphone spins into the send arrow.
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel(st('messages.record')), findsNothing);
     await tester.tap(find.bySemanticsLabel(st('messages.send')));
     expect(sent, 1);
 

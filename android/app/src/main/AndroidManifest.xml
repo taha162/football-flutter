@@ -51,6 +51,22 @@
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="almalab" android:host="open"/>
             </intent-filter>
+            <!-- A shared match, venue or tournament link opens here directly
+                 (Android App Links): verified against the site's
+                 /.well-known/assetlinks.json, which names this app's
+                 signing key (tool/signing_key.py). -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="https" android:host="al-malab.vercel.app"/>
+                <data android:pathPrefix="/ar/matches/"/>
+                <data android:pathPrefix="/en/matches/"/>
+                <data android:pathPrefix="/ar/venues/"/>
+                <data android:pathPrefix="/en/venues/"/>
+                <data android:pathPrefix="/ar/tournaments/"/>
+                <data android:pathPrefix="/en/tournaments/"/>
+            </intent-filter>
         </activity>
         <!-- Notifications that arrive while the app is open. -->
         <service

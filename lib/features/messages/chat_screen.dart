@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/audio_focus.dart';
 import '../../core/calls.dart';
 import '../../core/errors.dart';
 import '../../core/format.dart';
@@ -23,10 +24,12 @@ import 'swipe_to_reply.dart';
 import '../../data/models.dart';
 import '../../data/repository.dart';
 import '../../ui/kit.dart';
+import '../../ui/link_text.dart';
 import '../../ui/bits.dart';
 import '../../ui/glass.dart';
 import '../../ui/image_editor.dart';
 import '../../ui/media_player.dart';
+import '../../ui/motion_icons.dart';
 import '../../ui/report.dart';
 import '../../ui/toast.dart';
 import '../../ui/icons.dart';
@@ -103,9 +106,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       setState(() {
         final merged = [...?_messages];
         for (final m in fresh) {
-          if (!merged.any((x) => x.id == m.id)) merged.add(m);
+          final at = merged.indexWhere((x) => x.id == m.id);
+          at >= 0 ? merged[at] = m : merged.add(m);
         }
-        merged.sort((a, b) => b.id.compareTo(a.id));
+        merged.sort(_newestFirst);
         _messages = merged;
       });
       if (fresh.any((m) => m.senderId != _me)) {
@@ -130,6 +134,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     _recTick?.cancel();
     _recorder?.stop(keep: false);
     _upload?.cancel();
+    final rc = _receipts;
+    if (rc != null) Supabase.instance.client.removeChannel(rc);
     final ch = _channel;
     if (ch != null) Supabase.instance.client.removeChannel(ch);
     super.dispose();
@@ -148,6 +154,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     'location_off' || 'location_failed' => st('messages.locationFailed'),
     'mic_denied' => 'لم يُسمح باستخدام الميكروفون. فعّله من إعدادات هاتفك (الإعدادات ← الملعب ← الميكروفون) ثم حاول مجدداً.',
     'record_failed' => st('messages.recordFailed'),
+    'in_call' => 'لا يمكن تسجيل رسالة صوتية أثناء مكالمة. أنهِ المكالمة ثم سجّل.',
     'record_limit' => st('messages.recordLimit'),
     _ => errorText(code),
   };
@@ -221,6 +228,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   Future<void> _startRecording() async {
     FocusScope.of(context).unfocus();
+    // The microphone is the call's: recording would take it from the call (as on WhatsApp, not during a call).
+    if (callAudioActive.value) {
+      HapticFeedback.heavyImpact();
+      setState(() => _error = 'in_call');
+      return;
+    }
     setState(() => _error = null);
     final recorder = VoiceRecorder();
     try {
@@ -332,6 +345,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         _photo = r.photo;
         _locked = r.locked;
       });
+      unawaited(_followReceipts());
       _fetchNames(r.messages);
       // A direct conversation: a voice call with the other member from its header (as on the site).
       if (r.kind == 'direct') {
@@ -383,7 +397,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         list[at] = m;
       } else if (p.eventType == PostgresChangeEvent.insert) {
         list.insert(0, m);
-        list.sort((a, b) => b.id.compareTo(a.id));
+        list.sort(_newestFirst);
       }
       _messages = list;
     });
@@ -393,38 +407,116 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     }
   }
 
+  /// Newest first; a message still on its way (a negative id) above all.
+  static int _newestFirst(ChatMessage a, ChatMessage b) {
+    int rank(ChatMessage m) => m.id < 0 ? (1 << 52) - m.id : m.id;
+    return rank(b).compareTo(rank(a));
+  }
+
+  int _localSeq = 0;
+  final _failed = <int>{};
+  Future<void> _queue = Future.value();
+
+  /// The message shows at once with a clock; it is sent in the background,
+  /// one after another in the order written (as on WhatsApp). One that
+  /// fails stays, marked, and a tap sends it again.
   Future<void> _send() async {
     final body = _input.text.trim();
-    if (body.isEmpty || _sending) return;
+    if (body.isEmpty) return;
+    final answering = _replyTo;
+    final local = ChatMessage(id: -(++_localSeq), senderId: _me, body: body, createdAt: DateTime.now().toUtc().toIso8601String(), replyToId: answering?.id);
+    HapticFeedback.lightImpact();
+    _input.clear();
     setState(() {
-      _sending = true;
+      _replyTo = null;
       _error = null;
+      _messages = [local, ...?_messages];
     });
+    _queue = _queue.then((_) => _deliver(local, answering));
+  }
+
+  Future<void> _deliver(ChatMessage local, ChatMessage? answering) async {
     try {
-      final answering = _replyTo;
       final sent = answering == null
-          ? (id: await sendMessage(widget.conversationId, body), linked: false)
-          : await sendReply(widget.conversationId, body, answering.id);
-      final id = sent.id;
-      HapticFeedback.lightImpact();
-      _input.clear();
+          ? (id: await sendMessage(widget.conversationId, local.body), linked: false)
+          : await sendReply(widget.conversationId, local.body, answering.id);
+      if (!mounted) return;
       setState(() {
-        _replyTo = null;
-        final list = [...?_messages];
-        if (!list.any((m) => m.id == id)) {
-          list.insert(
-            0,
-            ChatMessage(id: id, senderId: _me, body: body, createdAt: DateTime.now().toUtc().toIso8601String(), replyToId: sent.linked ? answering!.id : null),
-          );
+        _failed.remove(local.id);
+        final list = [...?_messages]..removeWhere((m) => m.id == local.id);
+        // Its server copy (with the server's time) may already be here, from the live feed.
+        if (!list.any((m) => m.id == sent.id)) {
+          list.add(ChatMessage(id: sent.id, senderId: _me, body: local.body, createdAt: local.createdAt, replyToId: sent.linked ? answering!.id : null));
         }
+        list.sort(_newestFirst);
         _messages = list;
       });
     } catch (e) {
-      setState(() => _error = dbCode(e));
-    } finally {
-      if (mounted) setState(() => _sending = false);
+      if (!mounted) return;
+      HapticFeedback.heavyImpact();
+      setState(() {
+        _failed.add(local.id);
+        _error = dbCode(e);
+      });
     }
   }
+
+  /// A message that didn't go: sent again.
+  void _retry(ChatMessage m) {
+    if (!_failed.contains(m.id)) return;
+    final answering = m.replyToId == null ? null : _messages?.where((x) => x.id == m.replyToId).firstOrNull;
+    setState(() {
+      _failed.remove(m.id);
+      _error = null;
+    });
+    _queue = _queue.then((_) => _deliver(m, answering));
+  }
+
+  // The other member's read and delivered times (a direct conversation): the
+  // ticks on one's own messages, kept live (…0033, …0061).
+  DateTime? _otherRead, _otherDelivered;
+  RealtimeChannel? _receipts;
+
+  Future<void> _followReceipts() async {
+    final me = _me;
+    if (me == null || _kind != 'direct' || _receipts != null) return;
+    final db = Supabase.instance.client;
+    void take(String table, Map<String, dynamic> row) {
+      if (row['user_id'] == null || row['user_id'] == me || !mounted) return;
+      final at = DateTime.tryParse('${row[table == 'conversation_reads' ? 'last_read_at' : 'last_delivered_at']}');
+      if (at == null) return;
+      setState(() => table == 'conversation_reads' ? _otherRead = at : _otherDelivered = at);
+    }
+
+    var ch = db.channel('receipts:${widget.conversationId}');
+    for (final table in ['conversation_reads', 'conversation_deliveries']) {
+      ch = ch.onPostgresChanges(
+        event: PostgresChangeEvent.all,
+        schema: 'public',
+        table: table,
+        filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'conversation_id', value: widget.conversationId),
+        callback: (p) => take(table, p.newRecord),
+      );
+    }
+    _receipts = ch.subscribe();
+    try {
+      final rows = await Future.wait([
+        db.from('conversation_reads').select('user_id, last_read_at').eq('conversation_id', widget.conversationId).neq('user_id', me),
+        db.from('conversation_deliveries').select('user_id, last_delivered_at').eq('conversation_id', widget.conversationId).neq('user_id', me),
+      ]);
+      for (final r in rows[0]) {
+        take('conversation_reads', r);
+      }
+      for (final r in rows[1]) {
+        take('conversation_deliveries', r);
+      }
+    } catch (_) {
+      // Before the site's migration 0061 there are no deliveries: read and sent still show.
+    }
+  }
+
+  /// The ticks on one of the member's own messages.
+  Tick? _tickOf(ChatMessage m) => tickFor(m, me: _me, failed: _failed.contains(m.id), direct: _kind == 'direct', read: _otherRead, delivered: _otherDelivered);
 
   final _focus = FocusNode();
 
@@ -511,10 +603,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                               _focus.requestFocus();
                             },
                             child: GestureDetector(
-                              onLongPress: () => _menu(m),
+                              onLongPress: m.id < 0 ? null : () => _menu(m),
+                              onTap: _failed.contains(m.id) ? () => _retry(m) : null,
                               child: ChatBubble(
                                 message: m,
                                 mine: mine,
+                                tick: _tickOf(m),
                                 name: showName ? (_names[m.senderId] ?? st('messages.deletedUser')) : null,
                                 quote: _quoteOf(m.replyToId, list),
                               ),
@@ -677,11 +771,33 @@ class ChatComposer extends StatelessWidget {
         ],
       );
     } else {
+      // Send (or the microphone) at the start (the right, in Arabic), the
+      // plus for attachments at the end, as the member asked.
       bar = Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          Builder(
-            builder: (source) => round(icon: PhBold.plus, label: st('messages.attach'), onTap: sending ? null : () => onAttach(source)),
+          // The microphone spins into the send arrow as you start typing.
+          SwapIcon(
+            child: sending
+                ? SizedBox.square(
+                    key: const ValueKey('sending'),
+                    dimension: 44,
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: CircularProgressIndicator(strokeWidth: 2, color: c.accentText),
+                    ),
+                  )
+                : hasText
+                ? Transform.flip(
+                    // The arrow points the way the text runs (leftward in Arabic).
+                    key: const ValueKey('send'),
+                    flipX: Directionality.of(context) == TextDirection.rtl,
+                    child: round(icon: PhFill.paperPlaneRight, label: st('messages.send'), onTap: onSend, tint: c.accent, ink: c.accentInk),
+                  )
+                : KeyedSubtree(
+                    key: const ValueKey('mic'),
+                    child: round(icon: PhFill.microphone, label: st('messages.record'), onTap: onRecord, tint: c.accent, ink: c.accentInk),
+                  ),
           ),
           const SizedBox(width: 8),
           Expanded(
@@ -717,22 +833,9 @@ class ChatComposer extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          if (sending)
-            SizedBox.square(
-              dimension: 44,
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: CircularProgressIndicator(strokeWidth: 2, color: c.accentText),
-              ),
-            )
-          else if (hasText)
-            // The arrow points the way the text runs (leftward in Arabic).
-            Transform.flip(
-              flipX: Directionality.of(context) == TextDirection.rtl,
-              child: round(icon: PhFill.paperPlaneRight, label: st('messages.send'), onTap: onSend, tint: c.accent, ink: c.accentInk),
-            )
-          else
-            round(icon: PhFill.microphone, label: st('messages.record'), onTap: onRecord, tint: c.accent, ink: c.accentInk),
+          Builder(
+            builder: (source) => round(icon: PhBold.plus, label: st('messages.attach'), onTap: sending ? null : () => onAttach(source)),
+          ),
         ],
       );
     }
@@ -795,12 +898,81 @@ class ChatComposer extends StatelessWidget {
   }
 }
 
+/// The ticks of [m] for [me]: none on others' messages (or calls, or deleted
+/// ones); a clock or a warning while it isn't on the server (a negative id);
+/// then sent, delivered or read by the other member of a direct conversation
+/// (in a group, one tick: who read it is not shown there).
+Tick? tickFor(ChatMessage m, {required String? me, bool failed = false, bool direct = false, DateTime? read, DateTime? delivered}) {
+  if (m.senderId != me || m.deleted || m.call) return null;
+  if (m.id < 0) return failed ? Tick.failed : Tick.sending;
+  if (!direct) return Tick.sent;
+  final at = DateTime.tryParse(m.createdAt);
+  if (at == null) return Tick.sent;
+  if (read != null && !at.isAfter(read)) return Tick.read;
+  if (delivered != null && !at.isAfter(delivered)) return Tick.delivered;
+  return Tick.sent;
+}
+
+/// Where one's own message is (WhatsApp's ticks): on its way (a clock), not
+/// sent (a warning: tap to send again), sent (one tick), delivered to the
+/// other's phone (two), read (two, green).
+enum Tick { sending, failed, sent, delivered, read }
+
+/// The time, and the ticks after it on one's own messages. A tick that
+/// changes swaps with a small pop.
+class _Stamp extends StatelessWidget {
+  const _Stamp({required this.time, required this.tick, required this.color});
+
+  final String time;
+  final Tick? tick;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = tick;
+    final (IconData icon, Color tint, String label) = switch (t) {
+      Tick.sending => (PhBold.clock, color, 'قيد الإرسال'),
+      Tick.failed => (PhBold.warningCircle, c.danger, 'لم تُرسل، اضغط لإعادة الإرسال'),
+      Tick.sent => (PhBold.check, color, 'أُرسلت'),
+      Tick.delivered => (PhBold.checks, color, 'وصلت'),
+      Tick.read => (PhBold.checks, c.success, 'قُرئت'),
+      null => (PhBold.check, color, ''),
+    };
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        T(time, size: 11, color: color),
+        if (t != null) ...[
+          const SizedBox(width: 3),
+          AnimatedSwitcher(
+            duration: MediaQuery.of(context).disableAnimations ? Duration.zero : const Duration(milliseconds: 260),
+            switchInCurve: Curves.easeOutBack,
+            transitionBuilder: (child, anim) => ScaleTransition(
+              scale: anim,
+              child: FadeTransition(opacity: anim, child: child),
+            ),
+            child: Semantics(
+              key: ValueKey(t),
+              label: label,
+              child: Icon(icon, size: 14, color: tint),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
 class ChatBubble extends StatelessWidget {
-  const ChatBubble({super.key, required this.message, required this.mine, this.name, this.quote});
+  const ChatBubble({super.key, required this.message, required this.mine, this.name, this.quote, this.tick});
 
   final ChatMessage message;
   final bool mine;
   final String? name;
+
+  /// One's own message's ticks (null for others' messages).
+  final Tick? tick;
 
   /// The message this one answers: who wrote it and its start.
   final ({String name, String text})? quote;
@@ -844,7 +1016,7 @@ class ChatBubble extends StatelessWidget {
                     ),
             ),
           ),
-          if (m.body.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: T(m.body)),
+          if (m.body.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: LinkText(m.body)),
         ],
       );
     } else if (m.voicePath != null) {
@@ -858,7 +1030,7 @@ class ChatBubble extends StatelessWidget {
           m.videoUrl != null
               ? VideoThumb(url: m.videoUrl!, poster: m.posterUrl, fresh: () => signedFile('message-videos', m.videoPath!))
               : _Label(icon: PhFill.videoCamera, text: st('messages.video')),
-          if (m.body.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: T(m.body)),
+          if (m.body.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: LinkText(m.body)),
         ],
       );
     } else if (m.hasLocation) {
@@ -894,7 +1066,8 @@ class ChatBubble extends StatelessWidget {
         ],
       );
     } else {
-      content = SelectableText(
+      // Links in the text open where the member's phone opens them (link_text.dart).
+      content = LinkText(
         m.body,
         style: TextStyle(fontFamily: Fonts.text, fontSize: 15, color: c.ink, height: 1.45),
       );
@@ -949,7 +1122,7 @@ class ChatBubble extends StatelessWidget {
               else
                 Expanded(child: content),
               const SizedBox(width: 10),
-              T(time, size: 11, color: c.faint),
+              _Stamp(time: time, tick: tick, color: c.faint),
             ],
           ),
         ),
@@ -990,7 +1163,7 @@ class ChatBubble extends StatelessWidget {
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                         decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.45), borderRadius: BorderRadius.circular(999)),
-                        child: T(time, size: 11, color: Colors.white, weight: FontWeight.w600),
+                        child: _Stamp(time: time, tick: tick, color: Colors.white),
                       ),
                     ),
                   ],
@@ -1024,7 +1197,7 @@ class ChatBubble extends StatelessWidget {
                       const SizedBox(height: 2),
                       Align(
                         alignment: AlignmentDirectional.centerEnd,
-                        child: T(time, size: 11, color: c.faint),
+                        child: _Stamp(time: time, tick: tick, color: c.faint),
                       ),
                     ],
                   ),

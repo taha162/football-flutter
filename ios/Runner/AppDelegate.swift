@@ -161,6 +161,12 @@ final class MalaabPush: NSObject, FlutterPlugin, UNUserNotificationCenterDelegat
       initialHref = nil
     case "voipToken":
       result(UserDefaults.standard.string(forKey: MalaabPush.voipKey))
+    case "status":
+      // Whether this phone lets the app show notifications (Settings → Notifications).
+      UNUserNotificationCenter.current().getNotificationSettings { settings in
+        let allowed = settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional
+        DispatchQueue.main.async { result(["configured": true, "allowed": allowed]) }
+      }
     default:
       result(FlutterMethodNotImplemented)
     }

@@ -18,11 +18,13 @@ class UnreadCounts extends ChangeNotifier {
   UnreadCounts(this._userId) {
     if (_userId == null) return;
     refresh();
+    unawaited(_markDelivered());
     _timer = Timer.periodic(const Duration(minutes: 1), (_) => refresh());
     _life = AppLifecycleListener(
       onResume: () {
         activity.value++;
         refresh();
+        unawaited(_markDelivered());
       },
     );
     final db = Supabase.instance.client;
@@ -44,7 +46,10 @@ class UnreadCounts extends ChangeNotifier {
           schema: 'public',
           table: 'messages',
           callback: (row) {
-            if (row.newRecord['sender_id'] != _userId) _soon();
+            if (row.newRecord['sender_id'] != _userId) {
+              _soon();
+              _deliveredSoon();
+            }
           },
         )
         .subscribe();
@@ -65,6 +70,24 @@ class UnreadCounts extends ChangeNotifier {
   /// Goes up only when a notification arrives: the bell's page and the home
   /// screen (an invitation…) read again then, not on every message.
   final notificationArrived = ValueNotifier<int>(0);
+
+  Timer? _delivered;
+
+  /// The other member's ticks: messages that reached this phone are marked
+  /// delivered (…0061), once for a burst; when the app opens or comes back too.
+  void _deliveredSoon() {
+    _delivered?.cancel();
+    _delivered = Timer(const Duration(milliseconds: 1200), () => unawaited(_markDelivered()));
+  }
+
+  Future<void> _markDelivered() async {
+    if (_userId == null || _disposed) return;
+    try {
+      await Supabase.instance.client.rpc('mark_conversations_delivered');
+    } catch (_) {
+      // Before the site's migration 0061, or offline: the ticks stay at one.
+    }
+  }
 
   /// A burst of messages is counted once.
   void _soon() {
@@ -110,6 +133,7 @@ class UnreadCounts extends ChangeNotifier {
     _disposed = true;
     _timer?.cancel();
     _debounce?.cancel();
+    _delivered?.cancel();
     _life?.dispose();
     final ch = _channel;
     if (ch != null) Supabase.instance.client.removeChannel(ch);
