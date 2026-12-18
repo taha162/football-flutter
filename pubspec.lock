@@ -65,6 +65,20 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.1.2"
+  boosthis:
+    dependency: transitive
+    description:
+      path: "packages/boosthis-flutter/boosthis"
+      relative: true
+    source: path
+    version: "0.1.98"
+  boosthis_flutter:
+    dependency: "direct main"
+    description:
+      path: "packages/boosthis-flutter/boosthis_flutter"
+      relative: true
+    source: path
+    version: "0.1.98"
   cached_network_image:
     dependency: "direct main"
     description:

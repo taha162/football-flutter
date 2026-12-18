@@ -1,0 +1,10 @@
+name: boosthis
+description: "Pure-Dart core for the Boosthis Flutter kit. Zero dependencies; dart: libraries only."
+version: 0.1.98
+publish_to: none
+
+environment:
+  # The oldest Dart a real build and run of this kit has been proven on — the
+  # one inside the oldest Flutter the adapter states. Nothing older can work:
+  # the kit's code uses Dart 3 class modifiers.
+  sdk: ">=3.0.0 <4.0.0"

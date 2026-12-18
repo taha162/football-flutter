@@ -8,6 +8,9 @@ environment:
   sdk: ^3.14.0
 
 dependencies:
+  # Boosthis's Flutter kit, kept in the repository (never from pub.dev).
+  boosthis_flutter:
+    path: packages/boosthis-flutter/boosthis_flutter
   flutter:
     sdk: flutter
   material_ui: ^1.1.0

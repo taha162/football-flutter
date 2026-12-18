@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:boosthis_flutter/boosthis_flutter.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -49,6 +50,8 @@ final routerProvider = Provider<GoRouter>((ref) {
   final auth = ref.read(authProvider);
   return GoRouter(
     initialLocation: '/',
+    // Boosthis times each screen (once the dashboard turns on more than issues).
+    observers: [BoosthisNavigatorObserver()],
     refreshListenable: auth,
     // Where the member may be: signed out → sign-in; second step owed → that step.
     redirect: (context, state) {
