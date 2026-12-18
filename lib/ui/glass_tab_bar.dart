@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/theme.dart';
+import 'motion_icons.dart';
 
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as lg;
 
@@ -30,9 +31,12 @@ class GlassTabBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     Widget icon(TabItem t, bool on) {
-      final i = Icon(on ? t.activeIcon : t.icon, size: 24);
+      // The picked tab's icon springs up as it fills in; the keys make it a
+      // new icon each time a tab is picked, so it springs every time.
+      final i = on ? PopIcon(key: const ValueKey(true), child: Icon(t.activeIcon, size: 24)) : Icon(t.icon, key: const ValueKey(false), size: 24);
       if (t.badge <= 0) return i;
       return Stack(
+        key: ValueKey(on),
         clipBehavior: Clip.none,
         children: [
           i,

@@ -21,6 +21,7 @@ import '../../ui/scoreboard.dart';
 import '../../ui/venue_card.dart';
 import '../../ui/glass.dart';
 import '../../ui/icons.dart';
+import '../../ui/motion_icons.dart';
 import '../../core/home_widget_sync.dart';
 import 'banners.dart';
 
@@ -664,6 +665,11 @@ class _RoundButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    // The bell rings each time a new notification comes in.
+    final bell = RingIcon(
+      count: count,
+      child: Icon(count > 0 ? PhFill.bell : icon, size: 22, color: c.ink),
+    );
     return Tap(
       onTap: onTap,
       label: count > 0 ? '$label، $count جديدة' : label,
@@ -673,17 +679,14 @@ class _RoundButton extends StatelessWidget {
           SizedBox.square(
             dimension: 44,
             child: useGlass(context)
-                ? LiquidGlass(
-                    radius: null,
-                    child: Center(child: Icon(count > 0 ? PhFill.bell : icon, size: 22, color: c.ink)),
-                  )
+                ? LiquidGlass(radius: null, child: Center(child: bell))
                 : DecoratedBox(
                     decoration: BoxDecoration(
                       color: c.surface,
                       shape: BoxShape.circle,
                       border: Border.all(color: c.line),
                     ),
-                    child: Icon(count > 0 ? PhFill.bell : icon, size: 22, color: c.ink),
+                    child: Center(child: bell),
                   ),
           ),
           if (count > 0)

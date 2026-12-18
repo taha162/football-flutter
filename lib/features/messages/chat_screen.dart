@@ -29,6 +29,7 @@ import '../../ui/bits.dart';
 import '../../ui/glass.dart';
 import '../../ui/image_editor.dart';
 import '../../ui/media_player.dart';
+import '../../ui/motion_icons.dart';
 import '../../ui/report.dart';
 import '../../ui/toast.dart';
 import '../../ui/icons.dart';
@@ -775,22 +776,29 @@ class ChatComposer extends StatelessWidget {
       bar = Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          if (sending)
-            SizedBox.square(
-              dimension: 44,
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: CircularProgressIndicator(strokeWidth: 2, color: c.accentText),
-              ),
-            )
-          else if (hasText)
-            // The arrow points the way the text runs (leftward in Arabic).
-            Transform.flip(
-              flipX: Directionality.of(context) == TextDirection.rtl,
-              child: round(icon: PhFill.paperPlaneRight, label: st('messages.send'), onTap: onSend, tint: c.accent, ink: c.accentInk),
-            )
-          else
-            round(icon: PhFill.microphone, label: st('messages.record'), onTap: onRecord, tint: c.accent, ink: c.accentInk),
+          // The microphone spins into the send arrow as you start typing.
+          SwapIcon(
+            child: sending
+                ? SizedBox.square(
+                    key: const ValueKey('sending'),
+                    dimension: 44,
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: CircularProgressIndicator(strokeWidth: 2, color: c.accentText),
+                    ),
+                  )
+                : hasText
+                ? Transform.flip(
+                    // The arrow points the way the text runs (leftward in Arabic).
+                    key: const ValueKey('send'),
+                    flipX: Directionality.of(context) == TextDirection.rtl,
+                    child: round(icon: PhFill.paperPlaneRight, label: st('messages.send'), onTap: onSend, tint: c.accent, ink: c.accentInk),
+                  )
+                : KeyedSubtree(
+                    key: const ValueKey('mic'),
+                    child: round(icon: PhFill.microphone, label: st('messages.record'), onTap: onRecord, tint: c.accent, ink: c.accentInk),
+                  ),
+          ),
           const SizedBox(width: 8),
           Expanded(
             // One line is exactly as tall as the round buttons beside it,
