@@ -195,7 +195,9 @@ class _GlassKnob extends StatelessWidget {
         saturation: 1.6,
         shadowElevation: 1.4,
       ),
-      child: Center(child: SizedBox.square(dimension: size * 0.7, child: child)),
+      child: Center(
+        child: SizedBox.square(dimension: size * 0.7, child: child),
+      ),
     );
   }
 }

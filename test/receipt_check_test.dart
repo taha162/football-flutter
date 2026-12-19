@@ -22,7 +22,10 @@ void main() {
   });
 
   test('a flagged receipt carries its reasons to the staff', () {
-    final b = booking({'deposit_check': 'flagged', 'deposit_check_notes': ['amount_low', 'recipient_not_found']});
+    final b = booking({
+      'deposit_check': 'flagged',
+      'deposit_check_notes': ['amount_low', 'recipient_not_found'],
+    });
     expect(b.depositCheck, 'flagged');
     expect(b.depositCheckNotes, ['amount_low', 'recipient_not_found']);
   });
