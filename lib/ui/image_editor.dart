@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../core/image_clean.dart';
 import '../core/theme.dart';
 import 'glass.dart';
 import 'icons.dart';
@@ -51,7 +52,8 @@ class _EditorState extends State<_Editor> {
     }
     final dir = await getTemporaryDirectory();
     final file = File('${dir.path}/picture_${DateTime.now().millisecondsSinceEpoch}.jpg');
-    await file.writeAsBytes(r.croppedImage, flush: true);
+    // Saved without where the photo was taken (the crop can carry the original's EXIF).
+    await file.writeAsBytes(cleanJpeg(r.croppedImage), flush: true);
     if (!mounted) return;
     HapticFeedback.mediumImpact();
     Navigator.of(context).pop(XFile(file.path, mimeType: 'image/jpeg', name: 'picture.jpg'));

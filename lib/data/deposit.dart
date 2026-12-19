@@ -3,6 +3,8 @@ import 'dart:math';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../core/image_clean.dart';
+
 SupabaseClient get _db => Supabase.instance.client;
 
 /// How a venue takes its deposit: a card to transfer to (with the holder's
@@ -70,7 +72,8 @@ Future<String> _store(String bucket, String folder, XFile file) async {
       .from(bucket)
       .uploadBinary(
         path,
-        await file.readAsBytes(),
+        // A receipt photographed on the phone: stored without where it was taken.
+        k.ext == 'jpg' ? cleanJpeg(await file.readAsBytes()) : await file.readAsBytes(),
         fileOptions: FileOptions(contentType: k.type, cacheControl: '31536000'),
       );
   return path;
