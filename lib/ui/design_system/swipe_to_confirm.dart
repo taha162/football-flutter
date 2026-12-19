@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as lg;
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme.dart';
@@ -125,11 +126,8 @@ class _SwipeToConfirmSliderState extends State<SwipeToConfirmSlider> with Ticker
                       onHorizontalDragStart: _enabled ? (_) => _back.stop() : null,
                       onHorizontalDragUpdate: _enabled ? (d) => setState(() => _drag = (_drag + (rtl ? -d.delta.dx : d.delta.dx)).clamp(0.0, travel)) : null,
                       onHorizontalDragEnd: _enabled ? (_) => _release(travel) : null,
-                      child: Container(
-                        width: _knob,
-                        height: _knob,
-                        padding: const EdgeInsets.all(4),
-                        decoration: BoxDecoration(color: c.ctaBadge, shape: BoxShape.circle),
+                      child: _GlassKnob(
+                        size: _knob,
                         child: Transform.rotate(
                           angle: (rtl ? -1 : 1) * share * 6.3,
                           child: const CustomPaint(painter: FootballPainter()),
@@ -166,6 +164,38 @@ class _Track extends StatelessWidget {
       height: _SwipeToConfirmSliderState._height,
       decoration: BoxDecoration(color: c.cta, borderRadius: BorderRadius.circular(999)),
       child: child,
+    );
+  }
+}
+
+/// What the finger drags, as Apple's "slide to answer": a drop of clear Liquid
+/// Glass (it bends the pill and the words behind it, and catches the light at
+/// its rim) with the football inside, no disc of colour behind the ball.
+class _GlassKnob extends StatelessWidget {
+  const _GlassKnob({required this.size, required this.child});
+
+  final double size;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return lg.GlassContainer(
+      width: size,
+      height: size,
+      shape: const lg.LiquidOval(),
+      // On its own: the pill under it isn't glass that floats over content.
+      useOwnLayer: true,
+      settings: const lg.LiquidGlassSettings(
+        glassColor: Color(0x29FFFFFF),
+        thickness: 24,
+        blur: 1.5,
+        refractiveIndex: 1.28,
+        chromaticAberration: 0.02,
+        lightIntensity: 0.9,
+        saturation: 1.6,
+        shadowElevation: 1.4,
+      ),
+      child: Center(child: SizedBox.square(dimension: size * 0.7, child: child)),
     );
   }
 }
