@@ -583,6 +583,8 @@ class StaffRow extends StatelessWidget {
           T(st('bookings.staffPending', {'amount': deposit ?? '', 'time': formatTime(b.expiresAt!)})),
         if (b.status == 'requested' && b.depositStatus == 'reported')
           T(st('bookings.staffReported', {'reference': b.depositReference ?? ''}), weight: FontWeight.w600, color: c.accentText),
+        // The site read the receipt and something didn't match the booking: the staff check before confirming.
+        if (b.status == 'requested' && b.depositStatus == 'reported' && b.depositCheck == 'flagged') _FlaggedReceipt(notes: b.depositCheckNotes),
         if (b.depositStatus == 'reported' || b.depositStatus == 'received')
           Align(
             alignment: AlignmentDirectional.centerStart,
@@ -1529,4 +1531,44 @@ Future<void> _showReceipt(BuildContext context, String bookingId) async {
   if (!context.mounted) return;
   if (url == null) return showToast(context, 'لم يرفع صورة للوصل، أرسل رقم العملية فقط.');
   openImage(context, url);
+}
+
+/// A deposit receipt the site read and found something off in (the amount, the
+/// recipient, the date): the staff see why, and check their wallet before confirming.
+class _FlaggedReceipt extends StatelessWidget {
+  const _FlaggedReceipt({required this.notes});
+
+  final List<String> notes;
+
+  static const _known = ['amount_low', 'recipient_not_found', 'date_old', 'date_future'];
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final reasons = _known.where(notes.contains);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: c.warning.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: c.warning.withValues(alpha: 0.4)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 4,
+        children: [
+          Row(
+            spacing: 6,
+            children: [
+              Icon(PhBold.warningCircle, size: 18, color: c.warning),
+              Expanded(child: T(st('bookings.checkFlagged'), weight: FontWeight.w700)),
+            ],
+          ),
+          for (final r in reasons) T('• ${st('bookings.checkReasons.$r')}', size: 14),
+          T(st('bookings.checkNote'), size: 13, muted: true),
+        ],
+      ),
+    );
+  }
 }

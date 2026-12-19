@@ -4,6 +4,8 @@ import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/image_clean.dart';
+import '../core/site_api.dart';
+import '../core/upload.dart';
 
 SupabaseClient get _db => Supabase.instance.client;
 
@@ -82,14 +84,22 @@ Future<String> _store(String bucket, String folder, XFile file) async {
 /// The venue's Zain Cash QR picture (owners and managers only).
 Future<String> uploadDepositQr(String venueId, XFile file) => _store('venue-deposit-qr', venueId, file);
 
-/// The member's screenshot of the transfer, then the deposit is reported
-/// with it (the venue's staff are told).
+/// The member's screenshot of the transfer, read on the site's server before
+/// the booking holds its time (/api/app/deposit): not a receipt, or one sent
+/// for another booking, and nothing is kept. Fails with a [SiteError] whose
+/// code names why (receipt_not_a_receipt, receipt_app_screen, receipt_reused…).
 Future<void> submitDeposit(String bookingId, XFile receipt, {String? reference}) async {
-  final path = await _store('deposit-receipts', bookingId, receipt);
-  await _db.rpc(
-    'submit_booking_deposit',
-    params: {'p_booking_id': bookingId, 'p_receipt_path': path, 'p_reference': (reference ?? '').trim().isEmpty ? null : reference!.trim()},
+  final res = await siteUpload(
+    '/api/app/deposit',
+    field: 'receipt',
+    file: receipt,
+    fields: {'booking_id': bookingId, if ((reference ?? '').trim().isNotEmpty) 'reference': reference!.trim()},
   );
+  if (res.ok) return;
+  final reasons = res.data['reasons'];
+  // A picture that isn't a receipt: say which kind it was.
+  if (res.error == 'receipt_rejected' && reasons is List && reasons.isNotEmpty) throw SiteError('receipt_${reasons.first}');
+  throw SiteError(res.error ?? 'generic');
 }
 
 /// The old way, kept for venues without methods: a reference typed in.
