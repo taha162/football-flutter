@@ -135,9 +135,19 @@ Future<List<Member>> teamMembers(String id) async {
   return _rows(data).map(Member.new).toList()..sort((a, b) => (_roleOrder[a.role] ?? 3).compareTo(_roleOrder[b.role] ?? 3));
 }
 
+final _uuid = RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', caseSensitive: false);
+
+/// Whether [s] is an id as the database makes them (a UUID).
+bool isUuid(String s) => _uuid.hasMatch(s);
+
 /// Everything the team's page shows.
 Future<({TeamDetail? team, List<Member> members, List<TeamMatch> matches, List<Recruitment> recruitment, String? myRequestId, String? conversationId})>
 loadTeamPage(String id, String userId) async {
+  // The id goes into a filter expression below: only a real id may (never
+  // text that could add conditions), as on the site.
+  if (!isUuid(id)) {
+    return (team: null, members: const <Member>[], matches: const <TeamMatch>[], recruitment: const <Recruitment>[], myRequestId: null, conversationId: null);
+  }
   final r = await Future.wait<dynamic>([
     getTeam(id),
     teamMembers(id),
