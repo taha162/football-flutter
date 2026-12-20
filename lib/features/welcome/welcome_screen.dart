@@ -15,6 +15,7 @@ import '../../core/theme.dart';
 import '../../ui/icons.dart';
 import '../../ui/kit.dart';
 import '../auth/step_page.dart';
+import 'intro_pages.dart';
 
 /// Whether the welcome has been seen on this phone (read once at start-up).
 abstract final class Welcome {
@@ -54,8 +55,28 @@ class WelcomeScreen extends StatefulWidget {
   State<WelcomeScreen> createState() => _WelcomeScreenState();
 }
 
+/// The first launch, in order: the opening, what the app does, then the welcome.
+enum _Phase { opening, intro, welcome }
+
 class _WelcomeScreenState extends State<WelcomeScreen> {
-  late bool _opening = !WelcomeScreen.skipOpening;
+  late var _phase = WelcomeScreen.skipOpening ? _Phase.welcome : _Phase.opening;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Loaded while the opening plays, so no picture pops in later.
+    for (final a in const [
+      'assets/images/welcome/intro_near.webp',
+      'assets/images/welcome/intro_book.webp',
+      'assets/images/welcome/intro_team.webp',
+      'assets/images/welcome/player.webp',
+      'assets/images/welcome/icon_ball.webp',
+      'assets/images/welcome/icon_pin.webp',
+      'assets/images/welcome/icon_trophy.webp',
+    ]) {
+      precacheImage(AssetImage(a), context).catchError((_) {});
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -66,7 +87,11 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
         opacity: a,
         child: ScaleTransition(scale: Tween(begin: 1.04, end: 1.0).animate(a), child: child),
       ),
-      child: _opening ? _Opening(key: const ValueKey('opening'), onDone: () => setState(() => _opening = false)) : const _Welcome(key: ValueKey('welcome')),
+      child: switch (_phase) {
+        _Phase.opening => _Opening(key: const ValueKey('opening'), onDone: () => setState(() => _phase = _Phase.intro)),
+        _Phase.intro => IntroPages(key: const ValueKey('intro'), onDone: () => setState(() => _phase = _Phase.welcome)),
+        _Phase.welcome => const _Welcome(key: ValueKey('welcome')),
+      },
     );
   }
 }

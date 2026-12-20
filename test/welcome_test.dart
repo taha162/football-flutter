@@ -48,7 +48,7 @@ void main() {
     );
   }
 
-  testWidgets('the opening plays, then the welcome with the slogan; «أنشئ حسابًا» marks it seen', (tester) async {
+  testWidgets('the opening, the pages about the app, then the welcome with the slogan; «أنشئ حسابًا» marks it seen', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await Welcome.load();
     expect(Welcome.seen, isFalse);
@@ -56,6 +56,16 @@ void main() {
     await steps(tester, 10);
     expect(find.text('أنشئ حسابًا'), findsNothing); // still the opening
     await steps(tester, 45);
+    // What the app does, page by page; the last button opens out into «يلا نبدأ».
+    expect(find.text('لاقي مباراة قريبة منك'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('التالي'));
+    await steps(tester, 8);
+    expect(find.text('احجز ملعبك بدقيقة'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('التالي'));
+    await steps(tester, 8);
+    expect(find.text('سوّي فريقك وتحدّى'), findsOneWidget);
+    await tester.tap(find.text('يلا نبدأ'));
+    await steps(tester, 15);
     expect(find.text(slogan.$1), findsOneWidget);
     expect(find.text(slogan.$2), findsOneWidget);
     expect(find.text('مباريات قريبة'), findsOneWidget);
@@ -70,12 +80,15 @@ void main() {
     expect((await SharedPreferences.getInstance()).getBool('welcome_seen'), isTrue);
   });
 
-  testWidgets('a tap skips the opening; sign in from the welcome', (tester) async {
+  testWidgets('a tap skips the opening, «تخطَّ» the pages; sign in from the welcome', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await Welcome.load();
     await pump(tester, palette: Palette.darkPalette);
     await steps(tester, 3);
     await tester.tapAt(const Offset(200, 400));
+    await steps(tester, 15);
+    // Skip the pages about the app.
+    await tester.tap(find.text('تخطَّ'));
     await steps(tester, 15);
     await tester.tap(find.text('عندك حساب؟ سجّل الدخول', findRichText: true));
     await steps(tester, 5);
