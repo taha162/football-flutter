@@ -36,19 +36,6 @@ Future<PushStatus?> pushStatus() async {
   }
 }
 
-/// Asks the phone for permission to show notifications (the welcome, before
-/// sign-in). The token the phone hands back is only registered after sign-in
-/// ([registerForPush]); this just puts the question. True when allowed.
-Future<bool> askPushPermission() async {
-  if (!_supported) return false;
-  try {
-    await _channel.invokeMethod<String>('token').timeout(const Duration(minutes: 3));
-  } catch (_) {
-    // No Firebase settings in this build, or no answer: the status says the rest.
-  }
-  return (await pushStatus())?.allowed ?? false;
-}
-
 DateTime? _registeredAt;
 
 /// Registers again when the app comes back to the front, at most every 6

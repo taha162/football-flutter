@@ -1241,7 +1241,7 @@ class _ManageTeamScreenState extends ConsumerState<ManageTeamScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 T(r.name, weight: FontWeight.w600),
-                                T([if (r.position != null) st('enums.position.${r.position}'), ?r.message].join(' — '), muted: true, size: 12, maxLines: 2),
+                                T([if (r.position != null) st('enums.position.${r.position}'), ?r.message].join(' · '), muted: true, size: 12, maxLines: 2),
                               ],
                             ),
                           ),

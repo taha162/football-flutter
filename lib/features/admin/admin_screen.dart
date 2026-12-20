@@ -1592,7 +1592,7 @@ class _PromotionsState extends State<_Promotions> {
               Select<String>(
                 label: _a('promoPlace'),
                 hint: _a('promoPlaceHint'),
-                options: [('', _a('promoPlaceNone')), for (final v in d.venues) (v.id, v.address != null ? '${v.name} — ${v.address}' : v.name)],
+                options: [('', _a('promoPlaceNone')), for (final v in d.venues) (v.id, v.address != null ? '${v.name} · ${v.address}' : v.name)],
                 value: _place,
                 onChanged: (v) => setState(() => _place = v),
               ),

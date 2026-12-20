@@ -58,7 +58,7 @@ final routerProvider = Provider<GoRouter>((ref) {
     redirect: (context, state) {
       final at = state.matchedLocation;
       // Open to everyone: signing in or up, a forgotten password, the codes, the policies.
-      final open = const {'/sign-in', '/sign-up', '/forgot', '/verify-email', '/verify-whatsapp'}.contains(at) || at.startsWith('/legal/');
+      final open = const {'/welcome', '/sign-in', '/sign-up', '/forgot', '/verify-email', '/verify-whatsapp'}.contains(at) || at.startsWith('/legal/');
       // The first time the app opens: the welcome, once, before signing in.
       if (!auth.signedIn && !Welcome.seen) return at == '/welcome' ? null : '/welcome';
       if (!auth.signedIn) return open ? null : '/sign-in';

@@ -14,6 +14,7 @@ import '../../core/texts.dart';
 import '../../core/theme.dart';
 import '../../ui/bits.dart';
 import '../../ui/form.dart';
+import 'step_page.dart';
 import '../../ui/icons.dart';
 import '../../ui/kit.dart';
 
@@ -95,23 +96,47 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
     }
   }
 
+  // The steps: who you are, how we reach you, a password; then the code (its own page).
+  int _step = 0;
+  bool _forward = true;
+  static const _fieldStep = {'display_name': 0, 'username': 0, 'phone': 1, 'email': 1, 'password': 2, 'accept_terms': 2};
+
+  bool get _stepReady => switch (_step) {
+    0 => _name.text.trim().isNotEmpty && _username.text.trim().isNotEmpty,
+    1 => _login.text.trim().isNotEmpty,
+    _ => _password.text.isNotEmpty && _terms,
+  };
+
+  void _toStep(int s) {
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _forward = s > _step;
+      _step = s;
+    });
+  }
+
+  Future<void> _advance() async {
+    if (_step < 2) return _toStep(_step + 1);
+    await _submit();
+    // A field the site refused: back to the step that has it.
+    final at = _fieldStep[_field?.name];
+    if (mounted && at != null && at != _step) _toStep(at);
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final whatsapp = _method == 'whatsapp';
-    final ready = _name.text.trim().isNotEmpty && _username.text.trim().isNotEmpty && _login.text.trim().isNotEmpty && _password.text.isNotEmpty;
-    return FormPage(
-      title: 'حساب جديد',
-      children: [
-        Segmented<String>(
-          options: const [('whatsapp', 'برقم واتساب'), ('email', 'بالبريد الإلكتروني')],
-          value: _method,
-          onChanged: (m) => setState(() {
-            _method = m;
-            _login.clear();
-          }),
-        ),
-        if (_error != null) Notice(errorText(_error)),
+    final (art, title, subtitle) = switch (_step) {
+      0 => ('assets/images/welcome/card.webp', 'شنو اسمك؟', 'هذا الاسم يشوفه اللاعبون بالمباريات والفرق.'),
+      1 =>
+        whatsapp
+            ? ('assets/images/welcome/phone.webp', 'رقم واتساب مالتك', 'نرسل لك رمز التحقق على واتساب.')
+            : ('assets/images/welcome/envelope.webp', 'بريدك الإلكتروني', 'نرسل لك رمزًا من 6 أرقام على بريدك.'),
+      _ => ('assets/images/welcome/card.webp', 'اختر كلمة مرور', st('auth.passwordHint')),
+    };
+    final fields = switch (_step) {
+      0 => [
         Field(label: 'الاسم الظاهر', controller: _name, autofill: const [AutofillHints.name], maxLength: 40, error: _err('display_name')),
         Field(
           label: 'اسم المستخدم',
@@ -124,6 +149,17 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
           error: _err('username'),
           formatters: [_LowerNoAt()],
         ),
+      ],
+      1 => [
+        Segmented<String>(
+          options: const [('whatsapp', 'واتساب'), ('email', 'البريد الإلكتروني')],
+          value: _method,
+          onChanged: (m) => setState(() {
+            _method = m;
+            _login.clear();
+          }),
+        ),
+        const SizedBox(height: 14),
         whatsapp
             ? Field(
                 key: const ValueKey('phone'),
@@ -144,15 +180,21 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                 autofill: const [AutofillHints.email],
                 error: _err('email'),
               ),
+        if (whatsapp) ...[
+          const SizedBox(height: 8),
+          const T('بالتسجيل بواتساب تصلك عروض «الملعب» على واتساب، وتگدر توقفها من الإعدادات.', muted: true, size: 13),
+        ],
+      ],
+      _ => [
         Field(
           label: 'كلمة المرور',
           controller: _password,
           password: true,
           autofill: const [AutofillHints.newPassword],
-          hint: st('auth.passwordHint'),
           error: _err('password'),
           action: TextInputAction.done,
         ),
+        const SizedBox(height: 6),
         SwitchRow(label: 'أوافق على الشروط وسياسة الخصوصية', value: _terms, onChanged: (v) => setState(() => _terms = v)),
         Align(
           alignment: AlignmentDirectional.centerStart,
@@ -162,26 +204,30 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
           ),
         ),
         if (_err('accept_terms') != null) T(_err('accept_terms')!, color: c.danger),
-        if (whatsapp) const T('بالتسجيل بواتساب تصلك عروض «الملعب» على واتساب، ويمكنك إيقافها من الإعدادات.', muted: true, size: 13),
-        PrimaryButton(label: 'إنشاء الحساب', busy: _busy, onPressed: ready ? _submit : null),
-        Center(
-          child: TextButton(
-            onPressed: () => context.go('/sign-in'),
-            child: Text.rich(
-              TextSpan(
-                style: TextStyle(fontFamily: Fonts.text, color: c.muted, fontSize: 15),
-                children: [
-                  const TextSpan(text: 'لديك حساب؟ '),
-                  TextSpan(
-                    text: 'تسجيل الدخول',
-                    style: TextStyle(color: c.accentText, fontWeight: FontWeight.w700),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
       ],
+    };
+    return PopScope(
+      canPop: _step == 0,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped && _step > 0) _toStep(_step - 1);
+      },
+      child: StepPage(
+        step: _step,
+        total: 4,
+        forward: _forward,
+        art: art,
+        title: title,
+        subtitle: subtitle,
+        onBack: _step > 0 ? () => _toStep(_step - 1) : null,
+        action: _step < 2 ? 'متابعة' : (whatsapp ? 'أرسل الرمز على واتساب' : 'أرسل الرمز على بريدي'),
+        busy: _busy,
+        onAction: _stepReady ? _advance : null,
+        footer: _step == 0 ? const HaveAccount() : null,
+        children: [
+          if (_error != null) ...[Notice(errorText(_error)), const SizedBox(height: 12)],
+          ...fields,
+        ],
+      ),
     );
   }
 }
@@ -347,6 +393,28 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final ready = _code.text.replaceAll(RegExp(r'\D'), '').length >= 6;
+    // Creating an account: the code is its fourth step.
+    if (widget.target.purpose == 'signup') {
+      return StepPage(
+        step: 3,
+        total: 4,
+        art: 'assets/images/welcome/envelope.webp',
+        title: 'تأكيد بريدك',
+        subtitle: 'اكتب الرمز اللي وصلك على ${widget.target.email}.',
+        action: 'تأكيد',
+        busy: _busy,
+        onAction: ready ? _submit : null,
+        footer: TextButton(
+          onPressed: _resend,
+          child: const T('ما وصلني؟ أرسل رمزًا جديدًا', weight: FontWeight.w600),
+        ),
+        children: [
+          if (_message != null) ...[Notice(_message!.text, tone: _message!.tone), const SizedBox(height: 12)],
+          CodeField(controller: _code, onDone: _submit),
+        ],
+      );
+    }
     return FormPage(
       title: _recovery ? 'رمز استعادة كلمة المرور' : 'تأكيد بريدك',
       children: [
@@ -464,10 +532,69 @@ class _VerifyWhatsappScreenState extends ConsumerState<VerifyWhatsappScreen> {
     setState(() => _problem = _whatsappStates[state] ?? _whatsappStates['missing']);
   }
 
+  Widget _codeBox(Palette c, WhatsappCode t) {
+    return Panel(
+      children: [
+        const T('الرمز', muted: true, size: 13, align: TextAlign.center),
+        Semantics(
+          button: true,
+          label: 'الرمز ${t.code}، اضغط للنسخ',
+          excludeSemantics: true,
+          child: Tap(
+            onTap: () async {
+              await Clipboard.setData(ClipboardData(text: t.code));
+              HapticFeedback.selectionClick();
+              if (mounted) setState(() => _copied = true);
+            },
+            child: Directionality(
+              textDirection: TextDirection.ltr,
+              child: Text(
+                t.code,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontFamily: Fonts.score,
+                  fontFeatures: Fonts.tabular,
+                  fontSize: 38,
+                  letterSpacing: 4,
+                  fontWeight: FontWeight.w700,
+                  color: c.accentText,
+                ),
+              ),
+            ),
+          ),
+        ),
+        T(_copied ? 'نُسخ الرمز' : 'اضغط على الرمز لنسخه', muted: true, size: 12, align: TextAlign.center),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final t = widget.target;
+    if (t.purpose == 'signup' && _problem == null) {
+      return StepPage(
+        step: 3,
+        total: 4,
+        art: 'assets/images/welcome/phone.webp',
+        title: 'أرسل الرمز من واتساب',
+        subtitle: 'اضغط الزر، يفتح واتساب والرمز مكتوب، بس اضغط إرسال. نكمل وحدنا لمّا يوصل.',
+        action: 'افتح واتساب وأرسل الرمز',
+        onAction: () => launchUrl(Uri.parse(t.link), mode: LaunchMode.externalApplication),
+        footer: const Padding(
+          padding: EdgeInsets.only(top: 12),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              SizedBox(width: 16, height: 16, child: CircularProgressIndicator.adaptive(strokeWidth: 2)),
+              SizedBox(width: 10),
+              T('ننتظر وصول الرمز', muted: true),
+            ],
+          ),
+        ),
+        children: [_codeBox(c, t)],
+      );
+    }
     return FormPage(
       title: 'التحقق بواتساب',
       children: [
@@ -477,39 +604,7 @@ class _VerifyWhatsappScreenState extends ConsumerState<VerifyWhatsappScreen> {
         ] else ...[
           const T('أرسل هذا الرمز من واتساب رقمك', size: 20, weight: FontWeight.w700),
           const T('اضغط الزر: يفتح واتساب والرمز مكتوب، فقط اضغط إرسال. نكمل وحدنا حين يصل.', muted: true),
-          Panel(
-            children: [
-              const T('الرمز', muted: true, size: 13, align: TextAlign.center),
-              Semantics(
-                button: true,
-                label: 'الرمز ${t.code}، اضغط للنسخ',
-                excludeSemantics: true,
-                child: Tap(
-                  onTap: () async {
-                    await Clipboard.setData(ClipboardData(text: t.code));
-                    HapticFeedback.selectionClick();
-                    if (mounted) setState(() => _copied = true);
-                  },
-                  child: Directionality(
-                    textDirection: TextDirection.ltr,
-                    child: Text(
-                      t.code,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontFamily: Fonts.score,
-                        fontFeatures: Fonts.tabular,
-                        fontSize: 38,
-                        letterSpacing: 4,
-                        fontWeight: FontWeight.w700,
-                        color: c.accentText,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              T(_copied ? 'نُسخ الرمز' : 'اضغط على الرمز لنسخه', muted: true, size: 12, align: TextAlign.center),
-            ],
-          ),
+          _codeBox(c, t),
           PrimaryButton(
             label: 'افتح واتساب وأرسل الرمز',
             onPressed: () => launchUrl(Uri.parse(t.link), mode: LaunchMode.externalApplication),
