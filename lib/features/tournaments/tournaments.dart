@@ -864,7 +864,7 @@ class _TournamentScreenState extends ConsumerState<TournamentScreen> with LiveSc
                       children: [
                         Row(
                           children: [
-                            Expanded(child: T('${r.teamName} — ${st('tournament.registration.${r.status}')}')),
+                            Expanded(child: T('${r.teamName} · ${st('tournament.registration.${r.status}')}')),
                             if (const ['draft', 'registration_open', 'registration_closed'].contains(t.status))
                               SmallButton(
                                 icon: PhBold.x,

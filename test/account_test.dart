@@ -82,22 +82,32 @@ void main() {
     });
   });
 
-  testWidgets('sign-up: the button waits for every field; the method changes the keyboard', (tester) async {
+  testWidgets('sign-up in steps: each waits for its fields; the method changes the keyboard', (tester) async {
     await tester.pumpWidget(
       ProviderScope(
         child: MaterialApp(theme: buildTheme(Palette.light), home: const SignUpScreen()),
       ),
     );
     await tester.pump(const Duration(milliseconds: 600));
-    TextField login() => tester.widget<TextField>(find.byType(TextField).at(2));
-    expect(login().keyboardType, TextInputType.phone);
-    await tester.tap(find.text('بالبريد الإلكتروني'));
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(login().keyboardType, TextInputType.emailAddress);
+    expect(find.text('الخطوة 1 من 4'), findsOneWidget);
     // The username keeps lower case and no leading @.
     await tester.enterText(find.byType(TextField).at(1), '@Ali_10');
     await tester.pump();
     expect(tester.widget<TextField>(find.byType(TextField).at(1)).controller!.text, 'ali_10');
+    // Without a name the step can't go on.
+    await tester.tap(find.text('متابعة'));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('الخطوة 1 من 4'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).at(0), 'علي');
+    await tester.pump();
+    await tester.tap(find.text('متابعة'));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('الخطوة 2 من 4'), findsOneWidget);
+    TextField login() => tester.widget<TextField>(find.byType(TextField).last);
+    expect(login().keyboardType, TextInputType.phone);
+    await tester.tap(find.text('البريد الإلكتروني').first);
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(login().keyboardType, TextInputType.emailAddress);
   });
 
   testWidgets('the segmented control reports the chosen side', (tester) async {

@@ -1,6 +1,9 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../welcome/welcome_screen.dart' show slogan;
+
 import 'package:go_router/go_router.dart';
 
 import '../../core/errors.dart';
@@ -101,6 +104,8 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                           ClipRSuperellipse(borderRadius: BorderRadius.circular(22), child: Image.asset('assets/images/icon.png', width: 84, height: 84)),
                           const SizedBox(height: 10),
                           const T('الملعب', size: 28, weight: FontWeight.w700),
+                          const SizedBox(height: 4),
+                          T('${slogan.$1} ${slogan.$2}', muted: true, size: 14, weight: FontWeight.w600, align: TextAlign.center),
                         ],
                       ),
                     ),

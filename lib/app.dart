@@ -38,6 +38,7 @@ import 'features/teams/recruitment.dart';
 import 'features/teams/teams.dart';
 import 'features/venues/booking.dart';
 import 'features/venues/venue_screen.dart';
+import 'features/welcome/welcome_screen.dart';
 import 'features/venues/venues_screen.dart';
 import 'ui/glass_tab_bar.dart';
 import 'ui/link_text.dart' show openLink;
@@ -57,13 +58,17 @@ final routerProvider = Provider<GoRouter>((ref) {
     redirect: (context, state) {
       final at = state.matchedLocation;
       // Open to everyone: signing in or up, a forgotten password, the codes, the policies.
-      final open = const {'/sign-in', '/sign-up', '/forgot', '/verify-email', '/verify-whatsapp'}.contains(at) || at.startsWith('/legal/');
+      final open = const {'/welcome', '/sign-in', '/sign-up', '/forgot', '/verify-email', '/verify-whatsapp'}.contains(at) || at.startsWith('/legal/');
+      // The first time the app opens: the welcome, once, before signing in.
+      if (!auth.signedIn && !Welcome.seen) return at == '/welcome' ? null : '/welcome';
       if (!auth.signedIn) return open ? null : '/sign-in';
+      if (at == '/welcome') return '/';
       if (auth.needsSecondStep) return at == '/second-step' ? null : '/second-step';
       if (at == '/sign-in' || at == '/sign-up' || at == '/second-step') return '/';
       return null;
     },
     routes: [
+      GoRoute(path: '/welcome', builder: (_, _) => const WelcomeScreen()),
       GoRoute(path: '/sign-in', builder: (_, _) => const SignInScreen()),
       GoRoute(path: '/second-step', builder: (_, _) => const SecondStepScreen()),
       GoRoute(

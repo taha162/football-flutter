@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app.dart';
+import 'features/welcome/welcome_screen.dart';
 import 'core/config.dart';
 import 'core/texts.dart';
 import 'core/net.dart';
@@ -18,6 +19,7 @@ Future<void> main() async {
   await lg.LiquidGlassWidgets.initialize(enablePerformanceMonitor: false, warmUpMode: _android ? lg.GlassWarmUpMode.never : lg.GlassWarmUpMode.auto);
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   await Texts.load();
+  await Welcome.load();
   await _start();
 }
 
