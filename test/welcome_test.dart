@@ -57,7 +57,7 @@ void main() {
     expect(find.text('أنشئ حسابًا'), findsNothing); // still the opening
     await steps(tester, 45);
     // What the app does, page by page; the last button opens out into «يلا نبدأ».
-    expect(find.text('لاقي مباراة قريبة منك'), findsOneWidget);
+    expect(find.text('لگي مباراة قريبة عليك'), findsOneWidget);
     await tester.tap(find.bySemanticsLabel('التالي'));
     await steps(tester, 8);
     expect(find.text('احجز ملعبك بدقيقة'), findsOneWidget);

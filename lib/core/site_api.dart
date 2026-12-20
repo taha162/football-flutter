@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -27,7 +28,8 @@ Future<SiteResult> siteApi(String path, Map<String, dynamic> body, {bool withSes
   }
   try {
     final res = await http.post(Uri.parse('$siteUrl$path'), headers: headers, body: jsonEncode(body)).timeout(const Duration(seconds: 20));
-    final json = res.body.isEmpty ? <String, dynamic>{} : jsonDecode(res.body) as Map<String, dynamic>;
+    final json = siteJson(res);
+    if (json == null) return const SiteResult({}, error: 'server_error');
     final field = json['field'];
     return SiteResult(
       json,
@@ -35,10 +37,27 @@ Future<SiteResult> siteApi(String path, Map<String, dynamic> body, {bool withSes
       fieldName: field is Map ? field['name'] as String? : null,
       fieldError: field is Map ? field['error'] as String? : null,
     );
-  } catch (_) {
-    return const SiteResult({}, error: 'network');
+  } catch (e) {
+    return SiteResult({}, error: siteFailure(e));
   }
 }
+
+/// The JSON a site endpoint answered, or null when the answer isn't JSON: the
+/// hosting platform's own error page (a function that crashed or ran out of
+/// time), which is the site's fault, not the phone's connection.
+Map<String, dynamic>? siteJson(http.Response res) {
+  if (res.body.isEmpty) return <String, dynamic>{};
+  try {
+    final v = jsonDecode(res.body);
+    return v is Map<String, dynamic> ? v : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+/// Why a call to the site failed, honestly: it took too long, or the phone
+/// couldn't reach it at all. Only the second is the member's connection.
+String siteFailure(Object error) => error is TimeoutException ? 'server_slow' : 'network';
 
 /// A site call that failed, carrying the site's error code (thrown where a
 /// screen handles site and database failures the same way).
