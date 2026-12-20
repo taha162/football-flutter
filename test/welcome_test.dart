@@ -11,6 +11,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// The welcome, the first time the app opens: the site's scenes in turn,
 /// permissions asked only on a tap, then sign up or sign in, once.
+/// Lets the page turn play out frame by frame (the welcome's glow and sheen never settle).
+Future<void> steps(WidgetTester tester) async {
+  for (var i = 0; i < 25; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
 void main() {
   setUpAll(() => Texts.useForTests(jsonDecode(File('assets/texts/ar.json').readAsStringSync()) as Map<String, dynamic>));
 
@@ -48,21 +55,21 @@ void main() {
     await Welcome.load();
     expect(Welcome.seen, isFalse);
     await pump(tester);
-    expect(find.text('مباراتك القادمة'), findsOneWidget);
+    expect(find.text('مباراتك'), findsOneWidget); // the title comes word by word
 
     for (final title in ['مباريات تبحث عن لاعبين.', 'ابنِ تشكيلتك، مركزًا بعد مركز.', 'اعثر على ملعبك.', 'حين تبقى الأضواء مشتعلة أطول.', 'خلّك على اطلاع.']) {
-      await tester.tap(find.text('التالي'));
-      await tester.pump(const Duration(seconds: 2));
-      expect(find.text(title), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('التالي'));
+      await steps(tester);
+      expect(find.text(title.split(' ').first), findsOneWidget);
     }
     // Permissions are explained and only asked for on a tap.
     expect(find.text('الإشعارات'), findsOneWidget);
     expect(find.text('الموقع'), findsOneWidget);
     expect(find.text('اسمح'), findsNWidgets(2));
 
-    await tester.tap(find.text('التالي'));
-    await tester.pump(const Duration(seconds: 2));
-    expect(find.text('الملعب بانتظارك.'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('التالي'));
+    await steps(tester);
+    expect(find.text('بانتظارك.'), findsOneWidget);
     await tester.tap(find.text('أنشئ حسابًا مجانيًا'));
     await tester.pumpAndSettle();
     expect(find.text('sign-up page'), findsOneWidget);
@@ -75,11 +82,11 @@ void main() {
     await Welcome.load();
     await pump(tester);
     await tester.tap(find.text('تخطَّ'));
-    await tester.pump(const Duration(seconds: 2));
-    expect(find.text('خلّك على اطلاع.'), findsOneWidget);
-    await tester.tap(find.text('التالي'));
-    await tester.pump(const Duration(seconds: 2));
-    await tester.tap(find.text('عندي حساب — سجّل الدخول'));
+    await steps(tester);
+    expect(find.text('خلّك'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('التالي'));
+    await steps(tester);
+    await tester.tap(find.text('عندي حساب؟ سجّل الدخول'));
     await tester.pumpAndSettle();
     expect(find.text('sign-in page'), findsOneWidget);
   });
