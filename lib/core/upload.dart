@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -34,9 +32,10 @@ Future<SiteResult> siteUpload(String path, {required String field, XFile? file, 
       req.files.add(http.MultipartFile.fromBytes(field, await file.readAsBytes(), filename: name));
     }
     final res = await http.Response.fromStream(await req.send().timeout(const Duration(seconds: 60)));
-    final json = res.body.isEmpty ? <String, dynamic>{} : jsonDecode(res.body) as Map<String, dynamic>;
+    final json = siteJson(res);
+    if (json == null) return const SiteResult({}, error: 'server_error');
     return SiteResult(json, error: json['error'] as String? ?? (res.statusCode >= 400 ? 'upload_failed' : null));
-  } catch (_) {
-    return const SiteResult({}, error: 'network');
+  } catch (e) {
+    return SiteResult({}, error: siteFailure(e));
   }
 }
