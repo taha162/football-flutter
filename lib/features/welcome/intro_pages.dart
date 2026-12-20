@@ -22,7 +22,7 @@ class IntroPages extends StatefulWidget {
 }
 
 const _pages = [
-  ('assets/images/welcome/intro_near.webp', 'لاقي مباراة قريبة منك', 'شوف المباريات اللي تدوّر لاعبين بمنطقتك، وانضم بضغطة وحدة.'),
+  ('assets/images/welcome/intro_near.webp', 'لگي مباراة قريبة عليك', 'شوف المباريات اللي تحتاج لاعبين، وانضم بضغطة وحدة.'),
   ('assets/images/welcome/intro_book.webp', 'احجز ملعبك بدقيقة', 'اختار اليوم والساعة، ادفع العربون من التطبيق، وموعدك محجوز.'),
   ('assets/images/welcome/intro_team.webp', 'سوّي فريقك وتحدّى', 'جمّع ربعك، نسّقوا بالدردشة، وشاركوا بالبطولات.'),
 ];
