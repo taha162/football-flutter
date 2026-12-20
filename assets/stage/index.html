@@ -1,0 +1,45 @@
+<!doctype html>
+<!-- The welcome's stage: the site's landing 3D (stage.js, built from the site's
+     src/components/stage/app-entry.ts). The app draws the words and buttons on top. -->
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<style>
+@font-face { font-family: "Barlow Condensed"; font-weight: 600; src: url(../fonts/BarlowCondensed_600SemiBold.ttf); }
+@font-face { font-family: "Barlow Condensed"; font-weight: 700 800; src: url(../fonts/BarlowCondensed_700Bold.ttf); }
+:root { --font-arabic: system-ui, -apple-system, "Noto Sans Arabic", sans-serif; --font-latin: "Barlow Condensed", system-ui, sans-serif; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #050806; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+#stage, #still, #grade { position: absolute; inset: 0; width: 100%; height: 100%; }
+#stage { display: block; opacity: 0; transition: opacity .9s ease; }
+html[data-stage="live"] #stage { opacity: 1; }
+/* Where WebGL is missing: the site's still image of the pitch at night. */
+#still { opacity: 0; background: #050806 url(pitch-night.svg) 62% 55% / cover no-repeat; transform: scaleX(-1); transition: opacity .9s ease; }
+html[data-stage="fallback"] #still { opacity: 1; }
+/* The site's portrait grade: the subject high, a dark floor for the words low. */
+#grade { pointer-events: none; background:
+  linear-gradient(to bottom, rgb(5 7 6 / .65) 0, rgb(5 7 6 / 0) 6rem),
+  linear-gradient(to top, rgb(8 11 9 / .94) 0, rgb(8 11 9 / .6) 40%, rgb(8 11 9 / 0) 64%),
+  radial-gradient(140% 90% at 50% 35%, transparent 55%, rgb(0 0 0 / .5) 100%); }
+#grade::after { content: ""; position: absolute; inset: 0; opacity: .06;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+#ball { position: absolute; left: 0; top: 0; width: max(4rem, calc(var(--ball-r, 1rem) * 3)); aspect-ratio: 1; translate: -50% -50%;
+  border: 0; border-radius: 999px; background: transparent; padding: 0; touch-action: none; z-index: 2; }
+#ball[data-on="false"] { visibility: hidden; }
+#ball::before { content: ""; position: absolute; left: 50%; top: 50%; width: calc(var(--ball-r, 1rem) * 2 + 16px); aspect-ratio: 1; translate: -50% -50%;
+  border-radius: 999px; border: 1.5px solid rgb(191 245 59 / .75); animation: breathe 2.8s ease-in-out infinite; }
+.hint { position: absolute; left: 50%; top: calc(50% + var(--ball-r, 1rem) + 1.1rem); translate: -50% 0; white-space: nowrap; padding: .3rem .8rem;
+  border-radius: 999px; background: rgb(5 7 6 / .62); font: 600 13px var(--font-arabic); color: rgb(233 241 235 / .9); pointer-events: none; animation: breathe 2.8s ease-in-out infinite; }
+html[data-kicked="true"] .hint, html[data-kicked="true"] #ball::before { display: none; }
+@keyframes breathe { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .hint, #ball::before { animation: none; } }
+</style>
+</head>
+<body>
+<div id="still"></div>
+<canvas id="stage"></canvas>
+<div id="grade"></div>
+<button id="ball" type="button" data-on="false" aria-label="اركل الكرة"><span class="hint">اسحب الكرة لتركلها</span></button>
+<script src="stage.js"></script>
+</body>
+</html>
