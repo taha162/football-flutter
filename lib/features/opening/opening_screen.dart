@@ -290,12 +290,14 @@ class _OpeningScreenState extends State<OpeningScreen> with SingleTickerProvider
     // The words the logo itself carries are the logo's own lettering; the rest is written.
     final named = _look.title == OpeningLook.defaultTitle, sworn = _look.line == OpeningLook.defaultLine;
     double seen(double after) => Curves.easeOutCubic.transform(((t - start - after) / .4).clamp(0.0, 1.0));
-    Widget lettering(List<double> seen, {double top = LogoMark.height, double bottom = LogoMark.wholeHeight}) =>
-        CustomPaint(size: Size(LogoMark.width, bottom - top) * place.unit, painter: _WordsPainter(place.unit, bright, top, seen));
+    Widget lettering(List<double> seen, {double top = LogoMark.height, double bottom = LogoMark.wholeHeight}) => Semantics(
+      label: [if (named) _look.title, if (sworn) _look.line].join('. '),
+      child: CustomPaint(size: Size(LogoMark.width, bottom - top) * place.unit, painter: _WordsPainter(place.unit, bright, top, seen)),
+    );
 
     return Positioned(
-      left: 0,
-      right: 0,
+      left: 24,
+      right: 24,
       top: place.logo.dy + place.half + (named && sworn ? 0 : 20),
       child: DefaultTextStyle.merge(
         textAlign: TextAlign.center,
