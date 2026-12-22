@@ -56,13 +56,7 @@ jobs:
         run: |
           if [ -n "$GOOGLE_SERVICES_JSON" ]; then
             printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
-            # A file for another app id would leave notifications off without a word.
-            APP_ID=$(sed -n 's/^val appId = "\(.*\)"$/\1/p' android/app/build.gradle.kts)
-            jq -e --arg id "$APP_ID" 'any(.client[]; .client_info.android_client_info.package_name == $id)' android/app/google-services.json > /dev/null || {
-              echo "::error::GOOGLE_SERVICES_JSON has no Android app «$APP_ID». Add it in Firebase (Project settings, Add app), then save the new google-services.json in the secret."
-              exit 1
-            }
-            echo "Notifications: on ($APP_ID)"
+            echo "Notifications: on"
           else
             echo "Notifications: off (no GOOGLE_SERVICES_JSON secret)"
           fi
@@ -103,6 +97,25 @@ jobs:
           name: al-malab-flutter-apk
           path: al-malab-flutter.apk
           retention-days: 14
+
+  firebase:
+    # Firebase's file for another app id leaves the notifications off without a
+    # word: the app builds and opens as usual. So it is a check of its own.
+    name: Firebase knows the app
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          APP_ID=$(sed -n 's/^val appId = "\(.*\)"$/\1/p' android/app/build.gradle.kts)
+          if [ -z "$GOOGLE_SERVICES_JSON" ]; then echo "No GOOGLE_SERVICES_JSON secret: the app builds without notifications"; exit 0; fi
+          printf '%s' "$GOOGLE_SERVICES_JSON" | jq -e --arg id "$APP_ID" 'any(.client[]; .client_info.android_client_info.package_name == $id)' > /dev/null || {
+            echo "::error::GOOGLE_SERVICES_JSON has no Android app «$APP_ID», so Android gets no notifications. Add the app in Firebase (Project settings, Add app), then save the new google-services.json in the secret."
+            exit 1
+          }
+          echo "Firebase knows $APP_ID"
 
   launch:
     name: Opens on Android
