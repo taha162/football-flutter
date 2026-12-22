@@ -1,4 +1,5 @@
 import AVFoundation
+import AudioToolbox
 import CallKit
 import Flutter
 import PushKit
@@ -124,6 +125,9 @@ import flutter_callkit_incoming
     }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "MalaabWidget") {
       MalaabWidget.register(with: registrar)
+    }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "MalaabOpening") {
+      MalaabOpening.register(with: registrar)
     }
   }
 }
@@ -325,6 +329,42 @@ final class MalaabAlert: NSObject, FlutterPlugin {
     var top = window?.rootViewController
     while let presented = top?.presentedViewController, !presented.isBeingDismissed { top = presented }
     return top
+  }
+}
+
+/// The opening's kick (the channel «malaab/opening»): a system sound, so it is
+/// silent when the iPhone is, and any music goes on.
+final class MalaabOpening: NSObject, FlutterPlugin {
+  private let assetKey: (String) -> String
+  private var kick: SystemSoundID = 0
+
+  init(assetKey: @escaping (String) -> String) {
+    self.assetKey = assetKey
+  }
+
+  static func register(with registrar: FlutterPluginRegistrar) {
+    let channel = FlutterMethodChannel(name: "malaab/opening", binaryMessenger: registrar.messenger())
+    registrar.addMethodCallDelegate(MalaabOpening(assetKey: { registrar.lookupKey(forAsset: $0) }), channel: channel)
+  }
+
+  func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    switch call.method {
+    case "load":
+      if kick == 0, let asset = call.arguments as? String,
+         let url = Bundle.main.url(forResource: assetKey(asset), withExtension: nil) {
+        AudioServicesCreateSystemSoundID(url as CFURL, &kick)
+      }
+    case "play":
+      let sound = kick
+      kick = 0
+      if sound != 0 {
+        AudioServicesPlaySystemSoundWithCompletion(sound) { AudioServicesDisposeSystemSoundID(sound) }
+      }
+    default:
+      result(FlutterMethodNotImplemented)
+      return
+    }
+    result(nil)
   }
 }
 

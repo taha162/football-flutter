@@ -13,6 +13,7 @@ import 'links.dart';
 import 'package:home_widget/home_widget.dart';
 
 import '../data/models.dart';
+import '../features/opening/opening_look.dart';
 
 /// Shared between the app and the iPhone widget extension (App Group).
 const widgetAppGroup = 'group.com.almalab.flutter';
@@ -79,6 +80,8 @@ String? _lastWritten;
 /// unsigned iPhone build whose App Group isn't granted, just keeps its old
 /// widget.
 Future<void> syncHomeWidget(MatchCard? next) async {
+  // Also for the opening's line: «مباراتك اليوم …».
+  unawaited(Opening.rememberMatch(next?.startsAt));
   if (!_supported) return;
   final entries = widgetEntries(next);
   final key = entries.toString();

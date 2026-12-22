@@ -38,6 +38,8 @@ import 'features/teams/recruitment.dart';
 import 'features/teams/teams.dart';
 import 'features/venues/booking.dart';
 import 'features/venues/venue_screen.dart';
+import 'features/opening/opening_look.dart';
+import 'features/opening/opening_screen.dart';
 import 'features/welcome/welcome_screen.dart';
 import 'features/venues/venues_screen.dart';
 import 'ui/glass_tab_bar.dart';
@@ -339,9 +341,15 @@ class _MalaabAppState extends ConsumerState<MalaabApp> {
     if (identical(hub, _hub)) return;
     try {
       _hub?.setting.removeListener(_settingChanged);
+      _hub?.openings.removeListener(_openingsChanged);
     } catch (_) {}
-    _hub = hub?..setting.addListener(_settingChanged);
+    _hub = hub
+      ?..setting.addListener(_settingChanged)
+      ..openings.addListener(_openingsChanged);
   }
+
+  /// The admins changed the opening: brought onto the phone now, for the next one.
+  void _openingsChanged() => unawaited(Opening.refresh(now: true));
 
   /// The admins published a new version: asked now, not at the next opening.
   void _settingChanged() {
@@ -369,6 +377,7 @@ class _MalaabAppState extends ConsumerState<MalaabApp> {
     // (a token it changed, a permission given in its settings meanwhile).
     _life = AppLifecycleListener(
       onResume: () {
+        unawaited(Opening.refresh());
         if (ref.read(authProvider).userId != null) unawaited(refreshPushRegistration());
       },
     );
@@ -377,8 +386,10 @@ class _MalaabAppState extends ConsumerState<MalaabApp> {
     // Signed in (now, or already when the app opens): this phone gets the
     // member's notifications.
     if (ref.read(authProvider).userId != null) registerForPush();
-    // A new version from the admins: asked once the first page is up.
-    Future<void>.delayed(const Duration(milliseconds: 1500), () {
+    // What the next opening shows; and a new version from the admins: both
+    // asked once this opening is over and the first page is up.
+    unawaited(Opening.over.then((_) => Opening.refresh()));
+    Opening.over.then((_) => Future<void>.delayed(const Duration(milliseconds: 1500))).then((_) {
       if (!mounted) return;
       final key = ref.read(routerProvider).routerDelegate.navigatorKey;
       if (key.currentContext == null) return;
@@ -431,7 +442,14 @@ class _MalaabAppState extends ConsumerState<MalaabApp> {
                   style: const TextStyle(fontFamily: Fonts.text),
                   // The call screen over every page (a call carries on as the member moves).
                   child: KeyboardHelper(
-                    child: Stack(fit: StackFit.expand, children: [child!, const CallOverlay()]),
+                    // The opening is over the pages, under a call.
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        OpeningHost(child: child!),
+                        const CallOverlay(),
+                      ],
+                    ),
                   ),
                 ),
               ),

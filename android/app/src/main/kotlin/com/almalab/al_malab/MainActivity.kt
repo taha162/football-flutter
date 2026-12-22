@@ -4,7 +4,9 @@ import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.media.AudioAttributes
 import android.media.MediaMetadataRetriever
+import android.media.SoundPool
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -19,6 +21,7 @@ import com.hiennv.flutter_callkit_incoming.CallkitNotificationService
 import com.hiennv.flutter_callkit_incoming.CallkitIncomingBroadcastReceiver
 import com.hiennv.flutter_callkit_incoming.getDataActiveCalls
 import com.google.firebase.messaging.FirebaseMessaging
+import io.flutter.FlutterInjector
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -80,6 +83,19 @@ class MainActivity : FlutterActivity() {
         else -> result.notImplemented()
       }
     }
+    // The opening's kick (lib/features/opening): one of the phone's own
+    // interface sounds, so it is silent when the phone is, and any music goes on.
+    MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "malaab/opening").setMethodCallHandler { call, result ->
+      try {
+        when (call.method) {
+          "load" -> loadKick(call.arguments as String)
+          "play" -> playKick()
+        }
+      } catch (_: Exception) {
+        // No sound, never a failed start.
+      }
+      result.success(null)
+    }
     // A video picked to send: a still of its first half second (the video stays as it is).
     MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "malaab/video").setMethodCallHandler { call, result ->
       val path = call.argument<String>("path")
@@ -107,6 +123,33 @@ class MainActivity : FlutterActivity() {
         runOnUiThread { result.success(answer) }
       }.start()
     }
+  }
+
+  private var kick: SoundPool? = null
+  private var kickId = 0
+
+  private fun loadKick(asset: String) {
+    if (kick != null) return
+    val pool = SoundPool.Builder()
+        .setMaxStreams(1)
+        .setAudioAttributes(
+            AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build())
+        .build()
+    kick = pool
+    assets.openFd(FlutterInjector.instance().flutterLoader().getLookupKeyForAsset(asset)).use { kickId = pool.load(it, 1) }
+  }
+
+  /// Once per opening, then its memory is given back.
+  private fun playKick() {
+    val pool = kick ?: return
+    pool.play(kickId, 0.8f, 0.8f, 1, 0, 1f)
+    Handler(Looper.getMainLooper()).postDelayed({
+      pool.release()
+      if (kick === pool) kick = null
+    }, 2000)
   }
 
   private fun token(result: MethodChannel.Result) {

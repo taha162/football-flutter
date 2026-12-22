@@ -16,8 +16,8 @@ Future<void> steps(WidgetTester tester, [int n = 25]) async {
   }
 }
 
-/// The welcome, the first time the app opens: the opening, then the slogan,
-/// the player and the buttons; it is seen once.
+/// The welcome, the first time the app opens: the pages about the app, then the
+/// slogan, the player and the buttons; it is seen once.
 void main() {
   setUpAll(() => Texts.useForTests(jsonDecode(File('assets/texts/ar.json').readAsStringSync()) as Map<String, dynamic>));
 
@@ -48,14 +48,13 @@ void main() {
     );
   }
 
-  testWidgets('the opening, the pages about the app, then the welcome with the slogan; «أنشئ حسابًا» marks it seen', (tester) async {
+  testWidgets('the pages about the app, then the welcome with the slogan; «أنشئ حسابًا» marks it seen', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await Welcome.load();
     expect(Welcome.seen, isFalse);
     await pump(tester);
     await steps(tester, 10);
-    expect(find.text('أنشئ حسابًا'), findsNothing); // still the opening
-    await steps(tester, 45);
+    expect(find.text('أنشئ حسابًا'), findsNothing); // the pages come first
     // What the app does, page by page; the last button opens out into «يلا نبدأ».
     expect(find.text('لگي مباراة قريبة عليك'), findsOneWidget);
     await tester.tap(find.bySemanticsLabel('التالي'));
@@ -80,13 +79,11 @@ void main() {
     expect((await SharedPreferences.getInstance()).getBool('welcome_seen'), isTrue);
   });
 
-  testWidgets('a tap skips the opening, «تخطَّ» the pages; sign in from the welcome', (tester) async {
+  testWidgets('«تخطَّ» skips the pages; sign in from the welcome', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await Welcome.load();
     await pump(tester, palette: Palette.darkPalette);
-    await steps(tester, 3);
-    await tester.tapAt(const Offset(200, 400));
-    await steps(tester, 15);
+    await steps(tester, 10);
     // Skip the pages about the app.
     await tester.tap(find.text('تخطَّ'));
     await steps(tester, 15);

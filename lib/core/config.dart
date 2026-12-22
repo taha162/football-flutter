@@ -37,6 +37,9 @@ class RemoteConfig {
     return _fetch(prefs);
   }
 
+  /// Whether an earlier start left one here (only the very first has none).
+  static Future<bool> get known async => _parse((await SharedPreferences.getInstance()).getString(_key)) != null;
+
   static RemoteConfig? _parse(String? body) {
     if (body == null) return null;
     try {

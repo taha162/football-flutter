@@ -19,11 +19,12 @@ import '../../ui/glass.dart';
 import '../../ui/icons.dart';
 import '../../ui/image_editor.dart';
 import '../../ui/kit.dart';
+import 'opening_section.dart';
 
 SupabaseClient get _db => Supabase.instance.client;
 
 /// The admins' section for what the app shows (the site's /admin/app, …0058,
-/// …0062): a notification to everyone, the home banners (2:1, up to ten:
+/// …0062, …0065): the opening screen, a notification to everyone, the home banners (2:1, up to ten:
 /// add, link, show or hide, order, delete) and the new-version notice. The
 /// database checks the admin role on every call; storage lets only admins
 /// write the pictures.
@@ -264,6 +265,8 @@ class _AdminAppSectionState extends State<AdminAppSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        AdminOpenings(say: widget.say),
+        const SizedBox(height: 22),
         Section(
           title: 'إشعار للجميع',
           children: [

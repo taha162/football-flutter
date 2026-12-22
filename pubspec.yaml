@@ -53,6 +53,7 @@ flutter:
   assets:
     - assets/texts/ar.json
     - assets/images/icon.png
+    - assets/sounds/kick.wav
     - assets/images/welcome/
   fonts:
     - family: BarlowCondensed

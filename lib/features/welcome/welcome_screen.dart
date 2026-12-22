@@ -1,7 +1,7 @@
-// The first time the app opens (before sign-in, once per phone): an opening
-// on the night pitch (its lines drawn in lime, a ball's run across it, the
-// logo and the slogan), then the welcome: the slogan, the player, what the app
-// does for a player or for a venue owner, and «أنشئ حسابًا» or sign in.
+// The first time the app opens (before sign-in, once per phone), behind the
+// opening (lib/features/opening): the pages about the app, then the welcome:
+// the slogan, the player, what the app does for a player or for a venue owner,
+// and «أنشئ حسابًا» or sign in.
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -40,26 +40,18 @@ abstract final class Welcome {
 
 const slogan = ('احنا الاسسنا الملعب،', 'واحنا النلعب بي');
 
-const _lime = Color(0xFFBFF53B);
-const _night = Color(0xFF07110C);
-const _stadium = Color(0xFF0E2419);
-
 class WelcomeScreen extends StatefulWidget {
   const WelcomeScreen({super.key});
-
-  /// Tests: start on the welcome itself, without the opening.
-  @visibleForTesting
-  static bool skipOpening = false;
 
   @override
   State<WelcomeScreen> createState() => _WelcomeScreenState();
 }
 
-/// The first launch, in order: the opening, what the app does, then the welcome.
-enum _Phase { opening, intro, welcome }
+/// In order: what the app does, then the welcome.
+enum _Phase { intro, welcome }
 
 class _WelcomeScreenState extends State<WelcomeScreen> {
-  late var _phase = WelcomeScreen.skipOpening ? _Phase.welcome : _Phase.opening;
+  var _phase = _Phase.intro;
 
   @override
   void didChangeDependencies() {
@@ -88,217 +80,11 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
         child: ScaleTransition(scale: Tween(begin: 1.04, end: 1.0).animate(a), child: child),
       ),
       child: switch (_phase) {
-        _Phase.opening => _Opening(key: const ValueKey('opening'), onDone: () => setState(() => _phase = _Phase.intro)),
         _Phase.intro => IntroPages(key: const ValueKey('intro'), onDone: () => setState(() => _phase = _Phase.welcome)),
         _Phase.welcome => const _Welcome(key: ValueKey('welcome')),
       },
     );
   }
-}
-
-// ───────────────────────── the opening
-
-class _Opening extends StatefulWidget {
-  const _Opening({super.key, required this.onDone});
-
-  final VoidCallback onDone;
-
-  @override
-  State<_Opening> createState() => _OpeningState();
-}
-
-class _OpeningState extends State<_Opening> with SingleTickerProviderStateMixin {
-  // 0–.38 the pitch lines draw in; .18–.6 the ball's run; .55–.72 the logo; .66–.82 the slogan; then on.
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 3600));
-  var _done = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _c.forward().whenComplete(_finish);
-  }
-
-  void _finish() {
-    if (_done || !mounted) return;
-    _done = true;
-    widget.onDone();
-  }
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  double _seg(double a, double b, [Curve curve = Curves.easeInOutCubic]) => curve.transform(((_c.value - a) / (b - a)).clamp(0.0, 1.0));
-
-  @override
-  Widget build(BuildContext context) {
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
-      child: GestureDetector(
-        // A tap moves straight on.
-        onTap: () {
-          _c.stop();
-          _finish();
-        },
-        child: Material(
-          color: _night,
-          child: AnimatedBuilder(
-            animation: _c,
-            builder: (context, _) {
-              final logo = _seg(.55, .72, Curves.easeOutBack);
-              final words = _seg(.66, .82, Curves.easeOutCubic);
-              final fade = 1 - _seg(.55, .7);
-              return Stack(
-                fit: StackFit.expand,
-                children: [
-                  const DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: RadialGradient(center: Alignment(0, -.1), radius: 1.0, colors: [Color(0xFF123222), _night]),
-                    ),
-                  ),
-                  CustomPaint(
-                    painter: _PitchPainter(lines: _seg(0, .38), run: _seg(.18, .6), fade: fade, pulse: _seg(.5, .7, Curves.easeOut)),
-                  ),
-                  Center(
-                    child: Opacity(
-                      opacity: logo.clamp(0.0, 1.0),
-                      child: Transform.scale(
-                        scale: .6 + .4 * logo,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              width: 96,
-                              height: 96,
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(26),
-                                boxShadow: [BoxShadow(color: _lime.withValues(alpha: .45 * logo.clamp(0.0, 1.0)), blurRadius: 40)],
-                              ),
-                              child: ClipRRect(borderRadius: BorderRadius.circular(26), child: Image.asset('assets/images/icon.png')),
-                            ),
-                            const SizedBox(height: 18),
-                            const Text(
-                              'الملعب',
-                              style: TextStyle(color: Colors.white, fontSize: 40, fontWeight: FontWeight.w900, height: 1.1),
-                            ),
-                            const SizedBox(height: 14),
-                            Opacity(
-                              opacity: words,
-                              child: Transform.translate(
-                                offset: Offset(0, 12 * (1 - words)),
-                                child: Column(
-                                  children: [
-                                    Text(
-                                      slogan.$1,
-                                      style: TextStyle(color: Colors.white.withValues(alpha: .85), fontSize: 18, fontWeight: FontWeight.w600),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      slogan.$2,
-                                      style: const TextStyle(color: _lime, fontSize: 18, fontWeight: FontWeight.w800),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              );
-            },
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The night pitch seen from above: its lines drawn in, then a ball's run curving across to the centre spot.
-class _PitchPainter extends CustomPainter {
-  _PitchPainter({required this.lines, required this.run, required this.fade, required this.pulse});
-
-  final double lines, run, fade, pulse;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width, h = size.height;
-    final faint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.4
-      ..color = _lime.withValues(alpha: .16 * fade + .05);
-    // The pitch, a little smaller than the screen, its lines traced in order.
-    final r = Rect.fromLTRB(w * .08, h * .1, w * .92, h * .9);
-    final pitch = Path()
-      ..addRect(r)
-      ..moveTo(r.left, r.center.dy)
-      ..lineTo(r.right, r.center.dy)
-      ..addOval(Rect.fromCircle(center: r.center, radius: w * .17))
-      ..addRect(Rect.fromLTRB(r.left + r.width * .22, r.top, r.right - r.width * .22, r.top + r.height * .14))
-      ..addRect(Rect.fromLTRB(r.left + r.width * .22, r.bottom - r.height * .14, r.right - r.width * .22, r.bottom));
-    for (final m in pitch.computeMetrics()) {
-      canvas.drawPath(m.extractPath(0, m.length * lines), faint);
-    }
-    // A faint grid, like a map under the pitch.
-    final grid = Paint()..color = Colors.white.withValues(alpha: .025 * lines);
-    for (var x = 0.0; x < w; x += 36) {
-      canvas.drawRect(Rect.fromLTWH(x, 0, .8, h), grid);
-    }
-    for (var y = 0.0; y < h; y += 36) {
-      canvas.drawRect(Rect.fromLTWH(0, y, w, .8), grid);
-    }
-    if (run <= 0) return;
-    // The ball's run: from low on the wing, a curve to the centre spot.
-    final path = Path()
-      ..moveTo(w * .78, h * .82)
-      ..cubicTo(w * .95, h * .62, w * .2, h * .66, w * .3, h * .5)
-      ..cubicTo(w * .36, h * .4, w * .5, h * .46, w * .5, h * .5);
-    final m = path.computeMetrics().first;
-    final drawn = m.extractPath(0, m.length * run);
-    final glow = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..strokeWidth = 10
-      ..color = _lime.withValues(alpha: .28 * fade)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8);
-    final line = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..strokeWidth = 3.2
-      ..color = _lime.withValues(alpha: fade);
-    canvas.drawPath(drawn, glow);
-    canvas.drawPath(drawn, line);
-    final tip = m.getTangentForOffset(m.length * run)!.position;
-    // The ball at the head of the run, and rings spreading where it stops.
-    canvas.drawCircle(tip, 9, Paint()..color = Colors.white.withValues(alpha: fade));
-    canvas.drawCircle(
-      tip,
-      9,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2
-        ..color = _stadium.withValues(alpha: fade),
-    );
-    for (var i = 0; i < 2; i++) {
-      final p = (pulse - i * .25).clamp(0.0, 1.0);
-      if (p <= 0) continue;
-      canvas.drawCircle(
-        tip,
-        12 + 70 * p,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2
-          ..color = _lime.withValues(alpha: (1 - p) * .7),
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_PitchPainter old) => old.lines != lines || old.run != run || old.fade != fade || old.pulse != pulse;
 }
 
 // ───────────────────────── the welcome
