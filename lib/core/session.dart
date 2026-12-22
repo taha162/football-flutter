@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../features/opening/opening_look.dart';
 import 'home_widget_sync.dart';
 import 'push.dart';
 import 'site_api.dart';
@@ -57,6 +58,8 @@ class AuthState extends ChangeNotifier {
       if (event.event == AuthChangeEvent.signedOut) {
         needsSecondStep = false;
         profile = null;
+        unawaited(Opening.rememberName(null));
+        unawaited(Opening.rememberMatch(null));
       }
       notifyListeners();
       if (event.session != null && profile == null) unawaited(_loadProfile());
@@ -119,6 +122,7 @@ class AuthState extends ChangeNotifier {
         ],
         venueStaff: (r[2] as List? ?? const []).isNotEmpty,
       );
+      unawaited(Opening.rememberName(profile!.firstName));
       notifyListeners();
     } catch (_) {
       // Shown again on the next change; the screens work without it.

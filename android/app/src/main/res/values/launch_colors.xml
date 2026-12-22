@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The logo's two colours, as the opening starts with (OpeningLook.night, OpeningLook.lime). -->
+<resources>
+    <color name="launch_night">#0C0E0B</color>
+    <color name="launch_ball">#BAFF1B</color>
+</resources>

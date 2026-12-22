@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 and later draw the launch screen themselves, with this in the middle: the same ball, 24dp of its 288. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="288"
+    android:viewportHeight="288">
+    <path
+        android:fillColor="@color/launch_ball"
+        android:pathData="M132,144 a12,12 0 1,0 24,0 a12,12 0 1,0 -24,0" />
+</vector>

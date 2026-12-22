@@ -7,6 +7,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app.dart';
+import 'features/opening/opening_look.dart';
+import 'features/opening/opening_screen.dart';
 import 'features/welcome/welcome_screen.dart';
 import 'core/config.dart';
 import 'core/texts.dart';
@@ -20,6 +22,7 @@ Future<void> main() async {
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   await Texts.load();
   await Welcome.load();
+  await Opening.load();
   await _start();
 }
 
@@ -27,6 +30,8 @@ Future<void> main() async {
 /// kept by supabase_flutter in the app's own storage (SharedPreferences), so
 /// it survives the app being re-signed or reinstalled over itself.
 Future<void> _start() async {
+  // The very first start waits for the site: the ball keeps itself up meanwhile.
+  if (Opening.playing && !await RemoteConfig.known) runApp(const OpeningWait());
   final config = await RemoteConfig.load();
   if (config == null) {
     runApp(OfflineApp(onRetry: _start));

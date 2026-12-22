@@ -48,6 +48,9 @@ class LiveHub {
   final teams = ValueNotifier<int>(0);
   final banners = ValueNotifier<int>(0);
 
+  /// The admins changed the opening screen (…0065).
+  final openings = ValueNotifier<int>(0);
+
   /// The key of a public setting the admins just changed (`app.update`…).
   final setting = ValueNotifier<String?>(null);
 
@@ -94,6 +97,8 @@ class LiveHub {
     switch (p['kind']) {
       case 'banners':
         banners.value++;
+      case 'openings':
+        openings.value++;
       case 'settings':
         // Same key twice in a row still counts as a change.
         setting.value = null;
@@ -105,7 +110,7 @@ class LiveHub {
     for (final ch in [_own, _app]) {
       if (ch != null) Supabase.instance.client.removeChannel(ch);
     }
-    for (final n in [bookings, invitations, friends, teams, banners]) {
+    for (final n in [bookings, invitations, friends, teams, banners, openings]) {
       n.dispose();
     }
     setting.dispose();

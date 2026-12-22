@@ -48,13 +48,13 @@ class PushService : FirebaseMessagingService() {
     val tap = PendingIntent.getActivity(
         this, href.hashCode(), open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     val n = NotificationCompat.Builder(this, CHANNEL)
-        .setSmallIcon(R.mipmap.ic_launcher)
+        .setSmallIcon(R.drawable.ic_stat_logo)
         .setContentTitle(title)
         .setContentText(body)
         .setStyle(
             if (picture != null) NotificationCompat.BigPictureStyle().bigPicture(picture).setSummaryText(body)
             else NotificationCompat.BigTextStyle().bigText(body))
-        .setColor(0xFFB8F23F.toInt())
+        .setColor(0xFFBAFF1B.toInt())
         .setAutoCancel(true)
         .setPriority(NotificationCompat.PRIORITY_HIGH)
         .setContentIntent(tap)

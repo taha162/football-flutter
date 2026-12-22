@@ -20,6 +20,9 @@
         android:label="الملعب"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
+        <!-- The logo beside a notification Android shows by itself, with the app closed. -->
+        <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_stat_logo" />
+        <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="@color/launch_ball" />
         <activity
             android:name=".MainActivity"
             android:exported="true"
