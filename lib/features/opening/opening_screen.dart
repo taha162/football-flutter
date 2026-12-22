@@ -10,7 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
-import 'logo_player.dart';
+import '../../ui/logo.dart';
 import 'opening_look.dart';
 import 'opening_scenes.dart';
 
@@ -287,17 +287,31 @@ class _OpeningScreenState extends State<OpeningScreen> with SingleTickerProvider
       );
     }
 
+    // The words the logo itself carries are the logo's own lettering; the rest is written.
+    final named = _look.title == OpeningLook.defaultTitle, sworn = _look.line == OpeningLook.defaultLine;
+    double seen(double after) => Curves.easeOutCubic.transform(((t - start - after) / .4).clamp(0.0, 1.0));
+    Widget lettering(List<double> seen, {double top = LogoMark.height, double bottom = LogoMark.wholeHeight}) =>
+        CustomPaint(size: Size(LogoMark.width, bottom - top) * place.unit, painter: _WordsPainter(place.unit, bright, top, seen));
+
     return Positioned(
-      left: 24,
-      right: 24,
-      top: place.logo.dy + place.half + 20,
+      left: 0,
+      right: 0,
+      top: place.logo.dy + place.half + (named && sworn ? 0 : 20),
       child: DefaultTextStyle.merge(
         textAlign: TextAlign.center,
         style: TextStyle(color: ink, height: 1.35),
         child: Column(
           children: [
-            if (_look.title.isNotEmpty) rise(0, Text(_look.title, style: const TextStyle(fontSize: 38, fontWeight: FontWeight.w900, height: 1.2))),
-            if (_look.line.isNotEmpty) ...[
+            if (named && sworn)
+              lettering([seen(0), seen(.1), seen(.18)])
+            else if (named)
+              lettering([seen(0), 0, 0], top: LogoMark.name.top, bottom: LogoMark.sloganTop)
+            else if (_look.title.isNotEmpty)
+              rise(0, Text(_look.title, style: const TextStyle(fontSize: 38, fontWeight: FontWeight.w900, height: 1.2))),
+            if (sworn && !named) ...[
+              const SizedBox(height: 10),
+              lettering([0, seen(.1), 0], top: LogoMark.sloganTop, bottom: LogoMark.sloganBottom),
+            ] else if (!sworn && _look.line.isNotEmpty) ...[
               const SizedBox(height: 10),
               for (final (i, l) in lines.indexed)
                 rise(
@@ -366,6 +380,25 @@ class _BadgePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_BadgePainter old) => old.unit != unit || old.look != look;
+}
+
+/// The logo's own lettering, from [top] (in the logo's units) down.
+class _WordsPainter extends CustomPainter {
+  _WordsPainter(this.unit, this.color, this.top, this.seen);
+
+  final double unit, top;
+  final Color color;
+  final List<double> seen;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.scale(unit);
+    canvas.translate(0, -top);
+    paintLogoWords(canvas, accent: color, seen: seen, from: 20 / unit);
+  }
+
+  @override
+  bool shouldRepaint(_WordsPainter old) => old.unit != unit || old.color != color || old.top != top || !listEquals(old.seen, seen);
 }
 
 class _DoorPainter extends CustomPainter {

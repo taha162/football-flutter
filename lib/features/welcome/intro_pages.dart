@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/theme.dart';
 import '../../ui/icons.dart';
 import '../../ui/kit.dart';
+import '../../ui/logo.dart';
 
 class IntroPages extends StatefulWidget {
   const IntroPages({super.key, required this.onDone});
@@ -85,9 +86,7 @@ class _IntroPagesState extends State<IntroPages> with SingleTickerProviderStateM
                     padding: const EdgeInsets.symmetric(horizontal: 20),
                     child: Row(
                       children: [
-                        ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.asset('assets/images/icon.png', width: 28, height: 28)),
-                        const SizedBox(width: 8),
-                        const T('الملعب', size: 18, weight: FontWeight.w900),
+                        const BrandLogo.row(height: 30),
                         const Spacer(),
                         AnimatedOpacity(
                           opacity: _last ? 0 : 1,

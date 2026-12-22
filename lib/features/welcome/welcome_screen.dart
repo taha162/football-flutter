@@ -14,6 +14,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/theme.dart';
 import '../../ui/icons.dart';
 import '../../ui/kit.dart';
+import '../../ui/logo.dart';
 import '../auth/step_page.dart';
 import 'intro_pages.dart';
 
@@ -155,13 +156,7 @@ class _WelcomeState extends State<_Welcome> with SingleTickerProviderStateMixin 
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Row(
-                    children: [
-                      ClipRRect(borderRadius: BorderRadius.circular(9), child: Image.asset('assets/images/icon.png', width: 32, height: 32)),
-                      const SizedBox(width: 8),
-                      const T('الملعب', size: 21, weight: FontWeight.w900),
-                    ],
-                  ),
+                  Row(children: [const BrandLogo.row(height: 34)]),
                   const SizedBox(height: 18),
                   Stack(
                     clipBehavior: Clip.none,

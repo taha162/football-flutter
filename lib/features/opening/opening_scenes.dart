@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../ui/logo.dart';
 import 'logo_player.dart';
 import 'opening_look.dart';
 
@@ -30,7 +31,7 @@ double _mix(double a, double b, double t) => a + (b - a) * t;
 
 /// Where the logo ends up on this screen, whatever the scene.
 class Place {
-  Place(this.size) : unit = math.min(size.width * .52, 220) / LogoMark.width, logo = Offset(size.width / 2, size.height * .4);
+  Place(this.size) : unit = math.min(size.width * .6, 250) / LogoMark.width, logo = Offset(size.width / 2, size.height * .4);
 
   final Size size;
 
@@ -48,14 +49,7 @@ void paintBadge(Canvas canvas, Offset centre, double unit, Color accent, Color g
   canvas.translate(centre.dx, centre.dy);
   canvas.scale(unit);
   canvas.translate(-LogoMark.centre.dx, -LogoMark.centre.dy);
-  final a = Paint()..color = accent, g = Paint()..color = ground;
-  final square = RRect.fromLTRBR(0, 0, LogoMark.width, LogoMark.height, const Radius.circular(LogoMark.corner));
-  canvas.drawRRect(square, a);
-  canvas.drawRect(LogoMark.band, g);
-  canvas.drawCircle(LogoMark.centre, LogoMark.circle, g);
-  canvas.drawPath(LogoPlayer.atRest.figure, a);
-  canvas.drawPath(LogoPlayer.atRest.gaps, g);
-  canvas.drawCircle(LogoMark.ball, LogoMark.ballRadius, a);
+  paintLogoTile(canvas, accent: accent, ground: ground);
   canvas.restore();
 }
 
@@ -144,8 +138,8 @@ class KickPainter extends CustomPainter {
       );
       canvas.save();
       canvas.clipRRect(square);
-      canvas.drawRect(Offset.zero & size, a);
-      canvas.drawRect(Rect.fromLTRB(0, at(LogoMark.band.topLeft).dy, size.width, at(LogoMark.band.bottomLeft).dy), g);
+      canvas.drawRect(Rect.fromLTRB(0, 0, size.width, at(LogoMark.band.topLeft).dy), a);
+      canvas.drawRect(Rect.fromLTRB(0, at(LogoMark.band.bottomLeft).dy, size.width, size.height), a);
       canvas.restore();
       canvas.drawCircle(centre, _mix(far, LogoMark.circle * unit, q), g);
     }
@@ -162,14 +156,13 @@ class KickPainter extends CustomPainter {
     canvas.translate(-LogoMark.centre.dx, -LogoMark.centre.dy);
     if (t > .1 && since < 0) {
       for (final (i, alpha) in const [.05, .09, .16].indexed) {
-        final ghost = LogoPlayer.paths(poseAt(t - .075 + i * .025));
-        canvas.drawPath(ghost.figure, Paint()..color = accent.withValues(alpha: alpha));
+        canvas.drawPath(LogoPlayer.shape(poseAt(t - .075 + i * .025)), Paint()..color = accent.withValues(alpha: alpha));
       }
     }
-    final player = since >= 0 && out == 0 ? LogoPlayer.atRest : LogoPlayer.paths(pose);
-    if (gone < 1) {
-      canvas.drawPath(player.figure, a);
-      canvas.drawPath(player.gaps, g);
+    if (since >= 0 && out == 0) {
+      if (gone < 1) canvas.drawPath(LogoShapes.playerOnly, a);
+    } else if (gone < 1) {
+      LogoPlayer.paint(canvas, pose, accent: accent, ground: ground);
     }
     canvas.restore();
 
@@ -188,7 +181,7 @@ class KickPainter extends CustomPainter {
       final o = at(LogoMark.ball);
       canvas.translate(o.dx + squash * 10 * unit, o.dy);
       canvas.scale(1 - squash, 1 + squash * .6);
-      canvas.drawCircle(Offset.zero, LogoMark.ballRadius * unit, paint);
+      _ballArt(canvas, LogoMark.ballRadius * unit, paint);
       canvas.restore();
       return;
     }
@@ -203,7 +196,22 @@ class KickPainter extends CustomPainter {
       if (q <= 0) continue;
       canvas.drawCircle(way(q), wide(q) * (1 - i * .13), Paint()..color = look.accent.withValues(alpha: .22 - i * .035));
     }
-    canvas.drawCircle(way(p), wide(p), paint);
+    canvas.save();
+    canvas.translate(way(p).dx, way(p).dy);
+    // The launch screen's plain ball turns into the logo's as it goes up, and
+    // spins until the foot meets it, there as the logo has it.
+    canvas.drawCircle(Offset.zero, wide(p), Paint()..color = look.background);
+    canvas.drawCircle(Offset.zero, wide(p), Paint()..color = look.accent.withValues(alpha: 1 - _seg(p, .04, .3)));
+    canvas.rotate((p - 1) * 9);
+    _ballArt(canvas, wide(p), paint);
+    canvas.restore();
+  }
+
+  /// The logo's ball about the canvas's origin.
+  static void _ballArt(Canvas canvas, double radius, Paint paint) {
+    canvas.scale(radius / LogoMark.ballRadius);
+    canvas.translate(-LogoMark.ball.dx, -LogoMark.ball.dy);
+    canvas.drawPath(LogoShapes.ball, paint);
   }
 
   /// The ball on the phone's launch screen (android launch_ball.xml, the iPhone's LaunchImage).

@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' show PictureRecorder;
 
 import 'package:al_malab/core/texts.dart';
 import 'package:al_malab/core/theme.dart';
@@ -8,6 +9,7 @@ import 'package:al_malab/features/opening/logo_player.dart';
 import 'package:al_malab/features/opening/opening_file.dart';
 import 'package:al_malab/features/opening/opening_look.dart';
 import 'package:al_malab/features/opening/opening_screen.dart';
+import 'package:al_malab/ui/logo.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -122,9 +124,46 @@ void main() {
     expect(say(wednesday, name: null, match: '2026-12-23T17:30:00Z'), isNull);
   });
 
-  test('at rest the player is the logo itself', () {
-    final still = LogoPlayer.paths(PlayerPose.kick), rest = LogoPlayer.atRest;
-    expect(still.figure.getBounds(), rest.figure.getBounds());
+  group("the owner's logo", () {
+    Future<List<int>> drawn(void Function(Canvas) paint) async {
+      final r = PictureRecorder();
+      final c = Canvas(r)..scale(3);
+      c.drawColor(logoInk, BlendMode.src);
+      paint(c);
+      final image = await r.endRecording().toImage(1050, 1040);
+      return (await image.toByteData())!.buffer.asUint8List();
+    }
+
+    testWidgets('the player who kicks ends as the very player of the logo', (tester) async {
+      await tester.runAsync(() async {
+        final logo = await drawn((c) => c.drawPath(LogoShapes.playerOnly, Paint()..color = logoLime));
+        final posed = await drawn((c) => LogoPlayer.paint(c, PlayerPose.kick, accent: logoLime, ground: logoInk));
+        var ink = 0, off = 0;
+        for (var i = 1; i < logo.length; i += 4) {
+          if (logo[i] > 130) ink++;
+          if ((logo[i] - posed[i]).abs() > 130) off++;
+        }
+        expect(ink, greaterThan(5000));
+        expect(off / ink, lessThan(.02));
+      });
+    });
+
+    testWidgets('the tile: lime over and under a black band that runs to its edges', (tester) async {
+      await tester.runAsync(() async {
+        final tile = await drawn(paintLogoTile);
+        Color at(double x, double y) {
+          final i = ((y * 3).round() * 1050 + (x * 3).round()) * 4;
+          return Color.fromARGB(255, tile[i], tile[i + 1], tile[i + 2]);
+        }
+
+        for (final o in const [Offset(175, 20), Offset(20, 140), Offset(20, 211), Offset(300, 330)]) {
+          expect(at(o.dx, o.dy), logoLime, reason: '$o');
+        }
+        for (final o in const [Offset(0, 170), Offset(349.5, 170), Offset(20, 148), Offset(20, 204), Offset(175, 60), Offset(2, 2)]) {
+          expect(at(o.dx, o.dy), logoInk, reason: '$o');
+        }
+      });
+    });
   });
 
   group('playing', () {
