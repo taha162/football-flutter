@@ -1,4 +1,4 @@
-package com.almalab.al_malab
+package com.almalab.app
 
 import android.Manifest
 import android.content.Intent

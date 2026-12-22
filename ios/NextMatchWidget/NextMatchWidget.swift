@@ -334,7 +334,7 @@ struct NextMatchWidgetBundle: WidgetBundle {
 /// certificate team's keychain between the app and its widget, so the match
 /// is left there too.
 enum WidgetStore {
-  static let appGroup = "group.com.almalab.flutter"
+  static let appGroup = "group.com.almalab.app"
   private static let service = "com.almalab.widget"
   private static let account = "next_match"
 
