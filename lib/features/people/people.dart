@@ -787,7 +787,7 @@ class _Meter extends StatelessWidget {
     final share = value == null ? 0.0 : (value! / 5).clamp(0.0, 1.0).toDouble();
     return Semantics(
       label: label,
-      value: value == null ? '—' : '$value من 5',
+      value: value == null ? '-' : '$value من 5',
       excludeSemantics: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -796,7 +796,7 @@ class _Meter extends StatelessWidget {
             children: [
               Expanded(child: T(label, weight: FontWeight.w600)),
               Text(
-                value == null ? '—' : '$value',
+                value == null ? '-' : '$value',
                 style: TextStyle(fontFamily: Fonts.score, fontFeatures: Fonts.tabular, fontSize: 18, fontWeight: FontWeight.w700, color: c.ink),
               ),
             ],

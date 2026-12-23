@@ -151,7 +151,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 if (nothing)
                   Padding(
                     padding: const EdgeInsets.only(top: 40),
-                    child: T('لا نتائج لـ «${_q.text.trim()}»', muted: true, align: TextAlign.center),
+                    child: T('لا نتائج للبحث عن ${_q.text.trim()}', muted: true, align: TextAlign.center),
                   ),
                 if (_venues.isNotEmpty) ...[
                   const T('الملاعب', size: 18, weight: FontWeight.w700),

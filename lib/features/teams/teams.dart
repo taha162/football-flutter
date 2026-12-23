@@ -975,7 +975,7 @@ class _TeamFormState extends State<TeamForm> {
           const SizedBox(height: 16),
           Select<String>(
             label: st('teamForm.homeVenue'),
-            options: [('', '—'), for (final x in _venues) (x.id, x.name)],
+            options: [('', '-'), for (final x in _venues) (x.id, x.name)],
             value: v.homeVenueId ?? '',
             onChanged: (x) => setState(() => v.homeVenueId = x.isEmpty ? null : x),
           ),

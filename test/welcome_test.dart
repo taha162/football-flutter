@@ -79,13 +79,13 @@ void main() {
     expect((await SharedPreferences.getInstance()).getBool('welcome_seen'), isTrue);
   });
 
-  testWidgets('«تخطَّ» skips the pages; sign in from the welcome', (tester) async {
+  testWidgets('«تخطي» skips the pages; sign in from the welcome', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await Welcome.load();
     await pump(tester, palette: Palette.darkPalette);
     await steps(tester, 10);
     // Skip the pages about the app.
-    await tester.tap(find.text('تخطَّ'));
+    await tester.tap(find.text('تخطي'));
     await steps(tester, 15);
     await tester.tap(find.text('عندك حساب؟ سجّل الدخول', findRichText: true));
     await steps(tester, 5);

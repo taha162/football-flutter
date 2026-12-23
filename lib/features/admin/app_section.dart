@@ -375,7 +375,7 @@ class _AdminAppSectionState extends State<AdminAppSection> {
           children: [
             Panel(
               children: [
-                T('تظهر عند فتح التطبيق لمن إصداره أقل من الإصدار أدناه. «ذكّرني لاحقًا» يخفيها حتى اليوم التالي.', muted: true, size: 13),
+                T('تظهر عند فتح التطبيق لمن إصداره أقل من الإصدار أدناه. زر ذكّرني لاحقًا يخفيها حتى اليوم التالي.', muted: true, size: 13),
                 SwitchRow(label: 'تفعيل نافذة التحديث', value: _updateActive, onChanged: (v) => setState(() => _updateActive = v)),
                 Field(
                   label: 'الإصدار الجديد',

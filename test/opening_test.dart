@@ -67,6 +67,12 @@ void main() {
       expect(openingAt(const [], now), isNull);
     });
 
+    test('the slogan saved earlier with a comma is still the logo\'s own line', () {
+      expect(OpeningLook.defaultLine, 'احنا الاسسنا الملعب واحنا النلعب بي');
+      expect(OpeningLook.fromJson({'line': 'احنا الاسسنا الملعب، واحنا النلعب بي'}).line, OpeningLook.defaultLine);
+      expect(OpeningLook.fromJson({'line': 'كل عام وأنتم بخير، والملعب يجمعنا'}).line, 'كل عام وأنتم بخير، والملعب يجمعنا');
+    });
+
     test('what a later version adds, or a broken row, still opens', () {
       final odd = OpeningLook.fromJson({
         'scene': 'hologram',

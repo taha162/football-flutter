@@ -205,7 +205,7 @@ class _AdminOpeningsState extends State<AdminOpenings> {
   }
 
   Future<void> _delete(AdminOpening o) async {
-    if (!await confirmDialog(context, title: 'حذف شاشة «${o.name}»؟', confirm: 'حذف', destructive: true)) return;
+    if (!await confirmDialog(context, title: 'حذف شاشة ${o.name}؟', confirm: 'حذف', destructive: true)) return;
     await _do(() async {
       final path = await _db.rpc('admin_delete_opening', params: {'p_id': o.look.id});
       if (path is String) await _db.storage.from(_bucket).remove([path]);

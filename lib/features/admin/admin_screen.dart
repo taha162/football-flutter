@@ -455,7 +455,7 @@ class ReportCardState extends State<ReportCard> {
           children: [
             Tag(st('report.categories.${r.category}'), tone: c.danger),
             Tag(_a('targets.${r.targetType}')),
-            T('${formatDateTime(r.createdAt)} · ${_a('reportedBy', {'name': r.reporter ?? '—'})}', muted: true, size: 12),
+            T('${formatDateTime(r.createdAt)} · ${_a('reportedBy', {'name': r.reporter ?? '-'})}', muted: true, size: 12),
           ],
         ),
         if (r.details != null && r.details!.isNotEmpty) T(r.details!),
@@ -776,7 +776,7 @@ class _DeleteMemberState extends State<_DeleteMember> {
               : p.admin
               ? _a('deleteBlockedAdmin')
               : p.ownsVenues.isNotEmpty
-              ? _a('deleteBlockedVenue', {'venues': p.ownsVenues.map((v) => '«$v»').join('، ')})
+              ? _a('deleteBlockedVenue', {'venues': p.ownsVenues.join('، ')})
               : null;
           return _Stack(gap: 10, [
             T(_a('deleteMemberIntro', {'name': p.name})),
@@ -927,7 +927,7 @@ class AdminVenueCardState extends State<AdminVenueCard> {
             if (v.hidden) Tag(_a('hidden'), tone: c.danger),
           ],
         ),
-        T([v.address ?? '—', v.phone ?? '—', '${_a('owner')}: ${v.owner ?? '—'}', formatDateTime(v.createdAt)].join(' · '), muted: true, size: 13),
+        T([v.address ?? '-', v.phone ?? '-', '${_a('owner')}: ${v.owner ?? '-'}', formatDateTime(v.createdAt)].join(' · '), muted: true, size: 13),
         Select<String>(
           label: _a('verificationStatus'),
           options: [for (final s in verificationStatuses) (s, st('venuePage.verification.$s'))],
@@ -1149,7 +1149,7 @@ class _BookingsState extends State<_Bookings> {
               children: [
                 Row(
                   children: [
-                    Expanded(child: T(r.venue ?? '—', weight: FontWeight.w700)),
+                    Expanded(child: T(r.venue ?? '-', weight: FontWeight.w700)),
                     Tag(st('bookings.status.${r.status}')),
                   ],
                 ),
@@ -1620,7 +1620,7 @@ class _PromotionsState extends State<_Promotions> {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   Tag(_a('promoStatus.${x.status}'), tone: x.status == 'sending' ? c.accentText : null),
-                  Tag(x.cityId != null ? (names[x.cityId] ?? '—') : _a('promoAll')),
+                  Tag(x.cityId != null ? (names[x.cityId] ?? '-') : _a('promoAll')),
                   if (x.image) Tag(_a('promoWithImage')),
                   if (x.link) Tag(_a('promoWithLink')),
                   T('${formatDateTime(x.createdAt)}${x.by != null ? ' · ${x.by}' : ''}', muted: true, size: 12),

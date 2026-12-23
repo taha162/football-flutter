@@ -444,7 +444,7 @@ class _Page extends ConsumerWidget {
               icon: PhFill.mapPin,
               label: st('matchDetail.where'),
               // The venue's own place when the match is at one.
-              value: m.venueName ?? (place.isEmpty ? '—' : place),
+              value: m.venueName ?? (place.isEmpty ? '-' : place),
               sub: (m.venueName != null ? [m.fieldName, m.venueAddress ?? place] : [m.locationNote])
                   .whereType<String>()
                   .where((s) => s.trim().isNotEmpty)
