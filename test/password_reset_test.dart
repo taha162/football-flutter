@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:al_malab/app.dart';
+import 'package:al_malab/core/session.dart';
 import 'package:al_malab/core/texts.dart';
 import 'package:al_malab/core/theme.dart';
 import 'package:al_malab/features/auth/account_flow.dart';
@@ -15,7 +16,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' hide AuthState;
 
 const _id = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
 const _user =
@@ -32,6 +33,9 @@ String _token() {
 class _Site {
   final asked = <(String, Map<String, dynamic>)>[];
   bool secondStep = false;
+
+  /// The answer to deleting the account.
+  Future<Map<String, dynamic>> Function()? deleting;
 
   /// The WhatsApp code has not arrived yet.
   bool waiting = false;
@@ -52,6 +56,7 @@ class _Site {
       '/api/app/email-code' => {'next': 'new_password', 'secondStep': secondStep, ...session},
       '/api/app/whatsapp' when waiting => {'state': 'pending'},
       '/api/app/whatsapp' => {'state': 'done', 'next': 'new_password', 'secondStep': secondStep, ...session},
+      '/api/app/delete-account' => await (deleting?.call() ?? Future.value({'error': 'generic'})),
       '/api/app/password' => {'ok': true, if (body['reset'] != true) 'session': session},
       _ => <String, dynamic>{},
     };
@@ -75,6 +80,7 @@ void main() {
           switch (r.url.path) {
             '/auth/v1/user' => _user,
             '/rest/v1/profiles' => '[{"id":"$_id","display_name":"Ali","status":"active","onboarded_at":"2026-01-01T00:00:00Z"}]',
+            '/rest/v1/rpc/my_account_deletion_preview' => '{"admin":false,"owns_venues":[]}',
             _ => '[]',
           },
           200,
@@ -227,6 +233,47 @@ void main() {
       await tester.pump(const Duration(minutes: 2));
     }, site.client);
   });
+
+  // The database's "account deleted" signal comes before the site's answer, or doesn't come at all.
+  for (final signal in [true, false]) {
+    testWidgets('deleting their own account ${signal ? 'with' : 'without'} the signal first: the page says they left, not that the admins removed them', (
+      tester,
+    ) async {
+      final site = _Site();
+      final auth = Supabase.instance.client.auth;
+      await http.runWithClient(() async {
+        await auth.setSession('first-refresh', accessToken: _token());
+        final router = await open(tester);
+        final state = ProviderScope.containerOf(tester.element(find.byType(Navigator).first)).read(authProvider);
+        site.deleting = () async {
+          if (signal) await state.endAccount('deleted');
+          return {'ok': true};
+        };
+        router.push('/delete-account');
+        await _settle(tester);
+        await tester.enterText(find.byType(TextField).at(1), 'My-pass-123');
+        await tester.enterText(find.byType(TextField).at(2), 'حذف');
+        await tester.pump();
+        await tester.ensureVisible(find.text('حذف حسابي نهائياً'));
+        await _settle(tester);
+        await tester.tap(find.text('حذف حسابي نهائياً'));
+        await _settle(tester);
+        await tester.tap(find.text('حذف').last);
+        await _settle(tester);
+        // Signing out finishes outside the test's own clock.
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+        await _settle(tester);
+        expect(find.byType(SignInScreen), findsOneWidget);
+        expect(find.text(st('auth.accountDeleted')), findsOneWidget);
+        expect(find.text(st('auth.accountDeletedByAdmin')), findsNothing);
+        accountEndedBy.value = null;
+        await tester.pumpWidget(const SizedBox());
+        await tester.runAsync(() => auth.signOut(scope: SignOutScope.local));
+        await tester.pump(const Duration(minutes: 2));
+        await tester.pump(const Duration(minutes: 2));
+      }, site.client);
+    });
+  }
 
   testWidgets('the new password can\'t be opened without a code', (tester) async {
     await http.runWithClient(() async {

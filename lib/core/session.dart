@@ -166,9 +166,11 @@ class AuthState extends ChangeNotifier {
   /// The admins suspended or deleted this account: out at once, on this
   /// phone only (its sessions were already ended on the server), and the
   /// sign-in page says why.
+  ///
+  /// The same word comes when the member deletes it themselves ([leaving]).
   Future<void> endAccount(String status) async {
     if (!signedIn) return;
-    accountEndedBy.value = status;
+    accountEndedBy.value = leaving && status == 'deleted' ? 'self' : status;
     unawaited(syncHomeWidget(null));
     // This phone stops receiving their notifications, if the token still may say so.
     try {
@@ -190,6 +192,7 @@ class AuthState extends ChangeNotifier {
       return false;
     }
     needsSecondStep = false;
+    accountEndedBy.value = null;
     await _loadProfile();
     notifyListeners();
     return true;
@@ -242,6 +245,16 @@ class AuthState extends ChangeNotifier {
     return null;
   }
 
+  /// The member is deleting their own account: the server's answer is on its way.
+  bool leaving = false;
+
+  /// Their account is deleted, by themselves.
+  Future<void> left() async {
+    accountEndedBy.value = 'self';
+    await signOut();
+    leaving = false;
+  }
+
   Future<void> signOut() async {
     // The next match of whoever signed out leaves the home screen with them.
     unawaited(syncHomeWidget(null));
@@ -264,8 +277,8 @@ class AuthState extends ChangeNotifier {
 
 final authProvider = ChangeNotifierProvider<AuthState>((ref) => AuthState());
 
-/// Why the member was just signed out by the admins ('suspended' or
-/// 'deleted'), for the sign-in page to say; cleared on the next sign-in.
+/// Why the member was just signed out: by the admins ('suspended' or
+/// 'deleted') or after deleting their own account ('self'), for the sign-in page to say; cleared on the next sign-in.
 final accountEndedBy = ValueNotifier<String?>(null);
 
 /// Two-step verification through the site (/api/app/second-factor), so wrong

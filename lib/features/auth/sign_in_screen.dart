@@ -102,14 +102,16 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                   children: [
                     Rise(child: const Center(child: BrandLogo(height: 216))),
                     const SizedBox(height: 26),
-                    // Signed out by the admins a moment ago: why.
+                    // Signed out a moment ago, by the admins or by deleting the account: why.
                     ValueListenableBuilder(
                       valueListenable: accountEndedBy,
                       builder: (_, ended, _) => ended == null
                           ? const SizedBox.shrink()
                           : Padding(
                               padding: const EdgeInsets.only(bottom: 16),
-                              child: Notice(st(ended == 'deleted' ? 'auth.accountDeletedByAdmin' : 'auth.accountSuspendedByAdmin')),
+                              child: ended == 'self'
+                                  ? Notice(st('auth.accountDeleted'), tone: Tone.success)
+                                  : Notice(st(ended == 'deleted' ? 'auth.accountDeletedByAdmin' : 'auth.accountSuspendedByAdmin')),
                             ),
                     ),
                     if (_error != null) ...[

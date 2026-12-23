@@ -983,12 +983,14 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
       _error = null;
       _field = null;
     });
+    final auth = ref.read(authProvider)..leaving = true;
     final res = await siteApi('/api/app/delete-account', {'reason': _reason.text, 'password': _password.text, 'confirm': _confirm.text}, withSession: true);
+    if (res.data['ok'] == true) return auth.left();
+    auth.leaving = false;
     if (!mounted) return;
     setState(() => _busy = false);
     if (res.fieldName != null) return setState(() => _field = (name: res.fieldName!, error: res.fieldError ?? 'invalid'));
-    if (res.data['ok'] != true) return setState(() => _error = res.error ?? 'generic');
-    await ref.read(authProvider).signOut();
+    setState(() => _error = res.error ?? 'generic');
   }
 
   @override
