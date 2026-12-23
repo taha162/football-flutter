@@ -282,7 +282,7 @@ class StandingsTable extends StatelessWidget {
                     width: 22,
                     child: Text('${i + 1}', style: cell().copyWith(color: i < highlight ? c.accentText : c.muted)),
                   ),
-                  Expanded(child: T(names[r.teamId] ?? '—', weight: FontWeight.w600, maxLines: 1)),
+                  Expanded(child: T(names[r.teamId] ?? '-', weight: FontWeight.w600, maxLines: 1)),
                   num('${r.played}'),
                   num('${r.won}'),
                   num('${r.drawn}'),
@@ -350,7 +350,7 @@ class FixtureList extends StatelessWidget {
           : st('tournament.round', {'round': int.parse(p[2])});
     }
 
-    String team(String? id, bool bye) => id != null ? (names[id] ?? '—') : (bye ? st('tournament.bye') : st('tournament.tbd'));
+    String team(String? id, bool bye) => id != null ? (names[id] ?? '-') : (bye ? st('tournament.bye') : st('tournament.tbd'));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -625,7 +625,7 @@ class _ScheduleSheetState extends State<_ScheduleSheet> {
                 child: Select<String>(
                   label: st('tournament.scheduledAt'),
                   wheel: true,
-                  options: [('', '—'), for (final d in days) (d.date, d.label)],
+                  options: [('', '-'), for (final d in days) (d.date, d.label)],
                   value: _day,
                   onChanged: (d) => setState(() => _day = d),
                 ),
@@ -968,10 +968,10 @@ class _TournamentScreenState extends ConsumerState<TournamentScreen> with LiveSc
                         gap: 12,
                         children: [
                           for (final (k, v) in [
-                            (st('tournament.city'), t.city ?? '—'),
+                            (st('tournament.city'), t.city ?? '-'),
                             (st('tournament.dates'), '${formatDay(dateOnly(t.startsOn))} – ${formatDay(dateOnly(t.endsOn))}'),
                             (st('tournament.deadline'), formatDateTime(t.deadline)),
-                            (st('tournament.venue'), t.venueName ?? '—'),
+                            (st('tournament.venue'), t.venueName ?? '-'),
                             (st('tournament.capacityLabel'), st('tournament.teamsCount', {'count': approved.length, 'capacity': t.capacity})),
                             (st('tournament.entryFee'), t.entryFee != null && t.entryFee! > 0 ? formatPrice(t.entryFee!, t.currency) : st('tournament.free')),
                             (st('tournament.pointsLabel'), st('tournament.pointsValue', {'win': t.points.win, 'draw': t.points.draw, 'loss': t.points.loss})),

@@ -154,7 +154,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         (title: 'لأصحاب الملاعب', items: [(icon: PhFill.plusCircle, label: st('venues.listVenue'), route: '/manage/venue-new', count: 0)]),
       if (p?.moderator ?? false) (title: 'الإدارة', items: [(icon: PhFill.crown, label: 'لوحة الإدارة', route: '/admin', count: 0)]),
       (
-        title: 'عن «الملعب»',
+        title: 'عن الملعب',
         items: [
           (icon: PhFill.shield, label: 'سياسة الخصوصية', route: '/legal/privacy', count: 0),
           (icon: PhFill.fileText, label: 'الشروط', route: '/legal/terms', count: 0),

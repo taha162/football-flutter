@@ -59,7 +59,10 @@ class OpeningLook {
   });
 
   static const defaultTitle = 'الملعب';
-  static const defaultLine = 'احنا الاسسنا الملعب، واحنا النلعب بي';
+  static const defaultLine = 'احنا الاسسنا الملعب واحنا النلعب بي';
+
+  /// The slogan however it was saved: earlier screens have it with a comma in the middle.
+  static String lineOf(String saved) => saved.replaceFirst('،', '').trim() == defaultLine ? defaultLine : saved;
 
   /// The logo's own two colours.
   static const night = Color(0xFF0C0E0B), lime = Color(0xFFBAFF1B);
@@ -98,7 +101,7 @@ class OpeningLook {
       id: j['id'] as String?,
       scene: OpeningScene.of(j['scene']),
       title: '${j['title'] ?? ''}',
-      line: '${j['line'] ?? ''}',
+      line: lineOf('${j['line'] ?? ''}'),
       background: colorOf(j['background']) ?? night,
       accent: colorOf(j['accent']) ?? lime,
       effect: OpeningEffect.of(j['effect']),

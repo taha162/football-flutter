@@ -93,7 +93,7 @@ class _IntroPagesState extends State<IntroPages> with SingleTickerProviderStateM
                           duration: const Duration(milliseconds: 250),
                           child: TextButton(
                             onPressed: _last ? null : widget.onDone,
-                            child: T('تخطَّ', weight: FontWeight.w700, color: c.muted),
+                            child: T('تخطي', weight: FontWeight.w700, color: c.muted),
                           ),
                         ),
                       ],

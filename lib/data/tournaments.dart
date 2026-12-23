@@ -92,7 +92,7 @@ class Registration {
       status = j['status'] as String? ?? 'pending',
       groupLabel = j['group_label'] as String?,
       createdAt = j['created_at'] as String? ?? '',
-      teamName = (j['team'] as Map?)?['name'] as String? ?? '—',
+      teamName = (j['team'] as Map?)?['name'] as String? ?? '-',
       logo = (j['team'] as Map?)?['logo_path'] as String?;
 
   final String id, teamId, status, createdAt, teamName;

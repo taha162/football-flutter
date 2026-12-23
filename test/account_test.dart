@@ -9,6 +9,8 @@ import 'package:al_malab/ui/form.dart';
 import 'package:al_malab/ui/layout.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 
 const _id = '0b5c1e2a-1111-4222-8333-944455556666';
@@ -132,8 +134,41 @@ void main() {
     await _everywhere(tester, () => const ForgotScreen());
     await _everywhere(tester, () => const NewPasswordScreen());
     await _everywhere(tester, () => const VerifyEmailScreen(target: (email: 'name@example.com', purpose: 'signup')));
+    await _everywhere(tester, () => const VerifyEmailScreen(target: (email: 'name@example.com', purpose: 'recovery')));
     await _everywhere(tester, () => const LegalScreen(page: 'privacy'));
     expect(find.byType(SizedBox), findsOneWidget);
+  });
+
+  testWidgets('a password reset can ask for its code again, and says when it is too soon', (tester) async {
+    final asked = <String>[];
+    var tooSoon = false;
+    await http.runWithClient(
+      () async {
+        await tester.pumpWidget(
+          ProviderScope(
+            child: MaterialApp(
+              theme: buildTheme(Palette.light),
+              home: const VerifyEmailScreen(target: (email: 'name@example.com', purpose: 'recovery')),
+            ),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 600));
+        await tester.tap(find.text('إعادة إرسال الرمز'));
+        await tester.pump();
+        await tester.pump();
+        expect(find.text(st('success.reset_sent')), findsOneWidget);
+        tooSoon = true;
+        await tester.tap(find.text('إعادة إرسال الرمز'));
+        await tester.pump();
+        await tester.pump();
+        expect(find.text(st('errors.resend_too_soon')), findsOneWidget);
+      },
+      () => MockClient((r) async {
+        asked.add('${r.url.path} ${r.body}');
+        return tooSoon ? http.Response('{"error":"rate_limited"}', 429) : http.Response('{"next":"email_code"}', 200);
+      }),
+    );
+    expect(asked, List.filled(2, '/api/app/forgot {"email":"name@example.com"}'));
   });
 
   testWidgets('a policy page shows its sections; an unknown one says so', (tester) async {

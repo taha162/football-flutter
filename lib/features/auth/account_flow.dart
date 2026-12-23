@@ -182,7 +182,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
               ),
         if (whatsapp) ...[
           const SizedBox(height: 8),
-          const T('بالتسجيل بواتساب تصلك عروض «الملعب» على واتساب، وتگدر توقفها من الإعدادات.', muted: true, size: 13),
+          const T('بالتسجيل بواتساب تصلك عروض الملاعب وأخبار التطبيق على واتساب، وتگدر توقفها من الإعدادات.', muted: true, size: 13),
         ],
       ],
       _ => [
@@ -339,7 +339,7 @@ class _ForgotScreenState extends State<ForgotScreen> {
 }
 
 /// The code e-mailed for a new account or a password reset (/api/app/email-code),
-/// with resending for a new account.
+/// and sending another.
 class VerifyEmailScreen extends ConsumerStatefulWidget {
   const VerifyEmailScreen({super.key, required this.target});
 
@@ -352,6 +352,7 @@ class VerifyEmailScreen extends ConsumerStatefulWidget {
 class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
   final _code = TextEditingController();
   bool _busy = false;
+  bool _resending = false;
   ({Tone tone, String text})? _message;
 
   @override
@@ -386,9 +387,27 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
   }
 
   Future<void> _resend() async {
-    final res = await siteApi('/api/app/email-code', {'email': widget.target.email, 'resend': true});
+    if (_resending) return;
+    setState(() {
+      _resending = true;
+      _message = null;
+    });
+    // A password reset's code is asked for again as the first time.
+    final res = _recovery
+        ? await siteApi('/api/app/forgot', {'email': widget.target.email})
+        : await siteApi('/api/app/email-code', {'email': widget.target.email, 'resend': true});
     if (!mounted) return;
-    setState(() => _message = res.data['ok'] == true ? (tone: Tone.success, text: 'أرسلنا رمزاً جديداً.') : (tone: Tone.danger, text: errorText(res.error)));
+    setState(() {
+      _resending = false;
+      if (res.data['ok'] == true) {
+        _message = (tone: Tone.success, text: 'أرسلنا رمزاً جديداً.');
+      } else if (_recovery && res.data['next'] == 'email_code') {
+        // The same words whether or not the address has an account.
+        _message = (tone: Tone.success, text: st('success.reset_sent'));
+      } else {
+        _message = (tone: Tone.danger, text: errorText(_recovery && res.error == 'rate_limited' ? 'resend_too_soon' : res.error));
+      }
+    });
   }
 
   @override
@@ -418,15 +437,19 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
     return FormPage(
       title: _recovery ? 'رمز استعادة كلمة المرور' : 'تأكيد بريدك',
       children: [
-        T('أرسلنا رمزاً إلى ${widget.target.email}.', muted: true),
+        T(
+          _recovery
+              ? 'إذا كان هناك حساب بالبريد ${widget.target.email}، فسيصلك رمز خلال دقائق. اكتبه هنا لتختار كلمة مرور جديدة.'
+              : 'أرسلنا رمزاً إلى ${widget.target.email}.',
+          muted: true,
+        ),
         if (_message != null) Notice(_message!.text, tone: _message!.tone),
         CodeField(controller: _code, onDone: _submit),
         PrimaryButton(label: 'تأكيد', busy: _busy, onPressed: _code.text.replaceAll(RegExp(r'\D'), '').length < 6 ? null : _submit),
-        if (!_recovery)
-          TextButton(
-            onPressed: _resend,
-            child: const T('أرسل رمزاً جديداً', weight: FontWeight.w600),
-          ),
+        TextButton(
+          onPressed: _resending ? null : _resend,
+          child: const T('إعادة إرسال الرمز', weight: FontWeight.w600),
+        ),
       ],
     );
   }
@@ -465,7 +488,7 @@ class CodeField extends StatelessWidget {
 
 const _whatsappStates = {
   'expired': 'انتهت صلاحية الرمز. ابدأ من جديد.',
-  'phone_taken': 'هذا الرقم مرتبط بحساب آخر في «الملعب».',
+  'phone_taken': 'هذا الرقم مرتبط بحساب آخر في الملعب.',
   'no_account': 'لا يوجد حساب بهذا الرقم.',
   'missing': 'لم نجد هذا التحقق. ابدأ من جديد.',
 };

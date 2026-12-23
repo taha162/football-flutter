@@ -39,7 +39,7 @@ abstract final class Welcome {
   }
 }
 
-const slogan = ('احنا الاسسنا الملعب،', 'واحنا النلعب بي');
+const slogan = ('احنا الاسسنا الملعب', 'واحنا النلعب بي');
 
 class WelcomeScreen extends StatefulWidget {
   const WelcomeScreen({super.key});

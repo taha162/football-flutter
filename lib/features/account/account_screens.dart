@@ -161,7 +161,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       title: _editing ? 'تعديل ملفي' : 'أهلاً بك',
       gap: 18,
       children: [
-        if (!_editing) const T('أهلاً بك في «الملعب»! أخبرنا كيف تلعب.', size: 22, weight: FontWeight.w700),
+        if (!_editing) const T('أهلاً بك في الملعب! أخبرنا كيف تلعب.', size: 22, weight: FontWeight.w700),
         if (_error != null) Notice(_error!),
         if (list == null) ...[
           const Skeleton(height: 60, radius: 16),
@@ -1031,7 +1031,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
               autofill: const [AutofillHints.password],
               error: _err('current_password'),
             ),
-            Field(label: 'اكتب «حذف» للتأكيد', controller: _confirm, error: _err('confirm'), action: TextInputAction.done),
+            Field(label: 'اكتب كلمة حذف للتأكيد', controller: _confirm, error: _err('confirm'), action: TextInputAction.done),
             _DangerButton(label: 'حذف حسابي نهائياً', busy: _busy, onTap: _password.text.isEmpty || _confirm.text.isEmpty ? null : _submit),
           ],
         ],

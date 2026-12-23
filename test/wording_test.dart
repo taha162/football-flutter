@@ -20,4 +20,17 @@ void main() {
     expect(all, isNot(contains('يتثبت الحجز')));
     expect(all, isNot(contains('لم تُدخل تكلفة')));
   });
+
+  // The owner's rule: no long dash and no angle quotes in anything people read.
+  test('no long dash or angle quotes in the texts or the screens', () {
+    final banned = RegExp('[«»—]');
+    expect(banned.allMatches(File('assets/texts/ar.json').readAsStringSync()), isEmpty);
+    final found = [
+      for (final f in Directory('lib').listSync(recursive: true).whereType<File>().where((f) => f.path.endsWith('.dart')))
+        for (final (i, line) in f.readAsLinesSync().indexed)
+          // Not the comments, nor the punctuation a link ends before.
+          if (banned.hasMatch(line.replaceFirst(RegExp(r'(^|\s)//.*$'), '')) && !f.path.endsWith('link_text.dart')) '${f.path}:${i + 1}',
+    ];
+    expect(found, isEmpty);
+  });
 }
