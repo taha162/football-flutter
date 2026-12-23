@@ -16,11 +16,11 @@ import '../data/models.dart';
 import '../features/opening/opening_look.dart';
 
 /// Shared between the app and the iPhone widget extension (App Group).
-const widgetAppGroup = 'group.com.almalab.flutter';
+const widgetAppGroup = 'group.com.almalab.app';
 
 /// The iPhone widget's `kind`, and the Android provider's class name.
 const _iosWidget = 'NextMatchWidget';
-const _androidWidget = 'com.almalab.al_malab.NextMatchWidgetProvider';
+const androidWidget = 'com.almalab.app.NextMatchWidgetProvider';
 
 const _days = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 const _months = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
@@ -108,7 +108,7 @@ Future<void> syncHomeWidget(MatchCard? next) async {
     for (final e in entries.entries) {
       await HomeWidget.saveWidgetData<String>(e.key, e.value);
     }
-    await HomeWidget.updateWidget(iOSName: _iosWidget, qualifiedAndroidName: _androidWidget);
+    await HomeWidget.updateWidget(iOSName: _iosWidget, qualifiedAndroidName: androidWidget);
     saved = true;
   } catch (e) {
     debugPrint('home widget: $e');

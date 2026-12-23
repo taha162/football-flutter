@@ -4,6 +4,10 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// The app's id in the stores and on the phone. It can't change once published.
+// The site names it too: public/.well-known/assetlinks.json and open-in-app.tsx.
+val appId = "com.almalab.app"
+
 // Notifications (FCM): the app's Firebase settings come from
 // google-services.json when it is here (the CI writes it from a secret).
 // Without it the app builds and runs, without notifications. Read here rather
@@ -18,7 +22,7 @@ val googleServices: Map<String, String>? =
             @Suppress("UNCHECKED_CAST")
             val client = (json["client"] as List<Map<String, Any?>>).first { c ->
                 val info = c["client_info"] as Map<String, Any?>
-                (info["android_client_info"] as Map<String, Any?>)["package_name"] == "com.almalab.flutter"
+                (info["android_client_info"] as Map<String, Any?>)["package_name"] == appId
             }
             @Suppress("UNCHECKED_CAST")
             val key = ((client["api_key"] as List<Map<String, Any?>>).first())["current_key"] as String
@@ -34,7 +38,7 @@ val googleServices: Map<String, String>? =
     }
 
 android {
-    namespace = "com.almalab.al_malab"
+    namespace = appId
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -44,8 +48,7 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.almalab.flutter"
+        applicationId = appId
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

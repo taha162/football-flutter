@@ -56,7 +56,7 @@
 	<array>
 		<dict>
 			<key>CFBundleURLName</key>
-			<string>com.almalab.flutter</string>
+			<string>com.almalab.app</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>almalab</string>
