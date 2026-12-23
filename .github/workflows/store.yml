@@ -1,0 +1,151 @@
+# The builds for the stores, started by hand (Actions, Store builds, Run
+# workflow), on main:
+# - Google Play: a signed .aab («al-malab-aab» on the run) to upload in the
+#   Play Console. Needs ANDROID_SIGNING_SEED and GOOGLE_SERVICES_JSON.
+# - App Store: a signed build sent to App Store Connect, where it shows in
+#   TestFlight. Needs an App Store Connect API key with the Admin role
+#   (ASC_KEY: the .p8 file's text, ASC_KEY_ID, ASC_ISSUER_ID) and APPLE_TEAM_ID.
+#   Apple keeps the signing certificate; none is stored here.
+# On a pull request that changes this file, the iPhone app is only built and
+# its rights checked: nothing is signed for the store or sent.
+name: Store builds
+
+on:
+  workflow_dispatch:
+    inputs:
+      android:
+        description: "Google Play (.aab)"
+        type: boolean
+        default: true
+      iphone:
+        description: "App Store (sent to TestFlight)"
+        type: boolean
+        default: true
+  pull_request:
+    paths: [.github/workflows/store.yml, tool/version.sh, "ios/**/*.entitlements"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: store-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  android:
+    name: Google Play (.aab)
+    if: github.event_name == 'pull_request' || (inputs.android && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+      - run: mkdir -p ~/.gradle/init.d && cp .github/gradle/maven-mirror.gradle ~/.gradle/init.d/
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          channel: stable
+          flutter-version: 3.50.1
+          cache: true
+      - run: flutter pub get
+      - name: Notifications' settings and the signing key
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+          ANDROID_SIGNING_SEED: ${{ secrets.ANDROID_SIGNING_SEED }}
+        run: |
+          for name in GOOGLE_SERVICES_JSON ANDROID_SIGNING_SEED; do
+            [ -n "${!name}" ] || { echo "::error::The secret $name is missing"; exit 1; }
+          done
+          printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+          python3 -m venv /tmp/signing
+          /tmp/signing/bin/pip install --quiet "cryptography==50.0.2"
+          /tmp/signing/bin/python tool/signing_key.py --out android/app/release.p12 --github-env "$GITHUB_ENV" --fingerprint
+      - name: Build
+        run: |
+          eval "$(tool/version.sh)"
+          echo "Version $VERSION, build number $BUILD"
+          flutter build appbundle --release --build-name=$VERSION --build-number=$BUILD --dart-define=APP_BUILD=$BUILD --dart-define=APP_VERSION=$VERSION
+          AAB=build/app/outputs/bundle/release/app-release.aab
+          # The debug key would be refused only after the upload.
+          jarsigner -verify "$AAB" | grep -q "jar verified" || { echo "::error::The bundle is not signed"; exit 1; }
+          if keytool -printcert -jarfile "$AAB" | grep -q "Android Debug"; then echo "::error::The bundle is signed with the debug key"; exit 1; fi
+          cp "$AAB" "al-malab-$VERSION.aab"
+          ls -lh al-malab-*.aab
+      - uses: actions/upload-artifact@v7
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: al-malab-aab
+          path: al-malab-*.aab
+          retention-days: 14
+
+  iphone:
+    name: App Store
+    if: github.event_name == 'pull_request' || (inputs.iphone && github.ref == 'refs/heads/main')
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - name: Newest Xcode on the runner
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -n 1)"
+          xcodebuild -version
+      - name: The Apple account's keys are here
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          ASC_KEY: ${{ secrets.ASC_KEY }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          for name in ASC_KEY ASC_KEY_ID ASC_ISSUER_ID APPLE_TEAM_ID; do
+            [ -n "${!name}" ] || { echo "::error::The secret $name is missing"; exit 1; }
+          done
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          channel: stable
+          flutter-version: 3.50.1
+          cache: true
+      - run: flutter pub get
+      - name: Archive
+        run: |
+          eval "$(tool/version.sh)"
+          # Apple wants a new number for every upload: the run's is added. The
+          # app itself compares APP_BUILD, the same as on Android.
+          flutter build ios --release --config-only --no-codesign --build-name=$VERSION --build-number=$BUILD.$GITHUB_RUN_NUMBER --dart-define=APP_BUILD=$BUILD --dart-define=APP_VERSION=$VERSION
+          xcodebuild archive -quiet -workspace ios/Runner.xcworkspace -scheme Runner -configuration Release \
+            -destination "generic/platform=iOS" -archivePath "$RUNNER_TEMP/Runner.xcarchive" CODE_SIGNING_ALLOWED=NO
+      - name: The rights the store's signing keeps (notifications, the widget's group)
+        # Written into the app here, so archiving needs no registered iPhone.
+        run: |
+          APP="$RUNNER_TEMP/Runner.xcarchive/Products/Applications/Runner.app"
+          WIDGET="$APP/PlugIns/NextMatchWidget.appex"
+          codesign --force --sign - --entitlements ios/NextMatchWidget/NextMatchWidget.entitlements "$WIDGET"
+          codesign --force --sign - --entitlements ios/Runner/Runner.entitlements "$APP"
+          codesign -d --entitlements - --xml "$WIDGET" | grep -q "group.com.almalab.app"
+          codesign -d --entitlements - --xml "$APP" | grep -q "group.com.almalab.app"
+          codesign -d --entitlements - --xml "$APP" | grep -q "aps-environment"
+          plutil -p "$APP/Info.plist" | grep -E "CFBundleIdentifier|CFBundleShortVersionString|CFBundleVersion"
+      - name: Sign and send to App Store Connect
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          ASC_KEY: ${{ secrets.ASC_KEY }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          KEY="$RUNNER_TEMP/asc.p8"
+          trap 'rm -f "$KEY"' EXIT
+          (umask 077; printf '%s\n' "$ASC_KEY" > "$KEY")
+          OPTIONS="$RUNNER_TEMP/export.plist"
+          plutil -create xml1 "$OPTIONS"
+          plutil -insert method -string app-store-connect "$OPTIONS"
+          plutil -insert destination -string upload "$OPTIONS"
+          plutil -insert signingStyle -string automatic "$OPTIONS"
+          plutil -insert teamID -string "$APPLE_TEAM_ID" "$OPTIONS"
+          plutil -insert manageAppVersionAndBuildNumber -bool NO "$OPTIONS"
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Runner.xcarchive" -exportPath "$RUNNER_TEMP/export" -exportOptionsPlist "$OPTIONS" \
+            -allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          echo "Sent. It shows in App Store Connect, TestFlight, once Apple has processed it."
