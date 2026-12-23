@@ -27,7 +27,10 @@ String detectMethod(String login) {
 /// Signing in: one field that takes a WhatsApp number or an e-mail; the app
 /// works out which from the text itself.
 class SignInScreen extends ConsumerStatefulWidget {
-  const SignInScreen({super.key});
+  const SignInScreen({super.key, this.passwordChanged = false});
+
+  /// Just chose a new password with a code: it is typed here once.
+  final bool passwordChanged;
 
   @override
   ConsumerState<SignInScreen> createState() => _SignInScreenState();
@@ -99,17 +102,25 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                   children: [
                     Rise(child: const Center(child: BrandLogo(height: 216))),
                     const SizedBox(height: 26),
-                    // Signed out by the admins a moment ago: why.
+                    // Signed out a moment ago, by the admins or by deleting the account: why.
                     ValueListenableBuilder(
                       valueListenable: accountEndedBy,
                       builder: (_, ended, _) => ended == null
                           ? const SizedBox.shrink()
                           : Padding(
                               padding: const EdgeInsets.only(bottom: 16),
-                              child: Notice(st(ended == 'deleted' ? 'auth.accountDeletedByAdmin' : 'auth.accountSuspendedByAdmin')),
+                              child: ended == 'self'
+                                  ? Notice(st('auth.accountDeleted'), tone: Tone.success)
+                                  : Notice(st(ended == 'deleted' ? 'auth.accountDeletedByAdmin' : 'auth.accountSuspendedByAdmin')),
                             ),
                     ),
-                    if (_error != null) ...[Notice(errorText(_error)), const SizedBox(height: 16)],
+                    if (_error != null) ...[
+                      Notice(errorText(_error)),
+                      const SizedBox(height: 16),
+                    ] else if (widget.passwordChanged) ...[
+                      Notice(st('auth.passwordChangedSignIn'), tone: Tone.success),
+                      const SizedBox(height: 16),
+                    ],
                     _Label('رقم واتساب أو البريد الإلكتروني'),
                     TextField(
                       controller: _login,

@@ -132,7 +132,7 @@ void main() {
   testWidgets('sign-up, forgot, new password and the policy pages fit every screen', (tester) async {
     await _everywhere(tester, () => const SignUpScreen());
     await _everywhere(tester, () => const ForgotScreen());
-    await _everywhere(tester, () => const NewPasswordScreen());
+    await _everywhere(tester, () => const NewPasswordScreen(session: (accessToken: 'a', refreshToken: 'r', secondStep: true)));
     await _everywhere(tester, () => const VerifyEmailScreen(target: (email: 'name@example.com', purpose: 'signup')));
     await _everywhere(tester, () => const VerifyEmailScreen(target: (email: 'name@example.com', purpose: 'recovery')));
     await _everywhere(tester, () => const LegalScreen(page: 'privacy'));
@@ -142,6 +142,7 @@ void main() {
   testWidgets('a password reset can ask for its code again, and says when it is too soon', (tester) async {
     final asked = <String>[];
     var tooSoon = false;
+    final button = find.textContaining('إعادة إرسال الرمز');
     await http.runWithClient(
       () async {
         await tester.pumpWidget(
@@ -153,10 +154,25 @@ void main() {
           ),
         );
         await tester.pump(const Duration(milliseconds: 600));
+        // A code just went out: the button counts the minute down, and does nothing meanwhile.
+        expect(find.text('إعادة إرسال الرمز بعد 1:00'), findsOneWidget);
+        await tester.pump(const Duration(seconds: 15));
+        expect(find.text('إعادة إرسال الرمز بعد 0:45'), findsOneWidget);
+        await tester.tap(button);
+        await tester.pump();
+        expect(asked, isEmpty);
+        for (var i = 0; i < 45; i++) {
+          await tester.pump(const Duration(seconds: 1));
+        }
         await tester.tap(find.text('إعادة إرسال الرمز'));
         await tester.pump();
         await tester.pump();
         expect(find.text(st('success.reset_sent')), findsOneWidget);
+        // And counts again after the new one.
+        expect(find.text('إعادة إرسال الرمز بعد 1:00'), findsOneWidget);
+        for (var i = 0; i < 60; i++) {
+          await tester.pump(const Duration(seconds: 1));
+        }
         tooSoon = true;
         await tester.tap(find.text('إعادة إرسال الرمز'));
         await tester.pump();
