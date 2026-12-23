@@ -305,14 +305,14 @@ class _OpeningScreenState extends State<OpeningScreen> with SingleTickerProvider
         child: Column(
           children: [
             if (named && sworn)
-              lettering([seen(0), seen(.1), seen(.18)])
+              lettering([seen(0), seen(.1)])
             else if (named)
-              lettering([seen(0), 0, 0], top: LogoMark.name.top, bottom: LogoMark.sloganTop)
+              lettering([seen(0), 0], top: LogoMark.name.top, bottom: LogoMark.sloganTop)
             else if (_look.title.isNotEmpty)
               rise(0, Text(_look.title, style: const TextStyle(fontSize: 38, fontWeight: FontWeight.w900, height: 1.2))),
             if (sworn && !named) ...[
               const SizedBox(height: 10),
-              lettering([0, seen(.1), 0], top: LogoMark.sloganTop, bottom: LogoMark.sloganBottom),
+              lettering([0, seen(.1)], top: LogoMark.sloganTop, bottom: LogoMark.sloganBottom),
             ] else if (!sworn && _look.line.isNotEmpty) ...[
               const SizedBox(height: 10),
               for (final (i, l) in lines.indexed)

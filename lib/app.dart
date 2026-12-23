@@ -60,7 +60,8 @@ final routerProvider = Provider<GoRouter>((ref) {
     redirect: (context, state) {
       final at = state.matchedLocation;
       // Open to everyone: signing in or up, a forgotten password, the codes, the policies.
-      final open = const {'/welcome', '/sign-in', '/sign-up', '/forgot', '/verify-email', '/verify-whatsapp'}.contains(at) || at.startsWith('/legal/');
+      final open =
+          const {'/welcome', '/sign-in', '/sign-up', '/forgot', '/verify-email', '/verify-whatsapp', '/new-password'}.contains(at) || at.startsWith('/legal/');
       // The first time the app opens: the welcome, once, before signing in.
       if (!auth.signedIn && !Welcome.seen) return at == '/welcome' ? null : '/welcome';
       if (!auth.signedIn) return open ? null : '/sign-in';
@@ -71,7 +72,10 @@ final routerProvider = Provider<GoRouter>((ref) {
     },
     routes: [
       GoRoute(path: '/welcome', builder: (_, _) => const WelcomeScreen()),
-      GoRoute(path: '/sign-in', builder: (_, _) => const SignInScreen()),
+      GoRoute(
+        path: '/sign-in',
+        builder: (_, s) => SignInScreen(passwordChanged: s.extra == 'password'),
+      ),
       GoRoute(path: '/second-step', builder: (_, _) => const SecondStepScreen()),
       GoRoute(
         path: '/sign-up',
@@ -91,7 +95,13 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/new-password',
-        builder: (_, _) => const Readable(child: NewPasswordScreen()),
+        // Only with what a code just opened; without it, back to signing in.
+        redirect: (_, s) => s.extra is ResetSession ? null : '/sign-in',
+        builder: (_, s) => Readable(child: NewPasswordScreen(session: s.extra! as ResetSession)),
+      ),
+      GoRoute(
+        path: '/change-password',
+        builder: (_, _) => const Readable(child: ChangePasswordScreen()),
       ),
       GoRoute(
         path: '/legal/:page',

@@ -27,7 +27,10 @@ String detectMethod(String login) {
 /// Signing in: one field that takes a WhatsApp number or an e-mail; the app
 /// works out which from the text itself.
 class SignInScreen extends ConsumerStatefulWidget {
-  const SignInScreen({super.key});
+  const SignInScreen({super.key, this.passwordChanged = false});
+
+  /// Just chose a new password with a code: it is typed here once.
+  final bool passwordChanged;
 
   @override
   ConsumerState<SignInScreen> createState() => _SignInScreenState();
@@ -109,7 +112,13 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                               child: Notice(st(ended == 'deleted' ? 'auth.accountDeletedByAdmin' : 'auth.accountSuspendedByAdmin')),
                             ),
                     ),
-                    if (_error != null) ...[Notice(errorText(_error)), const SizedBox(height: 16)],
+                    if (_error != null) ...[
+                      Notice(errorText(_error)),
+                      const SizedBox(height: 16),
+                    ] else if (widget.passwordChanged) ...[
+                      Notice(st('auth.passwordChangedSignIn'), tone: Tone.success),
+                      const SizedBox(height: 16),
+                    ],
                     _Label('رقم واتساب أو البريد الإلكتروني'),
                     TextField(
                       controller: _login,

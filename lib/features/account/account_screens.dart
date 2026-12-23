@@ -20,6 +20,7 @@ import '../../ui/form.dart';
 import '../../ui/glass.dart';
 import '../../ui/icons.dart';
 import '../../ui/kit.dart';
+import '../../ui/resend_button.dart';
 import '../auth/account_flow.dart' show CodeField;
 
 SupabaseClient get _db => Supabase.instance.client;
@@ -227,7 +228,7 @@ const optionalNotifications = [
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key, this.changed});
 
-  /// "email" or "phone" when the member comes back from changing it.
+  /// "email", "phone" or "password" when the member comes back from changing it.
   final String? changed;
 
   @override
@@ -278,6 +279,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   void initState() {
     super.initState();
     if (widget.changed == 'email') _message = (tone: Tone.success, text: st('settings.emailChanged'));
+    if (widget.changed == 'password') _message = (tone: Tone.success, text: st('settings.passwordChanged'));
     if (widget.changed == 'phone') _message = (tone: Tone.success, text: st('settings.phoneChanged'));
     _load();
   }
@@ -376,6 +378,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       label: phone != null ? st('settings.changePhone') : st('settings.addPhone'),
                       onTap: () => context.push('/account-contact/phone'),
                     ),
+                    SmallButton(icon: PhRegular.lock, label: st('settings.changePassword'), onTap: () => context.push('/change-password')),
                   ],
                 ),
               ],
@@ -832,7 +835,7 @@ class _AccountContactScreenState extends ConsumerState<AccountContactScreen> {
     if (ticket is String && mounted) {
       context.push(
         '/verify-whatsapp',
-        extra: (ticket: ticket, code: res!.data['code'] as String? ?? '', link: res.data['link'] as String? ?? '', purpose: 'phone_change'),
+        extra: (ticket: ticket, code: res!.data['code'] as String? ?? '', link: res.data['link'] as String? ?? '', purpose: 'phone_change', phone: null),
       );
     }
   }
@@ -892,27 +895,25 @@ class _AccountContactScreenState extends ConsumerState<AccountContactScreen> {
           CodeField(controller: _code, label: st('settings.emailCode'), onDone: () => _code.text.length >= 6 ? _confirm() : null),
           if (_fields['code'] != null) T(_fields['code']!, color: context.colors.danger),
           PrimaryButton(label: st('settings.confirmEmail'), busy: _busy, onPressed: _code.text.length < 6 ? null : _confirm),
-          Row(
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
             children: [
-              Expanded(
-                child: SmallButton(
-                  icon: PhRegular.arrowClockwise,
-                  label: st('settings.resendEmailCode'),
-                  onTap: () async {
-                    if (await _call({'op': 'email_resend'}) != null && mounted) setState(() => _notice = (tone: Tone.success, text: st('success.code_sent')));
-                  },
-                ),
+              ResendButton(
+                label: st('settings.resendEmailCode'),
+                onResend: () async {
+                  final sent = await _call({'op': 'email_resend'}) != null;
+                  if (sent && mounted) setState(() => _notice = (tone: Tone.success, text: st('success.code_sent')));
+                  return sent;
+                },
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: SmallButton(
-                  icon: PhRegular.pencilSimple,
-                  label: st('settings.otherEmail'),
-                  onTap: () => setState(() {
-                    _codeStep = false;
-                    _code.clear();
-                  }),
-                ),
+              SmallButton(
+                icon: PhRegular.pencilSimple,
+                label: st('settings.otherEmail'),
+                onTap: () => setState(() {
+                  _codeStep = false;
+                  _code.clear();
+                }),
               ),
             ],
           ),

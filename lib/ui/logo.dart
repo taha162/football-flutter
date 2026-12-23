@@ -1,5 +1,5 @@
 // The owner's logo, exactly as they drew it (logo_art.dart): the tile with the
-// player, the name, the slogan and the web address.
+// player, the name and the slogan.
 import 'package:material_ui/material_ui.dart';
 
 import 'logo_art.dart';
@@ -17,13 +17,13 @@ abstract final class LogoMark {
   static const ball = Offset(186.509, 114.26);
   static const ballRadius = 12.433;
 
-  /// The whole logo, down to the web address.
-  static const wholeHeight = 484.0;
+  /// The whole logo, down to the slogan.
+  static const wholeHeight = 463.5;
   static const whole = Size(width, wholeHeight);
 
   /// The name, and where the slogan starts and ends under it.
   static const name = Rect.fromLTRB(19.2, 366.44, 330.97, 431.4);
-  static const sloganTop = 434.0, sloganBottom = 463.5;
+  static const sloganTop = 434.0, sloganBottom = wholeHeight;
 
   /// Which lines of the player's drawing are the ball's.
   static bool ofBall(int line) => (line >= 27 && line <= 39) || line == 44 || line == 45;
@@ -94,7 +94,6 @@ abstract final class LogoShapes {
 
   static final Path name = _join(readLogoLines(logoNameArt));
   static final Path slogan = _join(readLogoLines(logoSloganArt));
-  static final Path address = _join(readLogoLines(logoAddressArt));
 
   /// The lime of the tile, over and under the band.
   static final Path tile = Path.combine(
@@ -126,11 +125,11 @@ void paintLogoTile(Canvas canvas, {Color accent = logoLime, Color ground = logoI
   canvas.drawPath(LogoShapes.player, a);
 }
 
-/// The name, the slogan and the address, where the logo has them under the
-/// tile, each as strong as the logo draws it. [seen] (0 to 1) brings each in,
-/// rising [from] below its place.
-void paintLogoWords(Canvas canvas, {Color accent = logoLime, List<double> seen = const [1, 1, 1], double from = 0}) {
-  final words = [(LogoShapes.name, 1.0), (LogoShapes.slogan, .65), (LogoShapes.address, .7)];
+/// The name and the slogan, where the logo has them under the tile, each as
+/// strong as the logo draws it. [seen] (0 to 1) brings each in, rising [from]
+/// below its place.
+void paintLogoWords(Canvas canvas, {Color accent = logoLime, List<double> seen = const [1, 1], double from = 0}) {
+  final words = [(LogoShapes.name, 1.0), (LogoShapes.slogan, .65)];
   for (final (i, (path, shade)) in words.indexed) {
     if (seen[i] <= 0) continue;
     canvas.save();
@@ -141,8 +140,9 @@ void paintLogoWords(Canvas canvas, {Color accent = logoLime, List<double> seen =
 }
 
 /// The logo on a page: whole, as the owner drew it, or [BrandLogo.row] with the
-/// name beside the tile for a page's top. It is lime on black, so on a light
-/// page it brings its black with it.
+/// name beside the tile for a page's top. The tile carries its own black, so it
+/// is the same everywhere; the words are lime on a dark page and the logo's
+/// black on a light one, where lime can't be read.
 class BrandLogo extends StatelessWidget {
   const BrandLogo({super.key, required this.height}) : _row = false;
   const BrandLogo.row({super.key, required this.height}) : _row = true;
@@ -159,36 +159,29 @@ class BrandLogo extends StatelessWidget {
     final size = _row
         ? Size(height * (LogoMark.width / LogoMark.height + .25) + LogoMark.name.width * (height * _nameHeight / LogoMark.name.height), height)
         : LogoMark.whole * unit;
-    final logo = Semantics(
+    final words = Theme.of(context).brightness == Brightness.dark ? logoLime : logoInk;
+    return Semantics(
       label: 'الملعب · احنا الاسسنا الملعب واحنا النلعب بي',
       image: true,
       child: RepaintBoundary(
-        child: CustomPaint(size: size, painter: _LogoPainter(_row, Directionality.of(context) == TextDirection.rtl)),
+        child: CustomPaint(size: size, painter: _LogoPainter(_row, Directionality.of(context) == TextDirection.rtl, words)),
       ),
-    );
-    if (Theme.of(context).brightness == Brightness.dark) return logo;
-    final edge = _row ? height * .24 : height * .1;
-    return DecoratedBox(
-      decoration: ShapeDecoration(
-        color: logoInk,
-        shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(_row ? height * .45 : height * .16)),
-      ),
-      child: Padding(padding: EdgeInsets.all(edge), child: logo),
     );
   }
 }
 
 class _LogoPainter extends CustomPainter {
-  _LogoPainter(this.row, this.rtl);
+  _LogoPainter(this.row, this.rtl, this.words);
 
   final bool row, rtl;
+  final Color words;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (!row) {
       canvas.scale(size.height / LogoMark.whole.height);
       paintLogoTile(canvas);
-      paintLogoWords(canvas);
+      paintLogoWords(canvas, accent: words);
       return;
     }
     final unit = size.height / LogoMark.height, name = LogoMark.name, scale = size.height * BrandLogo._nameHeight / name.height;
@@ -200,9 +193,9 @@ class _LogoPainter extends CustomPainter {
     canvas.translate(rtl ? 0 : size.width - name.width * scale, size.height * (1 - BrandLogo._nameHeight) / 2);
     canvas.scale(scale);
     canvas.translate(-name.left, -name.top);
-    paintLogoWords(canvas, seen: const [1, 0, 0]);
+    paintLogoWords(canvas, accent: words, seen: const [1, 0]);
   }
 
   @override
-  bool shouldRepaint(_LogoPainter old) => old.row != row || old.rtl != rtl;
+  bool shouldRepaint(_LogoPainter old) => old.row != row || old.rtl != rtl || old.words != words;
 }
