@@ -122,6 +122,8 @@ jobs:
         run: |
           APP="$RUNNER_TEMP/Runner.xcarchive/Products/Applications/Runner.app"
           WIDGET="$APP/PlugIns/NextMatchWidget.appex"
+          SERVICE="$APP/PlugIns/NotificationService.appex"
+          codesign --force --sign - "$SERVICE"
           codesign --force --sign - --entitlements ios/NextMatchWidget/NextMatchWidget.entitlements "$WIDGET"
           codesign --force --sign - --entitlements ios/Runner/Runner.entitlements "$APP"
           codesign -d --entitlements - --xml "$WIDGET" | grep -q "group.com.almalab.app"

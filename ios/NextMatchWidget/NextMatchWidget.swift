@@ -192,6 +192,8 @@ struct MediumView: View {
           .minimumScaleFactor(0.8)
         Countdown(match: match).foregroundColor(lime).widgetAccentable()
       }
+      // The countdown takes the whole width, whatever it says: centred inside it.
+      .multilineTextAlignment(.center)
       .padding(10)
       .frame(width: 118)
       .frame(maxHeight: .infinity)
