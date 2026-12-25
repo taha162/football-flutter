@@ -270,7 +270,7 @@ Future<List<ChatMessage>> _signFiles(List<ChatMessage> list) async {
 }
 
 /// The latest page of a conversation (newest first), without what the
-/// member cleared for themselves; the conversation is then marked read.
+/// member cleared for themselves.
 Future<({List<ChatMessage> messages, bool group, bool locked, String kind, String? photo})> loadConversation(String conversationId, String userId) async {
   final conv = await _db.from('conversations').select('kind, is_locked, photo_path').eq('id', conversationId).maybeSingle();
   final pref = await _db.from('conversation_prefs').select('cleared_at').eq('conversation_id', conversationId).eq('user_id', userId).maybeSingle();
@@ -290,7 +290,6 @@ Future<({List<ChatMessage> messages, bool group, bool locked, String kind, Strin
     data = await page(messageColumns);
   }
   final messages = await _signFiles(_rows(data).map(ChatMessage.fromJson).toList());
-  await markRead(conversationId);
   return (
     messages: messages,
     group: conv?['kind'] != 'direct',

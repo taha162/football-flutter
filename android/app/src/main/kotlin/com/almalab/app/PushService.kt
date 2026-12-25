@@ -1,5 +1,6 @@
 package com.almalab.app
 
+import android.annotation.SuppressLint
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -26,6 +27,34 @@ import java.net.URL
  * itself. A tap opens the app on the notification's page.
  */
 class PushService : FirebaseMessagingService() {
+  /**
+   * Every push passes here, those Android shows itself with the app closed
+   * too (onMessageReceived isn't called for them). A message's push carries a
+   * receipt (`received`, a signed address of the site): calling it tells the
+   * sender the message reached this phone, two ticks at once.
+   */
+  @SuppressLint("RestrictedApi")
+  override fun handleIntent(intent: Intent) {
+    super.handleIntent(intent)
+    intent.getStringExtra("received")?.takeIf { it.startsWith("https://") }?.let(::confirm)
+  }
+
+  /** Off the main thread already (Firebase's own). Offline again: the app says so when it opens. */
+  private fun confirm(address: String) {
+    try {
+      val connection = (URL(address).openConnection() as HttpURLConnection).apply {
+        requestMethod = "POST"
+        connectTimeout = 5_000
+        readTimeout = 5_000
+        setFixedLengthStreamingMode(0)
+        doOutput = true
+      }
+      connection.outputStream.close()
+      connection.responseCode
+      connection.disconnect()
+    } catch (_: Exception) {}
+  }
+
   override fun onMessageReceived(message: RemoteMessage) {
     // A call (the site's data message, migration 0054): Android's own
     // incoming-call screen, even with the app closed; the app joins the call

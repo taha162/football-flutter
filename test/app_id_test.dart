@@ -21,7 +21,7 @@ void main() {
 
   test('iPhone: the app, its widget and the group they share', () {
     final ids = RegExp(r'PRODUCT_BUNDLE_IDENTIFIER = (.+);').allMatches(read('ios/Runner.xcodeproj/project.pbxproj')).map((m) => m[1]).toSet();
-    expect(ids, {id, '$id.NextMatchWidget', '$id.RunnerTests'});
+    expect(ids, {id, '$id.NextMatchWidget', '$id.NotificationService', '$id.RunnerTests'});
     expect(widgetAppGroup, 'group.$id');
     for (final path in ['ios/Runner/Runner.entitlements', 'ios/NextMatchWidget/NextMatchWidget.entitlements']) {
       expect(read(path), contains('<string>group.$id</string>'), reason: path);

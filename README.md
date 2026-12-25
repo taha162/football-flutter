@@ -1,6 +1,6 @@
 # الملعب — تطبيق فلاتر
 
-The Flutter version of the Al Malab app. It talks to the same site and the same database as the React Native app (`taha162/football`, folder `native/`), with the same Arabic texts.
+The Flutter version of the Al Malab app. It talks to the site (`taha162/football`) and its database, with the same Arabic texts.
 
 ## What's in this first slice
 
@@ -36,4 +36,4 @@ flutter run --dart-define=SITE_URL=https://…  # against another one
 
 GitHub Actions build an APK (`Android` workflow, with a check that it opens on an emulator) and an unsigned `.ipa` for sideloading (`iPhone` workflow).
 
-The texts in `assets/texts/ar.json` are a copy of the site's `messages/ar.json` (via `native/src/lib/site-texts.json`): copy it again when the site's texts change.
+The texts in `assets/texts/ar.json` are a copy of the site's `messages/ar.json`: copy it again when the site's texts change.

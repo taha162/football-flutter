@@ -74,6 +74,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     super.initState();
     _input.addListener(() => setState(() {}));
     _unread = ref.read(unreadProvider);
+    _life = AppLifecycleListener(onResume: _showUnseen);
     _load();
     _channel = Supabase.instance.client
         .channel('chat:${widget.conversationId}')
@@ -94,6 +95,33 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   Timer? _poll;
   bool _catching = false;
 
+  /// Whether this chat is on top (no other page over it), and whether
+  /// something arrived in it that the member hasn't been shown yet.
+  bool _onTop = true, _unseen = false;
+  late final AppLifecycleListener _life;
+
+  /// The chat stays open behind another app, a locked screen or another page,
+  /// and messages still reach it there: those are delivered, not read.
+  void _markSeen() {
+    final state = WidgetsBinding.instance.lifecycleState;
+    _unseen = !_onTop || (state != null && state != AppLifecycleState.resumed);
+    if (!_unseen) markRead(widget.conversationId);
+  }
+
+  void _showUnseen() {
+    if (_unseen) _markSeen();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Off for a page under another one, on again when it comes back.
+    final onTop = TickerMode.valuesOf(context).enabled;
+    if (onTop == _onTop) return;
+    _onTop = onTop;
+    if (onTop) _showUnseen();
+  }
+
   /// Adds the messages newer than the newest shown (cheap: by their key).
   Future<void> _catchUp() async {
     final list = _messages;
@@ -113,7 +141,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         _messages = merged;
       });
       if (fresh.any((m) => m.senderId != _me)) {
-        markRead(widget.conversationId);
+        _markSeen();
         _fetchNames(fresh);
       }
     } catch (_) {
@@ -127,6 +155,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   void dispose() {
     _unread.activity.removeListener(_catchUp);
     _poll?.cancel();
+    _life.dispose();
     _focus.dispose();
     // What was read here no longer counts on the Messages tab.
     _unread.refresh();
@@ -345,6 +374,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         _photo = r.photo;
         _locked = r.locked;
       });
+      _markSeen();
       unawaited(_followReceipts());
       _fetchNames(r.messages);
       // A direct conversation: a voice call with the other member from its header (as on the site).
@@ -402,7 +432,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       _messages = list;
     });
     if (p.eventType == PostgresChangeEvent.insert && m.senderId != _me) {
-      markRead(widget.conversationId);
+      _markSeen();
       _fetchNames([m]);
     }
   }
