@@ -72,6 +72,11 @@ jobs:
           # The debug key would be refused only after the upload.
           jarsigner -verify "$AAB" | grep -q "jar verified" || { echo "::error::The bundle is not signed"; exit 1; }
           if keytool -printcert -jarfile "$AAB" | grep -q "Android Debug"; then echo "::error::The bundle is signed with the debug key"; exit 1; fi
+          # What Google Play will ask about, plugins' permissions included.
+          unzip -p "$AAB" base/manifest/AndroidManifest.xml | strings > manifest.txt
+          grep -oE "android\.permission\.[A-Z_]+|[a-zA-Z]+\|[a-zA-Z|]+" manifest.txt | sort -u
+          grep -q "FOREGROUND_SERVICE_PHONE_CALL" manifest.txt || { echo "::error::The calls' permission is missing"; exit 1; }
+          if grep -q "FOREGROUND_SERVICE_CAMERA" manifest.txt; then echo "::error::The bundle asks for the camera in the background; calls are voice only"; exit 1; fi
           cp "$AAB" "al-malab-$VERSION.aab"
           ls -lh al-malab-*.aab
       - uses: actions/upload-artifact@v7
