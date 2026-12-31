@@ -1,8 +1,8 @@
 // The occasion's look in its places (…0067): what moves over the pages
-// ([SeasonLayer]), the snow lying on the tab bar ([SeasonShelf]) and the
-// string of lights over the first pages ([SeasonTop]). It starts, changes and
-// ends by the clock while the app is open, and marks midnight on New Year's
-// Eve. With reduced motion only the lights stay, still.
+// ([SeasonLayer]), the snow on the tab bar, to be played with ([SeasonShelf],
+// [SeasonReach]), and the string of lights over the first pages ([SeasonTop]).
+// It starts, changes and ends by the clock while the app is open, and marks
+// midnight on New Year's Eve. With reduced motion only the lights stay.
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -10,11 +10,15 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/phone_font.dart';
 import '../../ui/glass_tab_bar.dart';
 import '../opening/opening_look.dart';
 import 'season.dart';
+import 'season_art.dart';
+import 'season_snow.dart';
 import 'season_stage.dart';
 import 'season_turn.dart';
 
@@ -37,12 +41,8 @@ class _SeasonLayerState extends State<SeasonLayer> with TickerProviderStateMixin
   Timer? _start, _midnight;
   bool? _still;
   bool _arrived = false;
-  DateTime _saluted = DateTime(0);
   DateTime? _left;
   late final AppLifecycleListener _life;
-
-  /// The home page opened again this soon gets no rockets of its own.
-  static const _saluteEvery = Duration(minutes: 1);
 
   static bool get _lively => const {SeasonPlace.tabs, SeasonPlace.page}.contains(SeasonPages.place.value);
 
@@ -52,7 +52,6 @@ class _SeasonLayerState extends State<SeasonLayer> with TickerProviderStateMixin
     Seasons.now.addListener(_changed);
     SeasonPages.moves.addListener(_moved);
     SeasonPages.place.addListener(_placed);
-    SeasonTurns.running.addListener(_turned);
     GestureBinding.instance.pointerRouter.addGlobalRoute(_touched);
     _life = AppLifecycleListener(onHide: () => _left = DateTime.now(), onShow: _back);
   }
@@ -74,7 +73,6 @@ class _SeasonLayerState extends State<SeasonLayer> with TickerProviderStateMixin
     Seasons.now.removeListener(_changed);
     SeasonPages.moves.removeListener(_moved);
     SeasonPages.place.removeListener(_placed);
-    SeasonTurns.running.removeListener(_turned);
     GestureBinding.instance.pointerRouter.removeGlobalRoute(_touched);
     _life.dispose();
     _end();
@@ -82,7 +80,10 @@ class _SeasonLayerState extends State<SeasonLayer> with TickerProviderStateMixin
   }
 
   void _touched(PointerEvent e) {
-    if (e is PointerDownEvent) SeasonTurns.touched(e.position);
+    if (e is! PointerDownEvent) return;
+    SeasonTurns.touched(e.position);
+    final snow = SeasonShelf.snow.value, bar = snow == null ? null : SeasonShelf.onScreen();
+    if (bar != null && bar.contains(e.position)) snow!.knock(e.position.dx - bar.left);
   }
 
   /// Pages change while the app is being built: what follows waits for the frame.
@@ -128,25 +129,22 @@ class _SeasonLayerState extends State<SeasonLayer> with TickerProviderStateMixin
   void _begin() {
     final season = Seasons.now.value;
     if (!mounted || season == null || _still != false || _stage != null) return;
-    final stage = SeasonStage(vsync: this, look: season, shelf: SeasonShelf.onScreen)
+    final stage = SeasonStage(vsync: this, look: season)
       ..size = MediaQuery.sizeOf(context)
       ..waiting = _covered;
     setState(() => _stage = stage);
     SeasonLayer.stage.value = stage;
-    if (season.occasion == Occasion.newYear) {
-      final at = nextNewYear(DateTime.now());
-      _midnight = Timer(at.difference(DateTime.now()), () {
-        // A phone asleep at midnight gets no show the next morning.
-        if (_lively && DateTime.now().difference(at) < const Duration(minutes: 1)) stage.midnight();
-      });
-    }
+    final at = nextNewYear(DateTime.now());
+    _midnight = Timer(at.difference(DateTime.now()), () {
+      // A phone asleep at midnight gets no show the next morning.
+      if (_lively && DateTime.now().difference(at) < const Duration(minutes: 1)) stage.midnight();
+    });
     _arrive();
   }
 
   void _arrive() {
     if (!_lively) return;
     _arrived = true;
-    _saluted = DateTime.now();
     _stage?.arrive();
   }
 
@@ -156,15 +154,9 @@ class _SeasonLayerState extends State<SeasonLayer> with TickerProviderStateMixin
     if (SeasonPages.place.value == SeasonPlace.chat) {
       stage.clear();
     } else if (!_lively) {
-      stage.linger(0);
+      stage.quiet();
     } else if (!_arrived) {
       _arrive();
-    } else {
-      stage.linger(16);
-      if (SeasonPages.place.value == SeasonPlace.tabs && SeasonPages.tab == 0 && DateTime.now().difference(_saluted) > _saluteEvery) {
-        _saluted = DateTime.now();
-        stage.salute();
-      }
     }
   });
 
@@ -175,11 +167,6 @@ class _SeasonLayerState extends State<SeasonLayer> with TickerProviderStateMixin
 
   /// A sheet or a question open over the page isn't snowed on: the show waits for it.
   static bool get _covered => SeasonPages.place.value == SeasonPlace.covered;
-
-  void _turned() {
-    final turn = SeasonTurns.running.value;
-    if (turn != null) _stage?.turn(turn.at, () => turn.moment);
-  }
 
   /// Back in the app after a while: as when it opens.
   void _back() {
@@ -230,13 +217,22 @@ class _StagePainter extends CustomPainter {
   bool shouldRepaint(_StagePainter old) => old.stage != stage || old.dark != dark;
 }
 
-/// The tab bar ([child]), and the snow that settles on it.
+/// The tab bar ([child]), and the snow on it ([SeasonSnow]).
 class SeasonShelf extends StatefulWidget {
   const SeasonShelf({super.key, required this.child});
 
   final Widget child;
 
   static _SeasonShelfState? _here;
+
+  /// The snow while there is some; null on an ordinary day.
+  static final ValueNotifier<SeasonSnow?> snow = ValueNotifier(null);
+
+  /// The name's letters, drawn once.
+  static Future<({List<Offset> points, Size size, double step})>? _name;
+
+  @visibleForTesting
+  static set name(({List<Offset> points, Size size, double step}) v) => _name = SynchronousFuture(v);
 
   /// The bar's pill on the screen, while the first pages are in front.
   static Rect? onScreen() {
@@ -251,52 +247,197 @@ class SeasonShelf extends StatefulWidget {
   State<SeasonShelf> createState() => _SeasonShelfState();
 }
 
-class _SeasonShelfState extends State<SeasonShelf> {
+class _SeasonShelfState extends State<SeasonShelf> with TickerProviderStateMixin {
+  SeasonSnow? _snow;
+  bool _still = true;
+  int _asked = 0;
+
   @override
   void initState() {
     super.initState();
     SeasonShelf._here = this;
+    Seasons.now.addListener(_look);
+    SeasonPages.moves.addListener(_moved);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final still = seasonStill(context);
+    if (still == _still) return;
+    _still = still;
+    _look();
   }
 
   @override
   void dispose() {
+    Seasons.now.removeListener(_look);
+    SeasonPages.moves.removeListener(_moved);
     if (SeasonShelf._here == this) SeasonShelf._here = null;
+    _end();
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) => Stack(
-    children: [
-      widget.child,
-      Positioned.fill(
-        child: IgnorePointer(
-          child: ValueListenableBuilder(
-            valueListenable: SeasonLayer.stage,
-            builder: (context, stage, _) => stage == null || !stage.look.has(SeasonEffect.snow)
-                ? const SizedBox.shrink()
-                : RepaintBoundary(child: CustomPaint(painter: _CapPainter(stage.snowOnBar, Theme.of(context).brightness == Brightness.dark))),
-          ),
-        ),
-      ),
-    ],
-  );
-}
+  void _end() {
+    _asked++;
+    final was = _snow;
+    _snow = null;
+    if (was == null) return;
+    if (SeasonShelf.snow.value == was) SeasonShelf.snow.value = null;
+    GlassTabBar.above = 0;
+    was.dispose();
+  }
 
-class _CapPainter extends CustomPainter {
-  _CapPainter(this.cap, this.dark) : super(repaint: cap);
+  Future<void> _look() async {
+    final wanted = !_still && (Seasons.now.value?.has(SeasonEffect.snow) ?? false);
+    if (wanted == (_snow != null)) return;
+    if (!wanted) return setState(_end);
+    final turn = ++_asked;
+    // After the app's opening, and once the page itself is up.
+    if (Opening.playing) await Opening.over;
+    final name = await (SeasonShelf._name ??= letterPoints(
+      'الملعب',
+      width: SeasonSnow.nameWidth,
+      most: SeasonSnow.grains,
+      font: PhoneFont.family,
+      fallback: PhoneFont.fallback,
+    ));
+    if (!mounted || turn != _asked || name.points.isEmpty) return;
+    final snow = SeasonSnow(vsync: this, onFeel: _feel)
+      ..word = SeasonPages.tab == 0
+      ..write(name);
+    setState(() => _snow = snow);
+    GlassTabBar.above = 24;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _snow != snow) return;
+      snow.arrive();
+      SeasonShelf.snow.value = snow;
+    });
+  }
 
-  final SeasonCap cap;
-  final bool dark;
+  static void _feel(SnowFeel feel) => unawaited(switch (feel) {
+    SnowFeel.grip => HapticFeedback.selectionClick(),
+    SnowFeel.burst => HapticFeedback.lightImpact(),
+    SnowFeel.land => HapticFeedback.mediumImpact(),
+  });
 
-  @override
-  void paint(Canvas canvas, Size size) {
-    final pill = GlassTabBar.pillIn(size);
-    canvas.translate(pill.left, pill.top);
-    cap.paint(canvas, dark: dark);
+  void _moved() {
+    final snow = _snow;
+    if (snow == null || SeasonPages.place.value != SeasonPlace.tabs) return;
+    snow
+      ..word = SeasonPages.tab == 0
+      ..stir();
   }
 
   @override
-  bool shouldRepaint(_CapPainter old) => old.cap != cap || old.dark != dark;
+  Widget build(BuildContext context) {
+    final snow = _snow;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        widget.child,
+        if (snow != null)
+          Positioned.fill(
+            child: LayoutBuilder(
+              builder: (context, box) {
+                final pill = GlassTabBar.pillIn(box.biggest);
+                snow.fit(pill.size);
+                return _SnowTouch(
+                  snow: snow,
+                  origin: pill.topLeft,
+                  child: ExcludeSemantics(
+                    child: IgnorePointer(
+                      child: RepaintBoundary(
+                        child: CustomPaint(
+                          painter: _SnowPainter(snow, pill.topLeft, Theme.of(context).brightness == Brightness.dark, Theme.of(context).scaffoldBackgroundColor),
+                          size: Size.infinite,
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _SnowPainter extends CustomPainter {
+  _SnowPainter(this.snow, this.origin, this.dark, this.ground) : super(repaint: snow);
+
+  final SeasonSnow snow;
+  final Offset origin;
+  final bool dark;
+  final Color ground;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.translate(origin.dx, origin.dy);
+    snow.paint(canvas, dark: dark, ground: ground);
+  }
+
+  @override
+  bool shouldRepaint(_SnowPainter old) => old.snow != snow || old.origin != origin || old.dark != dark || old.ground != ground;
+}
+
+/// Touches meant for the snow go to it, every other one passes to what is
+/// under it. [origin]: the pill's corner in here.
+class _SnowTouch extends StatelessWidget {
+  const _SnowTouch({required this.snow, required this.origin, this.child});
+
+  final SeasonSnow snow;
+  final Offset origin;
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context) => Listener(
+    onPointerDown: (e) => snow.press(e.localPosition - origin, e.timeStamp, lift: e.kind == PointerDeviceKind.touch ? 26 : 0),
+    onPointerMove: (e) => snow.move(e.localPosition - origin, e.timeStamp),
+    onPointerUp: (_) => snow.release(),
+    onPointerCancel: (_) => snow.release(),
+    child: CustomPaint(painter: _SnowReach(snow, origin), size: Size.infinite, child: child),
+  );
+}
+
+class _SnowReach extends CustomPainter {
+  const _SnowReach(this.snow, this.origin);
+
+  final SeasonSnow snow;
+  final Offset origin;
+
+  @override
+  bool hitTest(Offset position) => snow.covers(position - origin);
+
+  @override
+  void paint(Canvas canvas, Size size) {}
+
+  @override
+  bool shouldRepaint(_SnowReach old) => false;
+}
+
+/// Over the first pages ([child]): the part of the snow that stands higher
+/// than the tab bar's own room, where a page would take the touch.
+class SeasonReach extends StatelessWidget {
+  const SeasonReach({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    fit: StackFit.expand,
+    children: [
+      child,
+      ValueListenableBuilder(
+        valueListenable: SeasonShelf.snow,
+        builder: (context, snow, _) {
+          final bar = snow == null ? null : SeasonShelf.onScreen();
+          return bar == null ? const SizedBox.shrink() : _SnowTouch(snow: snow!, origin: bar.topLeft);
+        },
+      ),
+    ],
+  );
 }
 
 /// One of the app's first pages, with the string of lights across its top
@@ -337,7 +478,7 @@ class _SeasonTopState extends State<SeasonTop> {
         fit: StackFit.expand,
         children: [
           _Room(room: lights ? 24 : 0, child: page!),
-          if (lights) SeasonLights(occasion: season.occasion, top: MediaQuery.paddingOf(context).top, scrolled: _scrolled),
+          if (lights) SeasonLights(top: MediaQuery.paddingOf(context).top, scrolled: _scrolled),
         ],
       );
     },
@@ -354,12 +495,10 @@ class _Room extends InheritedWidget {
   bool updateShouldNotify(_Room old) => old.room != room;
 }
 
-/// A string of coloured lights across the page, [top] from its edge. Its bulbs
-/// take turns while the show goes on ([SeasonBulbs]), then all stay lit.
+/// A string of warm lights across the page, [top] from its edge: lit, and still.
 class SeasonLights extends StatefulWidget {
-  const SeasonLights({super.key, required this.occasion, required this.top, this.scrolled});
+  const SeasonLights({super.key, required this.top, this.scrolled});
 
-  final Occasion occasion;
   final double top;
 
   /// How far the page under it has moved up.
@@ -374,7 +513,7 @@ class _SeasonLightsState extends State<SeasonLights> {
 
   @override
   void dispose() {
-    _tile?.dispose();
+    _tile?.string.dispose();
     super.dispose();
   }
 
@@ -382,9 +521,9 @@ class _SeasonLightsState extends State<SeasonLights> {
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark, sharp = MediaQuery.devicePixelRatioOf(context);
     var tile = _tile;
-    if (tile == null || tile.occasion != widget.occasion || tile.dark != dark || tile.sharp != sharp) {
-      tile?.dispose();
-      tile = _tile = _Tile(widget.occasion, dark, sharp);
+    if (tile == null || tile.dark != dark || tile.sharp != sharp) {
+      tile?.string.dispose();
+      tile = _tile = _Tile(dark, sharp);
     }
     return Positioned(
       left: 0,
@@ -407,7 +546,7 @@ class _SeasonLightsState extends State<SeasonLights> {
 }
 
 class _LightsPainter extends CustomPainter {
-  _LightsPainter(this.tile, this.top, this.screen, this.scrolled) : super(repaint: Listenable.merge([SeasonBulbs.light, ?scrolled]));
+  _LightsPainter(this.tile, this.top, this.screen, this.scrolled) : super(repaint: scrolled);
 
   final _Tile tile;
   final double top, screen;
@@ -431,15 +570,12 @@ class _LightsPainter extends CustomPainter {
         ..drawCircle(Offset(from + long, y + 3), 2.4, knot)
         ..clipRect(Rect.fromLTWH(from, y - 4, long, _Tile.height + 4));
     }
-    final (a, b) = SeasonBulbs.light.value;
-    for (final (image, light) in [(tile.string, 1.0), (tile.one, a), (tile.two, b)]) {
-      final paint = Paint()
-        ..filterQuality = FilterQuality.medium
-        ..color = Color.fromRGBO(255, 255, 255, light * seen);
-      final whole = Offset.zero & Size(image.width.toDouble(), image.height.toDouble());
-      for (var x = first; x < size.width; x += _Tile.width) {
-        canvas.drawImageRect(image, whole, Rect.fromLTWH(x, y, _Tile.width, _Tile.height), paint);
-      }
+    final image = tile.string, whole = Offset.zero & Size(image.width.toDouble(), image.height.toDouble());
+    final paint = Paint()
+      ..filterQuality = FilterQuality.medium
+      ..color = Color.fromRGBO(255, 255, 255, seen);
+    for (var x = first; x < size.width; x += _Tile.width) {
+      canvas.drawImageRect(image, whole, Rect.fromLTWH(x, y, _Tile.width, _Tile.height), paint);
     }
   }
 
@@ -447,53 +583,45 @@ class _LightsPainter extends CustomPainter {
   bool shouldRepaint(_LightsPainter old) => old.tile != tile || old.top != top || old.screen != screen || old.scrolled != scrolled;
 }
 
-/// One length of the string: four bulbs, lit two at a time (public/season on the site).
+/// One length of the string: four lit bulbs (public/season on the site).
 class _Tile {
-  _Tile(this.occasion, this.dark, this.sharp) {
-    final (night, day) = switch (occasion) {
-      Occasion.newYear => (const [0xFFFFD166, 0xFFB8F23F, 0xFFFFF4D6, 0xFFFFB547], const [0xFFFFB81F, 0xFF86CB1B, 0xFFFFD27A, 0xFFFF9A1F]),
-      Occasion.christmas => (const [0xFFFF5A4F, 0xFFFFC83D, 0xFF4FCF7B, 0xFFFFEEC2], const [0xFFE8362C, 0xFFFFB81F, 0xFF21A456, 0xFFFFD27A]),
-    };
-    final colours = [for (final c in dark ? night : day) Color(c)];
-    string = _draw((canvas) {
-      canvas.drawPath(
+  _Tile(this.dark, this.sharp) {
+    const night = [0xFFFFD166, 0xFFB8F23F, 0xFFFFF4D6, 0xFFFFB547], day = [0xFFFFB81F, 0xFF86CB1B, 0xFFFFD27A, 0xFFFF9A1F];
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder)
+      ..scale(sharp)
+      ..drawPath(
         Path()
           ..moveTo(-2, 3)
           ..quadraticBezierTo(34, 21, 68, 3)
           ..quadraticBezierTo(102, 21, 138, 3),
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.6
+          ..strokeWidth = 1.4
           ..color = wire,
       );
-      for (var i = 0; i < 4; i++) {
-        _bulb(canvas, i, colours[i], lit: false);
-      }
-    });
-    ui.Image pair(int first) => _draw((canvas) {
-      for (final i in [first, first + 2]) {
-        _bulb(canvas, i, colours[i], lit: true);
-      }
-    });
-    one = pair(0);
-    two = pair(1);
+    for (var i = 0; i < 4; i++) {
+      _bulb(canvas, i, Color(dark ? night[i] : day[i]));
+    }
+    final picture = recorder.endRecording();
+    string = picture.toImageSync((width * sharp).ceil(), (height * sharp).ceil());
+    picture.dispose();
   }
 
   static const width = 136.0, height = 40.0;
 
-  final Occasion occasion;
   final bool dark;
   final double sharp;
-  late final ui.Image string, one, two;
+  late final ui.Image string;
 
   Color get wire => dark ? const Color(0xFF2F4336) : const Color(0xFF5E7467);
 
-  void _bulb(Canvas canvas, int i, Color colour, {required bool lit}) {
-    final x = 17.0 + 34 * i;
-    if (lit) {
-      const reach = 16.0;
-      final at = Offset(x, 18.8), glow = dark ? .62 : .4;
-      canvas.drawCircle(
+  void _bulb(Canvas canvas, int i, Color colour) {
+    final x = 17.0 + 34 * i, at = Offset(x, 18.8);
+    const reach = 13.0;
+    final glow = dark ? .3 : .22;
+    canvas
+      ..drawCircle(
         at,
         reach,
         Paint()
@@ -503,62 +631,44 @@ class _Tile {
             [colour.withValues(alpha: glow), colour.withValues(alpha: glow * .32), colour.withValues(alpha: 0)],
             const [0, .45, 1],
           ),
-      );
-    }
-    canvas.save();
-    canvas.translate(x, 12.3);
-    canvas.rotate((i.isEven ? 8 : -8) * math.pi / 180);
-    if (!lit) {
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(const Rect.fromLTWH(-2.3, -3.4, 4.6, 3.8), const Radius.circular(1)),
+      )
+      ..save()
+      ..translate(x, 12.3)
+      ..rotate((i.isEven ? 8 : -8) * math.pi / 180)
+      ..drawRRect(
+        RRect.fromRectAndRadius(const Rect.fromLTWH(-2.1, -3.2, 4.2, 3.6), const Radius.circular(1)),
         Paint()..color = dark ? const Color(0xFF24352B) : const Color(0xFF43574B),
-      );
-    }
-    canvas.drawPath(
-      Path()
-        ..moveTo(-2.6, 0)
-        ..cubicTo(-5.4, 4.4, -4.6, 10.6, 0, 12.6)
-        ..cubicTo(4.6, 10.6, 5.4, 4.4, 2.6, 0)
-        ..close(),
-      Paint()..color = lit ? colour : colour.withValues(alpha: .42),
-    );
-    canvas.drawOval(Rect.fromCenter(center: const Offset(-1.5, 4.2), width: 2, height: 4.4), Paint()..color = Colors.white.withValues(alpha: lit ? .75 : .3));
-    canvas.restore();
-  }
-
-  ui.Image _draw(void Function(Canvas) draw) {
-    final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder)..scale(sharp);
-    draw(canvas);
-    final picture = recorder.endRecording();
-    final image = picture.toImageSync((width * sharp).ceil(), (height * sharp).ceil());
-    picture.dispose();
-    return image;
-  }
-
-  void dispose() {
-    for (final i in [string, one, two]) {
-      i.dispose();
-    }
+      )
+      ..drawPath(
+        Path()
+          ..moveTo(-2.3, 0)
+          ..cubicTo(-4.8, 4, -4.1, 9.6, 0, 11.4)
+          ..cubicTo(4.1, 9.6, 4.8, 4, 2.3, 0)
+          ..close(),
+        Paint()..color = colour.withValues(alpha: dark ? .86 : .95),
+      )
+      ..drawOval(Rect.fromCenter(center: const Offset(-1.3, 3.8), width: 1.7, height: 3.9), Paint()..color = Colors.white.withValues(alpha: .55))
+      ..restore();
   }
 }
 
-/// [look] over the page for a few seconds, for the admin alone and unsaved; a
-/// page change is shown last, from [at].
-void playSeason(BuildContext context, SeasonLook look, {required Offset at}) {
+/// [look] over the page for a few seconds, midnight's part too: for the admin
+/// alone and unsaved.
+void playSeason(BuildContext context, SeasonLook look) {
   late final OverlayEntry entry;
   entry = OverlayEntry(
-    builder: (_) => _Preview(look: look, at: at, onDone: () => entry.remove()),
+    builder: (_) => _Preview(look: look, onDone: () => entry.remove()),
   );
   Overlay.of(context, rootOverlay: true).insert(entry);
 }
 
 class _Preview extends StatefulWidget {
-  const _Preview({required this.look, required this.at, required this.onDone});
+  const _Preview({required this.look, required this.onDone});
 
   final SeasonLook look;
-  final Offset at;
   final VoidCallback onDone;
+
+  static const lasts = Duration(seconds: 11);
 
   @override
   State<_Preview> createState() => _PreviewState();
@@ -566,28 +676,20 @@ class _Preview extends StatefulWidget {
 
 class _PreviewState extends State<_Preview> with TickerProviderStateMixin {
   late final _stage = SeasonStage(vsync: this, look: widget.look);
-  late final _turn = AnimationController(vsync: this, duration: const Duration(milliseconds: 460));
   final _timers = <Timer>[];
-  bool _started = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _stage.size = MediaQuery.sizeOf(context);
-    if (_started) return;
-    _started = true;
-    final still = seasonStill(context);
+    if (_timers.isNotEmpty) return;
     void at(int ms, VoidCallback run) => _timers.add(Timer(Duration(milliseconds: ms), run));
-    if (!still) {
+    if (!seasonStill(context)) {
       _stage.arrive();
-      final shown = widget.look.effects.any((e) => e != SeasonEffect.lights) ? 5600 : 900;
-      at(shown, () {
-        _turn.forward(from: 0);
-        _stage.turn(widget.at, () => _turn.isAnimating ? _turn.value : 1);
-      });
-      at(shown + 1200, () => _stage.linger(0));
+      at(900, _stage.midnight);
+      at(8200, _stage.quiet);
     }
-    at(still ? 4000 : 11000, widget.onDone);
+    at(_Preview.lasts.inMilliseconds, widget.onDone);
   }
 
   @override
@@ -595,7 +697,6 @@ class _PreviewState extends State<_Preview> with TickerProviderStateMixin {
     for (final t in _timers) {
       t.cancel();
     }
-    _turn.dispose();
     _stage.dispose();
     super.dispose();
   }
@@ -605,7 +706,7 @@ class _PreviewState extends State<_Preview> with TickerProviderStateMixin {
     child: Stack(
       fit: StackFit.expand,
       children: [
-        if (widget.look.has(SeasonEffect.lights)) SeasonLights(occasion: widget.look.occasion, top: MediaQuery.paddingOf(context).top + kToolbarHeight),
+        if (widget.look.has(SeasonEffect.lights)) SeasonLights(top: MediaQuery.paddingOf(context).top + kToolbarHeight),
         SeasonCanvas(stage: _stage),
       ],
     ),

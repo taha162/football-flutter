@@ -27,7 +27,10 @@ class GlassTabBar extends StatelessWidget {
   final ValueChanged<int> onSelect;
 
   /// How much room the bar takes at the bottom, for lists to scroll above it.
-  static double spaceOf(BuildContext context) => MediaQuery.paddingOf(context).bottom + 92;
+  static double spaceOf(BuildContext context) => MediaQuery.paddingOf(context).bottom + 92 + above;
+
+  /// What stands on it for now (an occasion's snow).
+  static double above = 0;
 
   static const _widest = 480.0, _side = 21.0, _around = 20.0, _height = 62.0;
 

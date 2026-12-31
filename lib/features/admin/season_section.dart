@@ -18,16 +18,14 @@ import 'opening_section.dart' show openingDay, openingDayStart, openingDayText;
 
 SupabaseClient get _db => Supabase.instance.client;
 
-const _occasions = [(Occasion.newYear, 'رأس السنة'), (Occasion.christmas, 'الكرسمس')];
 const _effects = [
-  (SeasonEffect.snow, 'ثلج ينزل'),
-  (SeasonEffect.fireworks, 'ألعاب نارية'),
-  (SeasonEffect.confetti, 'قصاصات ملوّنة'),
+  (SeasonEffect.snow, 'ثلج خفيف'),
+  (SeasonEffect.fireworks, 'ألعاب نارية بمنتصف الليل'),
+  (SeasonEffect.confetti, 'قصاصات بمنتصف الليل'),
   (SeasonEffect.lights, 'حبل أضوية أعلى الصفحة'),
 ];
 const _transition = 'انتقال خاص بين الصفحات';
-
-String occasionName(Occasion o) => _occasions.firstWhere((x) => x.$1 == o).$2;
+const _name = 'رأس السنة';
 
 /// The same words as the site's list.
 String seasonStanding(SeasonState s) => switch (s) {
@@ -95,7 +93,7 @@ class _AdminSeasonsState extends State<AdminSeasons> {
   }
 
   Future<void> _delete(Season s) async {
-    if (!await confirmDialog(context, title: 'حذف ${occasionName(s.occasion)}؟', confirm: 'حذف', destructive: true)) return;
+    if (!await confirmDialog(context, title: 'حذف $_name؟', confirm: 'حذف', destructive: true)) return;
     await _do(() => _db.rpc('admin_delete_season', params: {'p_id': s.id}), 'حُذفت المناسبة.');
   }
 
@@ -104,15 +102,15 @@ class _AdminSeasonsState extends State<AdminSeasons> {
     final list = _list, now = DateTime.now();
     final shown = list == null ? null : seasonAt(list, now);
     return Section(
-      title: 'أجواء المناسبات',
+      title: 'أجواء رأس السنة',
       children: [
-        T('ثلج وألعاب نارية وزينة فوق الموقع والتطبيق، وانتقال خاص بين الصفحات. تشتغل بأيامها وتنتهي وحدها.', muted: true, size: 13),
+        T('ثلج خفيف وزينة هادئة فوق الموقع والتطبيق أيام رأس السنة. تشتغل بأيامها وتنتهي وحدها.', muted: true, size: 13),
         if (_missing)
-          const Notice('شغّل تحديث قاعدة البيانات 0067 لتظهر أجواء المناسبات.', tone: Tone.info)
+          const Notice('شغّل تحديث قاعدة البيانات 0067 لتظهر أجواء رأس السنة.', tone: Tone.info)
         else if (list == null)
           const Skeleton(height: 120, radius: 22)
         else ...[
-          if (list.isEmpty) T('ماكو مناسبة مضافة. التطبيق والموقع بشكلهم المعتاد.', muted: true, size: 13),
+          if (list.isEmpty) T('ماكو شي مضاف. التطبيق والموقع بشكلهم المعتاد.', muted: true, size: 13),
           for (final s in list) _card(s, seasonState(s, shown, now)),
           if (list.length < 12)
             PrimaryButton(label: 'مناسبة جديدة', onPressed: _busy ? null : _open)
@@ -127,13 +125,13 @@ class _AdminSeasonsState extends State<AdminSeasons> {
     children: [
       Row(
         children: [
-          _Mark(s.occasion),
+          const _Mark(),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                T(occasionName(s.occasion), weight: FontWeight.w700),
+                T(_name, weight: FontWeight.w700),
                 T('من ${openingDayText(openingDay(s.starts))} إلى ${openingDayText(openingDay(s.ends, end: true))}', muted: true, size: 13),
                 T(
                   [
@@ -173,29 +171,21 @@ class _AdminSeasonsState extends State<AdminSeasons> {
 
 /// The occasion's mark, in its colours.
 class _Mark extends StatelessWidget {
-  const _Mark(this.occasion);
-
-  final Occasion occasion;
+  const _Mark();
 
   @override
-  Widget build(BuildContext context) {
-    final (icon, ink, ground) = switch (occasion) {
-      Occasion.newYear => (PhBold.sparkle, const Color(0xFFFFD166), const [Color(0xFF22301F), Color(0xFF0C0E0B)]),
-      Occasion.christmas => (PhBold.snowflake, Colors.white, const [Color(0xFF3E7FA8), Color(0xFF17384E)]),
-    };
-    return Container(
-      width: 44,
-      height: 44,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(13),
-        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: ground),
-      ),
-      child: Icon(icon, size: 24, color: ink),
-    );
-  }
+  Widget build(BuildContext context) => Container(
+    width: 44,
+    height: 44,
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(13),
+      gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF22301F), Color(0xFF0C0E0B)]),
+    ),
+    child: const Icon(PhBold.sparkle, size: 24, color: Color(0xFFFFD166)),
+  );
 }
 
-/// Plays [look] over the page, for the admin alone; its page change opens from the button.
+/// Plays [look] over the page, for the admin alone.
 class _PreviewButton extends StatefulWidget {
   const _PreviewButton({required this.look, this.wide = false});
 
@@ -212,8 +202,7 @@ class _PreviewButtonState extends State<_PreviewButton> {
   void _play() {
     if (_playing?.isActive ?? false) return;
     FocusScope.of(context).unfocus();
-    final box = context.findRenderObject()! as RenderBox;
-    playSeason(context, widget.look, at: box.localToGlobal(box.size.center(Offset.zero)));
+    playSeason(context, widget.look);
     _playing = Timer(const Duration(seconds: 11), () {});
   }
 
@@ -239,40 +228,20 @@ class SeasonEditor extends StatefulWidget {
 }
 
 class _SeasonEditorState extends State<SeasonEditor> {
-  late Occasion _occasion;
-  late Set<SeasonEffect> _chosen;
-  late bool _turns = widget.season?.transition ?? true, _active = widget.season?.active ?? true;
+  late Set<SeasonEffect> _chosen = (widget.season?.effects ?? seasonPreset).toSet();
+  late bool _turns = widget.season?.transition ?? false, _active = widget.season?.active ?? true;
   late DateTime _from, _to;
   bool _busy = false;
 
   @override
   void initState() {
     super.initState();
-    final was = widget.season;
-    if (was == null) {
-      // The occasion coming first from today.
-      final now = DateTime.now();
-      _use([...Occasion.values].reduce((a, b) => seasonDays(b, now).from.isBefore(seasonDays(a, now).from) ? b : a));
-    } else {
-      _occasion = was.occasion;
-      _chosen = was.effects.toSet();
-      _from = openingDay(was.starts);
-      _to = openingDay(was.ends, end: true);
-    }
-  }
-
-  /// An occasion brings its own effects and days.
-  void _use(Occasion occasion) {
-    final days = seasonDays(occasion, DateTime.now());
-    _occasion = occasion;
-    _chosen = seasonPresets[occasion]!.effects.toSet();
-    _turns = true;
-    _from = days.from;
-    _to = days.to;
+    final was = widget.season, days = seasonDays(DateTime.now());
+    _from = was == null ? days.from : openingDay(was.starts);
+    _to = was == null ? days.to : openingDay(was.ends, end: true);
   }
 
   SeasonLook get _look => SeasonLook(
-    occasion: _occasion,
     effects: [
       for (final e in SeasonEffect.values)
         if (_chosen.contains(e)) e,
@@ -307,7 +276,7 @@ class _SeasonEditorState extends State<SeasonEditor> {
         'admin_save_season',
         params: {
           'p_id': widget.season?.id,
-          'p_occasion': look.occasion.key,
+          'p_occasion': newYear,
           'p_effects': [for (final e in look.effects) e.name],
           'p_transition': look.transition,
           'p_starts_at': starts.toIso8601String(),
@@ -330,25 +299,9 @@ class _SeasonEditorState extends State<SeasonEditor> {
     return FormPage(
       title: widget.season == null ? 'مناسبة جديدة' : 'تعديل المناسبة',
       children: [
-        const FieldLabel('المناسبة'),
-        Choice(
-          options: _occasions,
-          selected: {_occasion},
-          onChanged: (o) => setState(() {
-            if (o.first != _occasion) _use(o.first);
-          }),
-        ),
         const FieldLabel('شنو يطلع'),
         Choice(options: _effects, selected: _chosen, multiple: true, onChanged: (e) => setState(() => _chosen = e)),
-        SwitchRow(
-          label: _transition,
-          sub: switch (_occasion) {
-            Occasion.newYear => 'الصفحة تنفتح من مكان اللمسة بشرار ذهبي.',
-            Occasion.christmas => 'الهوا يجيب الصفحة وياه الثلج.',
-          },
-          value: _turns,
-          onChanged: (v) => setState(() => _turns = v),
-        ),
+        SwitchRow(label: _transition, sub: 'الصفحة تنفتح من مكان اللمسة.', value: _turns, onChanged: (v) => setState(() => _turns = v)),
         const FieldLabel('متى تظهر'),
         Wrap(
           spacing: 8,
@@ -363,7 +316,7 @@ class _SeasonEditorState extends State<SeasonEditor> {
         if (look.effects.isNotEmpty || look.transition) ...[
           _PreviewButton(look: look, wide: true),
           T(
-            'تطلع فوق هذه الصفحة إلك وحدك، بدون ما تنحفظ. إذا موبايلك مفعّل بيه تقليل الحركة تشوف الأضوية وحدها، وهيج يشوفها كل واحد مفعّلها.',
+            'تطلع فوق هذه الصفحة إلك وحدك، بدون ما تنحفظ. الثلج اللي ينلعب بيه يطلع فوق الشريط بالصفحة الرئيسية. إذا موبايلك مفعّل بيه تقليل الحركة تشوف الأضوية وحدها، وهيج يشوفها كل واحد مفعّلها.',
             muted: true,
             size: 13,
           ),

@@ -1,22 +1,23 @@
-// Pages change with the occasion, as on the site: on New Year the next page
-// opens in a circle from where the screen was touched, at Christmas the wind
-// brings it in along a leaning edge. The page before it waits underneath and
-// darkens. Going back, a conversation, and every ordinary day keep the phone's
-// own page change.
+// Pages change with the occasion, where the admins chose so and as on the
+// site: the next page opens in a circle from where the screen was touched. The
+// page before it waits underneath and darkens. Going back, a conversation, and
+// every ordinary day keep the phone's own page change.
 import 'dart:math' as math;
 
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPageTransitionsBuilder;
 import 'package:material_ui/material_ui.dart';
 
 import 'season.dart';
-import 'season_stage.dart';
 
-/// One page coming in over another.
+double _opened(double p) => 1 - (1 - p) * (1 - p);
+
+/// How far a circle from [at] goes to cover the whole of [size].
+double _reach(Offset at, Size size) => Offset(math.max(at.dx, size.width - at.dx), math.max(at.dy, size.height - at.dy)).distance;
+
+/// One page coming in over another, in a circle from [at].
 class SeasonTurn {
-  SeasonTurn({required this.wind, required this.at, required this.screen, required this.progress, this.route});
+  SeasonTurn({required this.at, required this.screen, required this.progress, this.route});
 
-  /// Along the wind; otherwise in a circle from [at].
-  final bool wind;
   final Offset at;
   final Size screen;
   final Animation<double> progress;
@@ -64,13 +65,7 @@ abstract final class SeasonTurns {
     if (!ready) return null;
     // A page that waited for the network opens from the middle.
     final known = _touch != null && DateTime.now().difference(_touched) < const Duration(seconds: 8);
-    final turn = SeasonTurn(
-      wind: Seasons.now.value!.occasion == Occasion.christmas,
-      at: known ? _touch! : Offset(screen.width / 2, screen.height * .6),
-      screen: screen,
-      progress: progress,
-      route: route,
-    );
+    final turn = SeasonTurn(at: known ? _touch! : Offset(screen.width / 2, screen.height * .6), screen: screen, progress: progress, route: route);
     void ended(AnimationStatus status) {
       if (status.isAnimating || turn._unseen) return;
       progress.removeStatusListener(ended);
@@ -366,18 +361,7 @@ class _Edge extends CustomClipper<Path> {
   Path getClip(Size size) {
     final p = turn.progress.value, screen = turn.screen;
     if (p >= 1) return Path()..addRect(Offset.zero & size);
-    final path = Path();
-    if (turn.wind) {
-      final x = seasonWindEdge(p, screen.width);
-      path
-        ..moveTo(-200, 0)
-        ..lineTo(x + seasonLean, 0)
-        ..lineTo(x - seasonLean, screen.height)
-        ..lineTo(-200, screen.height)
-        ..close();
-    } else {
-      path.addOval(Rect.fromCircle(center: turn.at, radius: math.max(.1, seasonOpenCurve(p) * seasonReach(turn.at, screen))));
-    }
+    final path = Path()..addOval(Rect.fromCircle(center: turn.at, radius: math.max(.1, _opened(p) * _reach(turn.at, screen))));
     return origin == Offset.zero ? path : path.shift(-origin);
   }
 
