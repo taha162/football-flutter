@@ -12,6 +12,9 @@
 	<string>لحفظ الصور والفيديوهات من المحادثات في صورك.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>لتلتقط صورة لملفك أو لترسلها في المحادثات.</string>
+	<!-- The match on the lock screen and in the Dynamic Island. -->
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>

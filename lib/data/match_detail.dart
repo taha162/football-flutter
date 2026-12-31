@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'live_match.dart';
 import 'models.dart' show isOver, matchPhase;
 
 SupabaseClient get _db => Supabase.instance.client;
@@ -151,6 +152,7 @@ class MatchPage {
     required this.conversationId,
     this.rated = const {},
     this.runsVenue = false,
+    this.live,
   });
 
   final MatchDetail match;
@@ -169,6 +171,9 @@ class MatchPage {
 
   /// On the venue's staff: they don't rate it.
   final bool runsVenue;
+
+  /// The score as it is played, while someone keeps it (migration 0073).
+  final LiveMatch? live;
 }
 
 const _detail =
@@ -232,6 +237,10 @@ Future<MatchPage?> loadMatchPage(String id, String userId) async {
     _db.rpc('entity_conversation_id', params: {'p_kind': 'match', 'p_entity_id': id}),
     _db.from('reviews').select('subject_user_id, venue_id').eq('match_id', id).eq('reviewer_id', userId),
     m.venueId == null ? none() : _db.from('venue_staff').select('venue_id').eq('venue_id', m.venueId!).eq('user_id', userId),
+    // Not worth the page: without it, there is simply no running score.
+    livePhase(startsAt: m.startsAt, endsAt: m.endsAt, status: m.status).near
+        ? LiveMatchApi.state(id).then<LiveMatch?>((l) => l, onError: (_) => null)
+        : Future<LiveMatch?>.value(),
   ]);
 
   int? waitlistPosition;
@@ -258,6 +267,7 @@ Future<MatchPage?> loadMatchPage(String id, String userId) async {
     conversationId: r[7] as String?,
     rated: {for (final x in _rows(r[8])) ?(x['subject_user_id'] ?? x['venue_id']) as String?},
     runsVenue: _rows(r[9]).isNotEmpty,
+    live: r[10] as LiveMatch?,
   );
 }
 

@@ -10,9 +10,11 @@ import '../../core/live.dart';
 import '../../core/share.dart';
 import '../../core/errors.dart';
 import '../../core/format.dart';
+import '../../core/match_board.dart';
 import '../../core/session.dart';
 import '../../core/texts.dart';
 import '../../core/theme.dart';
+import '../../data/live_match.dart' show livePhase;
 import '../../data/match_detail.dart';
 import '../../data/rating.dart';
 import '../../data/repository.dart' show dbCode, publicUrl;
@@ -27,6 +29,8 @@ import '../../ui/layout.dart';
 import '../../ui/person.dart';
 import '../../ui/score.dart';
 import '../../ui/match_card.dart' show night;
+import 'live_board.dart';
+import 'lock_screen_button.dart';
 import 'rate_match.dart';
 
 const positions = ['goalkeeper', 'defender', 'midfielder', 'forward'];
@@ -378,8 +382,16 @@ class _Page extends ConsumerWidget {
       myState = (icon: PhBold.ticket, title: st('matchDetail.invitedTitle'), body: null, tone: c.accentText);
     }
 
+    // Being played: the running score takes the result's place until the whistle.
+    final play = livePhase(startsAt: m.startsAt, endsAt: m.endsAt, status: m.status);
+    final liveBoard = play.inPlay && (page.live != null || (page.isOrganizer && play.canStart))
+        ? Rise(
+            child: LiveBoard(key: const ValueKey('live'), page: page, home: homeLabel, away: awayLabel, onChanged: onRefresh),
+          )
+        : null;
+
     // The result, first on the page once the match is over.
-    final resultSection = !started && result == null
+    final resultSection = (!started && result == null) || (play.inPlay && page.live != null)
         ? null
         : Section(
             index: 5,
@@ -439,6 +451,7 @@ class _Page extends ConsumerWidget {
       if (m.status == 'cancelled') Notice('${st('matchDetail.cancelledTitle')}: ${m.cancelledReason ?? st('matchDetail.cancelledNoReason')}'),
       if (m.isHidden) Notice('${st('matchDetail.hiddenTitle')}: ${m.hiddenReason ?? ''}'),
       if (m.status == 'draft') Notice('${st('matchDetail.draftTitle')}: ${st('matchDetail.draftBody')}', tone: Tone.info),
+      ?liveBoard,
       if (resultFirst) ?resultSection,
       if (rating != null && rating.left() > 0) RateSection(key: const ValueKey('rate'), rating: rating),
 
@@ -497,41 +510,47 @@ class _Page extends ConsumerWidget {
       // The facts, in one card.
       Rise(
         index: 1,
-        child: _Facts(
-          rows: [
-            _FactRow(
-              icon: PhFill.calendar,
-              label: st('matchDetail.when'),
-              value: formatDateTime(m.startsAt),
-              sub: st('matchDetail.until', {'time': formatTime(m.endsAt)}),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (MatchBoards.offered(startsAt: m.startsAt, endsAt: m.endsAt, status: m.status)) LockScreenButton(match: m),
+            _Facts(
+              rows: [
+                _FactRow(
+                  icon: PhFill.calendar,
+                  label: st('matchDetail.when'),
+                  value: formatDateTime(m.startsAt),
+                  sub: st('matchDetail.until', {'time': formatTime(m.endsAt)}),
+                ),
+                _FactRow(icon: PhFill.timer, label: st('matchDetail.duration'), value: st('matchDetail.minutes', {'count': m.minutes})),
+                _FactRow(
+                  icon: PhFill.mapPin,
+                  label: st('matchDetail.where'),
+                  // The venue's own place when the match is at one.
+                  value: m.venueName ?? (place.isEmpty ? '-' : place),
+                  sub: (m.venueName != null ? [m.fieldName, m.venueAddress ?? place] : [m.locationNote])
+                      .whereType<String>()
+                      .where((s) => s.trim().isNotEmpty)
+                      .join(' · '),
+                  onTap: m.venueId == null ? null : () => context.push('/venue/${m.venueId}'),
+                ),
+                _FactRow(
+                  icon: PhFill.calendarCheck,
+                  label: st('matchDetail.bookingStatus'),
+                  value: st('match.booking.${m.bookingStatus}'),
+                  tone: m.bookingStatus == 'confirmed' ? c.success : null,
+                  // The organizer's booking (and its deposit, once due) is in their bookings.
+                  onTap: page.isOrganizer && m.bookingStatus == 'requested' ? () => context.push('/bookings') : null,
+                ),
+                if (m.pricePerPlayer > 0)
+                  _FactRow(
+                    icon: PhFill.money,
+                    label: st('matchDetail.costTitle'),
+                    value: '${formatPrice(m.pricePerPlayer, m.currency)} ${st('match.perPlayer')}',
+                    sub: st('matchDetail.collector.${m.paymentCollector}'),
+                  ),
+              ],
             ),
-            _FactRow(icon: PhFill.timer, label: st('matchDetail.duration'), value: st('matchDetail.minutes', {'count': m.minutes})),
-            _FactRow(
-              icon: PhFill.mapPin,
-              label: st('matchDetail.where'),
-              // The venue's own place when the match is at one.
-              value: m.venueName ?? (place.isEmpty ? '-' : place),
-              sub: (m.venueName != null ? [m.fieldName, m.venueAddress ?? place] : [m.locationNote])
-                  .whereType<String>()
-                  .where((s) => s.trim().isNotEmpty)
-                  .join(' · '),
-              onTap: m.venueId == null ? null : () => context.push('/venue/${m.venueId}'),
-            ),
-            _FactRow(
-              icon: PhFill.calendarCheck,
-              label: st('matchDetail.bookingStatus'),
-              value: st('match.booking.${m.bookingStatus}'),
-              tone: m.bookingStatus == 'confirmed' ? c.success : null,
-              // The organizer's booking (and its deposit, once due) is in their bookings.
-              onTap: page.isOrganizer && m.bookingStatus == 'requested' ? () => context.push('/bookings') : null,
-            ),
-            if (m.pricePerPlayer > 0)
-              _FactRow(
-                icon: PhFill.money,
-                label: st('matchDetail.costTitle'),
-                value: '${formatPrice(m.pricePerPlayer, m.currency)} ${st('match.perPlayer')}',
-                sub: st('matchDetail.collector.${m.paymentCollector}'),
-              ),
           ],
         ),
       ),

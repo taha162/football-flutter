@@ -325,6 +325,9 @@ struct NextMatchWidget: Widget {
 struct NextMatchWidgetBundle: WidgetBundle {
   var body: some Widget {
     NextMatchWidget()
+    if #available(iOS 16.2, *) {
+      MatchBoardWidget()
+    }
   }
 }
 
