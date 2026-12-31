@@ -113,6 +113,7 @@ CallNote noteFor(String message) => switch (message) {
   'user_blocked' => CallNote.blocked,
   'rate_limited' => CallNote.rateLimited,
   'call_full' => CallNote.full,
+  'call_ended' => CallNote.ended,
   'user_not_found' || 'conversation_not_found' || 'conversation_locked' || 'profile_incomplete' => CallNote.unavailable,
   _ => CallNote.error,
 };
@@ -1080,7 +1081,7 @@ class CallEngine extends ChangeNotifier {
     Map<String, dynamic>? state;
     var refused = false;
     try {
-      state = Map<String, dynamic>.from(await _db.rpc('join_group_call', params: {'p_conversation_id': _conversation}) as Map);
+      state = Map<String, dynamic>.from(await _db.rpc('join_group_call', params: {'p_conversation_id': _conversation, 'p_call_id': ?_callId}) as Map);
     } on PostgrestException {
       refused = true;
     } catch (_) {
@@ -1119,6 +1120,8 @@ class CallEngine extends ChangeNotifier {
         minimized = false;
       });
     }
+    // From here, not once the microphone is ready: a check-in meanwhile would join a second time.
+    _joining = true;
     final gen = _generation;
     if (answering) await _untilInFront();
     if (!_current(gen)) return;
@@ -1133,11 +1136,12 @@ class CallEngine extends ChangeNotifier {
       if (!_current(gen)) return;
     }
     _local = stream;
-    _joining = true;
     Map<String, dynamic>? state;
     var why = CallNote.error;
     try {
-      state = Map<String, dynamic>.from(await _db.rpc('join_group_call', params: {'p_conversation_id': conversationId}) as Map);
+      state = Map<String, dynamic>.from(
+        await _db.rpc('join_group_call', params: {'p_conversation_id': conversationId, if (answering) 'p_call_id': ?rung}) as Map,
+      );
     } on PostgrestException catch (e) {
       // The database has no group calls yet (0072), or refused this one.
       why = e.code == 'PGRST202' ? CallNote.unavailable : noteFor(e.message);
