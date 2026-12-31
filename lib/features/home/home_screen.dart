@@ -24,6 +24,7 @@ import '../../ui/glass.dart';
 import '../../ui/icons.dart';
 import '../../ui/motion_icons.dart';
 import '../../core/home_widget_sync.dart';
+import '../season/season_layer.dart' show SeasonTop;
 import 'banners.dart';
 
 final homeProvider = FutureProvider.autoDispose<HomeData>((ref) {
@@ -106,7 +107,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with LiveScreen<HomeScr
     final c = context.colors;
     final auth = ref.watch(authProvider);
     final home = ref.watch(homeProvider);
-    final top = MediaQuery.of(context).padding.top;
+    final top = MediaQuery.of(context).padding.top + SeasonTop.roomOf(context);
     final profile = auth.profile;
 
     final children = <Widget>[

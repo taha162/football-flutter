@@ -162,7 +162,9 @@ abstract final class PhBold {
   static const sealCheck = IconData(0xe606, fontFamily: 'PhosphorBold');
   static const signOut = IconData(0xe42a, fontFamily: 'PhosphorBold');
   static const slidersHorizontal = IconData(0xe434, fontFamily: 'PhosphorBold');
+  static const snowflake = IconData(0xe5aa, fontFamily: 'PhosphorBold');
   static const soccerBall = IconData(0xe716, fontFamily: 'PhosphorBold');
+  static const sparkle = IconData(0xe6a2, fontFamily: 'PhosphorBold');
   static const star = IconData(0xe46a, fontFamily: 'PhosphorBold');
   static const sword = IconData(0xe5ba, fontFamily: 'PhosphorBold');
   static const ticket = IconData(0xe490, fontFamily: 'PhosphorBold');

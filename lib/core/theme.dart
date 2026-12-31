@@ -1,7 +1,8 @@
-import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPageTransitionsBuilder, CupertinoTextThemeData, NoDefaultCupertinoThemeData;
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoTextThemeData, NoDefaultCupertinoThemeData;
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:material_ui/material_ui.dart';
 
+import '../features/season/season_turn.dart' show seasonPageTransitions;
 import 'phone_font.dart';
 
 /// The two palettes from the site's brand (the lime of the logo, the pitch's
@@ -257,8 +258,6 @@ ThemeData buildTheme(Palette p) {
       ),
       hintStyle: TextStyle(color: p.faint),
     ),
-    pageTransitionsTheme: const PageTransitionsTheme(
-      builders: {TargetPlatform.android: PredictiveBackPageTransitionsBuilder(), TargetPlatform.iOS: CupertinoPageTransitionsBuilder()},
-    ),
+    pageTransitionsTheme: seasonPageTransitions,
   );
 }

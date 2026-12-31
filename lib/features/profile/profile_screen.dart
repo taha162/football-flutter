@@ -24,6 +24,7 @@ import '../../ui/kit.dart';
 import '../../ui/soon.dart';
 import '../../core/unread.dart';
 import '../../ui/layout.dart';
+import '../season/season_layer.dart' show SeasonTop;
 
 SupabaseClient get _db => Supabase.instance.client;
 
@@ -120,7 +121,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final c = context.colors;
     final p = ref.watch(authProvider.select((a) => a.profile));
     final unread = ref.watch(unreadProvider.select((u) => u.notifications));
-    final top = MediaQuery.paddingOf(context).top;
+    final top = MediaQuery.paddingOf(context).top + SeasonTop.roomOf(context);
     final groups = <({String title, List<_Item> items})>[
       (
         title: 'نشاطي',

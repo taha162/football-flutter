@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -26,6 +28,14 @@ class GlassTabBar extends StatelessWidget {
 
   /// How much room the bar takes at the bottom, for lists to scroll above it.
   static double spaceOf(BuildContext context) => MediaQuery.paddingOf(context).bottom + 92;
+
+  static const _widest = 480.0, _side = 21.0, _around = 20.0, _height = 62.0;
+
+  /// The glass pill itself, inside a bar of this [size].
+  static Rect pillIn(Size size) {
+    final width = math.min(size.width, _widest);
+    return Rect.fromLTWH((size.width - width) / 2 + _side, _around, width - 2 * _side, _height);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -72,8 +82,11 @@ class GlassTabBar extends StatelessWidget {
         alignment: Alignment.bottomCenter,
         heightFactor: 1,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 480),
+          constraints: const BoxConstraints(maxWidth: _widest),
           child: lg.GlassTabBar.bottom(
+            horizontalPadding: _side,
+            verticalPadding: _around,
+            barHeight: _height,
             tabs: [for (final t in items) lg.GlassTab(icon: icon(t, false), activeIcon: icon(t, true), label: t.label, semanticLabel: t.label)],
             selectedIndex: index,
             onTabSelected: (i) {

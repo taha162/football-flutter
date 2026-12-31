@@ -9,6 +9,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'app.dart';
 import 'features/opening/opening_look.dart';
 import 'features/opening/opening_screen.dart';
+import 'features/season/season.dart';
 import 'features/welcome/welcome_screen.dart';
 import 'core/config.dart';
 import 'core/phone_font.dart';
@@ -24,6 +25,7 @@ Future<void> main() async {
   await Future.wait([Texts.load(), PhoneFont.load()]);
   await Welcome.load();
   await Opening.load();
+  await Seasons.load();
   await _start();
 }
 

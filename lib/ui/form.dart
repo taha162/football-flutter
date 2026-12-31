@@ -90,7 +90,7 @@ class _FieldState extends State<Field> {
           style: widget.style ?? TextStyle(fontFamily: Fonts.text, fontSize: 16, color: c.ink),
           decoration: InputDecoration(
             hintText: widget.lines > 1 ? widget.placeholder : null,
-            hint: widget.lines > 1 || widget.placeholder == null ? null : Hint(widget.placeholder!, style: widget.style),
+            hint: widget.lines > 1 || widget.placeholder == null ? null : Hint(widget.placeholder!, style: widget.style, ltr: widget.ltr),
             errorText: widget.error,
             errorMaxLines: 3,
             counterText: '',
@@ -578,19 +578,25 @@ class FieldLabel extends StatelessWidget {
 /// A field's placeholder on one line, read whole: a little smaller on a
 /// narrow phone or with large text, never cut short.
 class Hint extends StatelessWidget {
-  const Hint(this.text, {super.key, this.style, this.color});
+  const Hint(this.text, {super.key, this.style, this.color, this.ltr = false});
 
   final String text;
   final TextStyle? style;
   final Color? color;
 
+  /// A link or a number, read from the left as it will be typed.
+  final bool ltr;
+
   @override
-  Widget build(BuildContext context) => Whole(
-    alignment: AlignmentDirectional.centerStart,
-    Text(
-      text,
-      maxLines: 1,
-      style: TextStyle(fontFamily: Fonts.text, fontSize: 16).merge(style).copyWith(color: color ?? context.colors.faint),
+  Widget build(BuildContext context) => Directionality(
+    textDirection: ltr ? TextDirection.ltr : Directionality.of(context),
+    child: Whole(
+      alignment: AlignmentDirectional.centerStart,
+      Text(
+        text,
+        maxLines: 1,
+        style: TextStyle(fontFamily: Fonts.text, fontSize: 16).merge(style).copyWith(color: color ?? context.colors.faint),
+      ),
     ),
   );
 }

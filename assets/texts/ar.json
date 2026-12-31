@@ -533,6 +533,11 @@
     "opening_too_large": "الملف أكبر من 4 ميغابايت. صغّره أو قصّره أولاً.",
     "opening_file_type": "يُقبل فيديو MP4 أو صورة GIF أو WebP أو PNG أو JPG.",
     "opening_video_format": "هذا الفيديو ما يشتغل على كل الموبايلات. صدّره بصيغة MP4 (H.264).",
+    "season_empty": "اختر شيئاً واحداً يطلع على الأقل.",
+    "season_too_long": "أطول مدة للمناسبة 45 يوماً.",
+    "season_limit": "الحد الأقصى 12 مناسبة.",
+    "season_not_found": "لم نجد هذه المناسبة.",
+    "invalid_season": "راجع الحقول: فيها قيمة غير مقبولة.",
     "invalid_reaction": "اختر إيموجي واحداً."
   },
   "validation": {
