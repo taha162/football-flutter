@@ -6,7 +6,9 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/phone_font.dart';
+import '../core/text_direction.dart';
 import '../core/theme.dart';
+import 'emoji.dart';
 import 'glass.dart';
 
 /// Text in the app's font, with the weights the site uses.
@@ -25,20 +27,32 @@ class T extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Text(
-      text,
-      maxLines: maxLines,
-      overflow: maxLines == null ? null : TextOverflow.ellipsis,
-      textAlign: align,
-      style: TextStyle(
-        fontFamily: Fonts.text,
-        fontSize: size,
-        fontWeight: weight,
-        color: color ?? (muted ? c.muted : c.ink),
-        height: height,
-        letterSpacing: phoneSpacing(text, size),
-      ),
+    // A name or an address in Latin letters runs left to right (its … at its
+    // right end), still on the side the page starts at.
+    final ltr = leftToRight(text);
+    final style = TextStyle(
+      fontFamily: Fonts.text,
+      fontSize: size,
+      fontWeight: weight,
+      color: color ?? (muted ? c.muted : c.ink),
+      height: height,
+      letterSpacing: phoneSpacing(text, size),
     );
+    final direction = ltr ? TextDirection.ltr : null;
+    final side = align ?? (ltr && Directionality.of(context) == TextDirection.rtl ? TextAlign.right : null);
+    final overflow = maxLines == null ? null : TextOverflow.ellipsis;
+    // Al-Malab's own emoji show wherever a message does.
+    if (mayHaveOwnEmoji(text)) {
+      return Text.rich(
+        TextSpan(children: emojiSpans(text, size: size, larger: 1)),
+        maxLines: maxLines,
+        overflow: overflow,
+        textDirection: direction,
+        textAlign: side,
+        style: style,
+      );
+    }
+    return Text(text, maxLines: maxLines, overflow: overflow, textDirection: direction, textAlign: side, style: style);
   }
 }
 
@@ -98,7 +112,7 @@ class _TapState extends State<Tap> {
 
   @override
   Widget build(BuildContext context) {
-    final reduce = MediaQuery.of(context).disableAnimations;
+    final reduce = MediaQuery.disableAnimationsOf(context);
     final down = _down && widget.onTap != null;
     return Semantics(
       button: widget.onTap != null,
@@ -296,7 +310,7 @@ class _SkeletonState extends State<Skeleton> with SingleTickerProviderStateMixin
     final c = context.colors;
     final base = c.surface3;
     final light = c.dark ? Color.lerp(c.surface3, Colors.white, 0.08)! : Color.lerp(c.surface3, Colors.white, 0.75)!;
-    final reduce = MediaQuery.of(context).disableAnimations;
+    final reduce = MediaQuery.disableAnimationsOf(context);
     final shape = RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(widget.radius));
     if (reduce) {
       return Container(
@@ -361,7 +375,7 @@ class _RiseState extends State<Rise> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    if (MediaQuery.of(context).disableAnimations) return widget.child;
+    if (MediaQuery.disableAnimationsOf(context)) return widget.child;
     // Slides and settles, without fading: Liquid Glass in the item reads
     // the screen behind it and can't be drawn through a fade.
     final curve = CurvedAnimation(parent: _c, curve: Curves.easeOutBack);

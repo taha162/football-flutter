@@ -1,11 +1,9 @@
-import 'package:flutter/gestures.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/config.dart' show siteUrl;
 import '../core/links.dart';
-import '../core/theme.dart';
 
 /// Web addresses in a text: "https://…", "http://…" or "www.…", without the
 /// punctuation that often follows them in a sentence.
@@ -58,63 +56,4 @@ Future<void> openLink(BuildContext context, Uri uri) async {
   try {
     await launchUrl(uri, mode: LaunchMode.externalApplication);
   } catch (_) {}
-}
-
-/// A message's text with its links tappable (underlined, in the accent
-/// colour). Without links it is ordinary selectable text.
-class LinkText extends StatefulWidget {
-  const LinkText(this.text, {super.key, this.style});
-
-  final String text;
-  final TextStyle? style;
-
-  @override
-  State<LinkText> createState() => _LinkTextState();
-}
-
-class _LinkTextState extends State<LinkText> {
-  final _taps = <TapGestureRecognizer>[];
-
-  @override
-  void dispose() {
-    for (final t in _taps) {
-      t.dispose();
-    }
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final style = widget.style ?? TextStyle(fontFamily: Fonts.text, fontSize: 15, color: c.ink, height: 1.45);
-    final parts = splitLinks(widget.text);
-    if (parts.every((p) => p.uri == null)) return SelectableText(widget.text, style: style);
-    for (final t in _taps) {
-      t.dispose();
-    }
-    _taps.clear();
-    return Text.rich(
-      TextSpan(
-        style: style,
-        children: [
-          for (final p in parts)
-            if (p.uri == null)
-              TextSpan(text: p.text)
-            else
-              TextSpan(
-                text: p.text,
-                style: TextStyle(color: c.accentText, decoration: TextDecoration.underline, decorationColor: c.accentText),
-                recognizer: (TapGestureRecognizer()..onTap = () => openLink(context, p.uri!)).also(_taps.add),
-              ),
-        ],
-      ),
-    );
-  }
-}
-
-extension<T> on T {
-  T also(void Function(T) f) {
-    f(this);
-    return this;
-  }
 }

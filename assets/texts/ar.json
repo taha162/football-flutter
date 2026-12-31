@@ -532,7 +532,8 @@
     "invalid_opening": "راجع الحقول: فيها قيمة غير مقبولة.",
     "opening_too_large": "الملف أكبر من 4 ميغابايت. صغّره أو قصّره أولاً.",
     "opening_file_type": "يُقبل فيديو MP4 أو صورة GIF أو WebP أو PNG أو JPG.",
-    "opening_video_format": "هذا الفيديو ما يشتغل على كل الموبايلات. صدّره بصيغة MP4 (H.264)."
+    "opening_video_format": "هذا الفيديو ما يشتغل على كل الموبايلات. صدّره بصيغة MP4 (H.264).",
+    "invalid_reaction": "اختر إيموجي واحداً."
   },
   "validation": {
     "invalid": "قيمة غير صالحة.",
@@ -2211,7 +2212,17 @@
     "uploadingVideo": "جارٍ رفع الفيديو",
     "uploadPercent": "{percent}٪",
     "activeNow": "نشط الآن",
-    "activeAgo": "نشط {ago}"
+    "activeAgo": "نشط {ago}",
+    "emojiOpen": "إيموجيات الملعب",
+    "keyboard": "لوحة المفاتيح",
+    "emojiBackspace": "مسح",
+    "emojiFaces": "وجوه الملعب",
+    "emojiGame": "أجواء الكرة",
+    "emojiOther": "إيموجيات عادية",
+    "moreEmoji": "إيموجيات أكثر",
+    "reactions": "التفاعلات",
+    "reactionRemove": "اضغط لإزالته",
+    "you": "أنت"
   },
   "notificationsPage": {
     "title": "الإشعارات",

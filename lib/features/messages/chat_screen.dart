@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/services.dart';
@@ -20,13 +21,21 @@ import '../../core/texts.dart';
 import '../../core/theme.dart';
 import '../../core/unread.dart';
 import 'conversation_options.dart';
+import 'message_menu.dart';
+import 'message_tile.dart';
+import 'reactions.dart';
 import 'swipe_to_reply.dart';
 import '../../data/models.dart';
+import '../../data/reactions.dart';
 import '../../data/repository.dart';
 import '../../ui/kit.dart';
 import '../../ui/person.dart';
-import '../../ui/link_text.dart';
+import '../../ui/link_text.dart' show splitLinks;
+import '../../ui/message_text.dart';
 import '../../ui/bits.dart';
+import '../../ui/emoji.dart';
+import '../../ui/emoji_motion.dart';
+import '../../ui/emoji_picker.dart';
 import '../../ui/glass.dart';
 import '../../ui/image_editor.dart';
 import '../../ui/media_player.dart';
@@ -48,8 +57,8 @@ class ChatScreen extends ConsumerStatefulWidget {
   ConsumerState<ChatScreen> createState() => _ChatScreenState();
 }
 
-class _ChatScreenState extends ConsumerState<ChatScreen> {
-  final _input = TextEditingController();
+class _ChatScreenState extends ConsumerState<ChatScreen> with SingleTickerProviderStateMixin {
+  final _input = EmojiTextController();
   List<ChatMessage>? _messages;
   final _names = <String, String>{};
   bool _group = false;
@@ -140,6 +149,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         }
         merged.sort(_newestFirst);
         _messages = merged;
+        _arrived.addAll([for (final m in fresh) m.id]);
       });
       if (fresh.any((m) => m.senderId != _me)) {
         _markSeen();
@@ -158,6 +168,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     _poll?.cancel();
     _life.dispose();
     _focus.dispose();
+    _panel.dispose();
+    _panelWait?.cancel();
+    _feed?.dispose();
     // What was read here no longer counts on the Messages tab.
     _unread.refresh();
     _input.dispose();
@@ -303,9 +316,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     if (note != null && mounted) await _sent(sendVoice(widget.conversationId, note));
   }
 
-  /// A long press on a message: copy, edit or delete one's own, report
-  /// someone else's.
-  Future<void> _menu(ChatMessage m) async {
+  /// The message lifted off the page now (its place in the list stays empty).
+  int? _lifted;
+
+  /// A long press on a message, [from] where it is: reactions to choose from,
+  /// and its options: copy, edit or delete one's own, report someone else's.
+  Future<void> _menu(ChatMessage m, Rect from, Widget message) async {
     if (m.deleted) return;
     HapticFeedback.mediumImpact();
     final mine = m.senderId == _me;
@@ -317,8 +333,30 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       else
         ('report', GlassAction(st('report.open'), destructive: true, icon: PhBold.flag)),
     ];
-    final picked = await showGlassOptions(context, options: [for (final o in options) o.$2]);
-    final chosen = picked == null ? null : options[picked].$1;
+    setState(() => _lifted = m.id);
+    final choice = await showMessageMenu(
+      context,
+      from: from,
+      message: message,
+      start: mine,
+      options: [for (final o in options) o.$2],
+      reactions: _canReact(m),
+      mine: _reactions?[m.id]?.mine,
+      onGone: () {
+        if (mounted) setState(() => _lifted = null);
+      },
+    );
+    if (choice == null || !mounted) return;
+    if (choice.more) {
+      // In the keyboard's place, or the panel's: the messages move as it goes.
+      final moves = _inset > 0 || _emoji;
+      _focus.unfocus();
+      final emoji = await showEmojiSheet(context);
+      if (emoji != null && mounted) await _react(m, emoji, from: moves ? null : from);
+      return;
+    }
+    if (choice.emoji case final emoji?) return _react(m, emoji, from: from);
+    final chosen = options[choice.option!].$1;
     if (!mounted) return;
     if (chosen == 'copy') {
       await Clipboard.setData(ClipboardData(text: m.body));
@@ -377,6 +415,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       });
       _markSeen();
       unawaited(_followReceipts());
+      unawaited(_loadReactions());
       _fetchNames(r.messages);
       // A direct conversation: a voice call with the other member from its header (as on the site).
       if (r.kind == 'direct') {
@@ -385,6 +424,86 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       }
     } catch (e) {
       if (mounted) setState(() => _error = dbCode(e));
+    }
+  }
+
+  /// The reactions on the messages shown; null while it isn't known that the
+  /// database keeps them (…0069): then a held message shows its options alone.
+  Map<int, Reactions>? _reactions;
+  ReactionFeed? _feed;
+
+  /// Each message's last change made here: an older answer doesn't undo it.
+  final _turns = <int, int>{};
+  final _reacting = <int>{};
+
+  bool _canReact(ChatMessage m) => _reactions != null && !_locked && m.id > 0 && !m.deleted && !m.call;
+
+  Future<void> _loadReactions() async {
+    try {
+      final ids = [
+        for (final m in _messages ?? const <ChatMessage>[])
+          if (m.id > 0 && !m.deleted && !m.call) m.id,
+      ];
+      final all = await loadReactions(widget.conversationId, ids.take(200).toList());
+      if (!mounted) return;
+      setState(() {
+        final now = _reactions;
+        _reactions = {
+          ...all,
+          // What is still on its way there stays as chosen.
+          for (final id in _reacting) id: ?now?[id],
+        };
+      });
+      _feed ??= ReactionFeed(widget.conversationId, onChange: _reacted, onJoined: _loadReactions);
+    } catch (_) {
+      // Offline, or before …0069: the messages show without them.
+    }
+  }
+
+  /// Someone's reaction, live.
+  void _reacted(int id, String? by, String? emoji, Object? counts) {
+    if (!mounted || _reacting.contains(id)) return;
+    final all = _reactions;
+    if (all == null) return;
+    setState(() => all[id] = Reactions.fromCounts(counts, mine: by == _me ? emoji : all[id]?.mine));
+  }
+
+  /// The member's reaction to [m]: shown at once, then sent. The one already
+  /// theirs is taken back. A new one flies up from the message ([from]).
+  Future<void> _react(ChatMessage m, String chosen, {Rect? from}) async {
+    final all = _reactions;
+    if (all == null || !_canReact(m)) return;
+    final before = all[m.id] ?? Reactions.none;
+    final emoji = before.mine == chosen ? null : chosen;
+    final turn = _turns[m.id] = (_turns[m.id] ?? 0) + 1;
+    _reacting.add(m.id);
+    setState(() {
+      _error = null;
+      all[m.id] = before.choosing(emoji);
+    });
+    if (emoji != null && from != null) {
+      // From where the reaction lands, once the message is back in its place.
+      final right = (Directionality.of(context) == TextDirection.rtl) == (m.senderId == _me);
+      final at = Offset(right ? from.right - 30 : from.left + 30, from.bottom + 4);
+      Timer(const Duration(milliseconds: 170), () {
+        if (mounted) burstEmoji(context, emoji, at);
+      });
+    }
+    try {
+      final now = await sendReaction(m.id, emoji);
+      if (mounted && _turns[m.id] == turn) setState(() => _reactions?[m.id] = now);
+    } catch (e) {
+      if (!mounted || _turns[m.id] != turn) return;
+      HapticFeedback.heavyImpact();
+      setState(() {
+        _reactions?[m.id] = before;
+        _error = dbCode(e);
+      });
+      _reacting.remove(m.id);
+      // What it really is now (an earlier one may have failed as well).
+      unawaited(_loadReactions());
+    } finally {
+      if (_turns[m.id] == turn) _reacting.remove(m.id);
     }
   }
 
@@ -429,6 +548,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       } else if (p.eventType == PostgresChangeEvent.insert) {
         list.insert(0, m);
         list.sort(_newestFirst);
+        _arrived.add(m.id);
       }
       _messages = list;
     });
@@ -443,6 +563,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     int rank(ChatMessage m) => m.id < 0 ? (1 << 52) - m.id : m.id;
     return rank(b).compareTo(rank(a));
   }
+
+  /// The messages that came while the chat is open: large emoji among them move
+  /// as they arrive.
+  final _arrived = <int>{};
+
+  /// A sent message's own number on this phone, before the server gave it its
+  /// id: it stays the same message on the screen.
+  final _firstIds = <int, int>{};
+  int _idOf(ChatMessage m) => _firstIds[m.id] ?? m.id;
 
   int _localSeq = 0;
   final _failed = <int>{};
@@ -461,6 +590,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     setState(() {
       _replyTo = null;
       _error = null;
+      _arrived.add(local.id);
       _messages = [local, ...?_messages];
     });
     _queue = _queue.then((_) => _deliver(local, answering));
@@ -474,6 +604,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       if (!mounted) return;
       setState(() {
         _failed.remove(local.id);
+        _firstIds[sent.id] = local.id;
         final list = [...?_messages]..removeWhere((m) => m.id == local.id);
         // Its server copy (with the server's time) may already be here, from the live feed.
         if (!list.any((m) => m.id == sent.id)) {
@@ -549,7 +680,61 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   /// The ticks on one of the member's own messages.
   Tick? _tickOf(ChatMessage m) => tickFor(m, me: _me, failed: _failed.contains(m.id), direct: _kind == 'direct', read: _otherRead, delivered: _otherDelivered);
 
-  final _focus = FocusNode();
+  late final _focus = FocusNode()..addListener(_focusChanged);
+
+  // The panel of Al-Malab's own emoji, in the keyboard's place.
+  late final AnimationController _panel = AnimationController(vsync: this, duration: const Duration(milliseconds: 260));
+  Timer? _panelWait;
+  bool _emoji = false;
+
+  /// The keyboard's height the last time it was up: the panel is as tall, so
+  /// nothing jumps between the two.
+  double _keyboard = 0, _inset = 0;
+
+  void _keyboardIs(double inset) {
+    // Only as it rises: on its way down it is every height.
+    if (inset > 140 && inset >= _inset) _keyboard = inset;
+    _inset = inset;
+  }
+
+  void _openEmoji() {
+    _panelWait?.cancel();
+    final still = MediaQuery.disableAnimationsOf(context);
+    setState(() => _emoji = true);
+    // The keyboard goes down over the panel; without one, the panel slides up.
+    _inset > 0 || still ? _panel.value = 1 : _panel.forward();
+    // The caret shows where the emoji go. Once the field no longer asks for the
+    // keyboard: it would come up, and go down again.
+    if (!_focus.hasFocus) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _emoji) _focus.requestFocus();
+      });
+    }
+  }
+
+  void _backToKeyboard() {
+    setState(() => _emoji = false);
+    _focus.requestFocus();
+    // It stays under the keyboard as this rises, then goes (a keyboard on a
+    // cable never comes up).
+    _panelWait?.cancel();
+    _panelWait = Timer(const Duration(milliseconds: 450), () {
+      if (mounted && !_emoji) _panel.reverse();
+    });
+  }
+
+  void _closeEmoji() {
+    _panelWait?.cancel();
+    if (!mounted) return;
+    if (_emoji) setState(() => _emoji = false);
+    _panel.reverse();
+  }
+
+  /// Leaving the field (a tap on the page, a drag of the messages, another
+  /// page) puts the panel away as it does the keyboard.
+  void _focusChanged() {
+    if (!_focus.hasFocus && _panel.value > 0) _closeEmoji();
+  }
 
   String _senderName(ChatMessage m) => m.senderId == _me ? 'أنت' : (_names[m.senderId] ?? _peer?.name ?? widget.title ?? '');
 
@@ -565,128 +750,207 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final list = _messages;
-    return Scaffold(
-      appBar: _ChatHeader(
-        title: widget.title ?? st('messages.untitled'),
-        // The name or the photo opens their page (a group: its information).
-        onOpen: _peer != null ? () => context.push('/player/${_peer!.id}') : (_kind == 'group' ? () => context.push('/group/${widget.conversationId}') : null),
-        avatarUrl: _peer?.avatarUrl ?? publicUrl('group-photos', _photo),
-        group: _kind.isNotEmpty && _kind != 'direct',
-        actions: [
-          if (_peer != null && !_locked)
-            GlassIconButton(
-              icon: PhFill.phone,
-              label: st('calls.call'),
-              size: GlassBack.size,
-              onTap: () => ref.read(callProvider).start(widget.conversationId, _peer!),
-            ),
-          if (_kind == 'group')
-            GlassIconButton(
-              icon: PhBold.info,
-              label: st('messages.groupInfo'),
-              size: GlassBack.size,
-              onTap: () => context.push('/group/${widget.conversationId}'),
-            ),
-          if (_kind.isNotEmpty) GlassIconButton(icon: PhBold.dotsThreeVertical, label: 'خيارات المحادثة', size: GlassBack.size, onTap: _options),
-        ],
-      ),
-      body: Column(
-        children: [
-          Expanded(
-            child: list == null
-                ? (_error != null
-                      ? Center(
-                          child: Padding(padding: const EdgeInsets.all(20), child: Notice(errorText(_error))),
-                        )
-                      : const _ChatSkeleton())
-                : list.isEmpty
-                ? EmptyState(icon: PhFill.chatCircleDots, title: st('messages.noMessages'))
-                : ListView.builder(
-                    reverse: true,
-                    keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                    padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-                    itemCount: list.length,
-                    itemBuilder: (context, i) {
-                      final m = list[i];
-                      final older = i + 1 < list.length ? list[i + 1] : null;
-                      final newDay = older == null || formatDay(older.createdAt) != formatDay(m.createdAt);
-                      final mine = m.senderId == _me;
-                      final showName = _group && !mine && (older == null || older.senderId != m.senderId || newDay);
-                      return Column(
-                        children: [
-                          if (newDay)
-                            Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 10),
-                              child: LiquidGlass(
-                                radius: null,
-                                opacity: c.dark ? 0.5 : 0.7,
-                                shadow: false,
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-                                  child: T(formatDay(m.createdAt), size: 12, weight: FontWeight.w700, muted: true),
+    return PopScope(
+      // Android's back puts the panel away first.
+      canPop: !_emoji || isApple(context),
+      onPopInvokedWithResult: (gone, _) {
+        if (!gone) _closeEmoji();
+      },
+      child: Scaffold(
+        // The room under the messages is made below: for the keyboard, or the
+        // emoji in its place.
+        resizeToAvoidBottomInset: false,
+        appBar: _ChatHeader(
+          title: widget.title ?? st('messages.untitled'),
+          // The name or the photo opens their page (a group: its information).
+          onOpen: _peer != null
+              ? () => context.push('/player/${_peer!.id}')
+              : (_kind == 'group' ? () => context.push('/group/${widget.conversationId}') : null),
+          avatarUrl: _peer?.avatarUrl ?? publicUrl('group-photos', _photo),
+          group: _kind.isNotEmpty && _kind != 'direct',
+          actions: [
+            if (_peer != null && !_locked)
+              GlassIconButton(
+                icon: PhFill.phone,
+                label: st('calls.call'),
+                size: GlassBack.size,
+                onTap: () => ref.read(callProvider).start(widget.conversationId, _peer!),
+              ),
+            if (_kind == 'group')
+              GlassIconButton(
+                icon: PhBold.info,
+                label: st('messages.groupInfo'),
+                size: GlassBack.size,
+                onTap: () => context.push('/group/${widget.conversationId}'),
+              ),
+            if (_kind.isNotEmpty) GlassIconButton(icon: PhBold.dotsThreeVertical, label: 'خيارات المحادثة', size: GlassBack.size, onTap: _options),
+          ],
+        ),
+        body: Column(
+          children: [
+            Expanded(
+              child: list == null
+                  ? (_error != null
+                        ? Center(
+                            child: Padding(padding: const EdgeInsets.all(20), child: Notice(errorText(_error))),
+                          )
+                        : const _ChatSkeleton())
+                  : list.isEmpty
+                  ? EmptyState(icon: PhFill.chatCircleDots, title: st('messages.noMessages'))
+                  : ListView.builder(
+                      reverse: true,
+                      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                      padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+                      itemCount: list.length,
+                      // Each message keeps its own state (a voice note playing) as new ones come.
+                      findChildIndexCallback: (key) {
+                        final at = list.indexWhere((m) => _idOf(m) == (key as ValueKey<int>).value);
+                        return at < 0 ? null : at;
+                      },
+                      itemBuilder: (context, i) {
+                        final m = list[i];
+                        final older = i + 1 < list.length ? list[i + 1] : null;
+                        final newDay = older == null || formatDay(older.createdAt) != formatDay(m.createdAt);
+                        final mine = m.senderId == _me;
+                        final showName = _group && !mine && (older == null || older.senderId != m.senderId || newDay);
+                        final quote = _quoteOf(m.replyToId, list);
+                        final face = Reacted(
+                          start: mine,
+                          reactions: m.deleted ? null : _reactions?[m.id],
+                          under: quote == null && bigEmojiOf(m) != null,
+                          onTap: () => showReactors(
+                            context,
+                            m.id,
+                            me: _me,
+                            onRemove: () {
+                              final own = _reactions?[m.id]?.mine;
+                              if (own != null) _react(m, own);
+                            },
+                          ),
+                          child: ChatBubble(
+                            message: m,
+                            mine: mine,
+                            tick: _tickOf(m),
+                            name: showName ? (_names[m.senderId] ?? st('messages.deletedUser')) : null,
+                            nameId: _names[m.senderId] == null ? null : m.senderId,
+                            quote: quote,
+                            arriving: _arrived.contains(_idOf(m)) || _arrived.contains(m.id),
+                          ),
+                        );
+                        return Column(
+                          key: ValueKey(_idOf(m)),
+                          children: [
+                            if (newDay)
+                              Padding(
+                                padding: const EdgeInsets.symmetric(vertical: 10),
+                                child: LiquidGlass(
+                                  radius: null,
+                                  opacity: c.dark ? 0.5 : 0.7,
+                                  shadow: false,
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                                    child: T(formatDay(m.createdAt), size: 12, weight: FontWeight.w700, muted: true),
+                                  ),
                                 ),
                               ),
-                            ),
-                          SwipeToReply(
-                            enabled: !m.deleted && !m.call && !_locked,
-                            onReply: () {
-                              setState(() => _replyTo = m);
-                              _focus.requestFocus();
-                            },
-                            child: GestureDetector(
-                              onLongPress: m.id < 0 ? null : () => _menu(m),
-                              onTap: _failed.contains(m.id) ? () => _retry(m) : null,
-                              child: ChatBubble(
-                                message: m,
-                                mine: mine,
-                                tick: _tickOf(m),
-                                name: showName ? (_names[m.senderId] ?? st('messages.deletedUser')) : null,
-                                nameId: _names[m.senderId] == null ? null : m.senderId,
-                                quote: _quoteOf(m.replyToId, list),
+                            SwipeToReply(
+                              enabled: !m.deleted && !m.call && !_locked,
+                              onReply: () {
+                                setState(() => _replyTo = m);
+                                _focus.requestFocus();
+                              },
+                              child: HeldMessage(
+                                lifted: _lifted == m.id,
+                                onHold: m.id < 0 || m.deleted ? null : (from) => _menu(m, from, face),
+                                onTap: _failed.contains(m.id) ? () => _retry(m) : null,
+                                // Not where a tap opens something (a link, a picture): it would have to wait for a second one.
+                                onTwice: _canReact(m) && m.plain && splitLinks(m.body).every((p) => p.uri == null)
+                                    ? (from) => _react(m, tapTwiceReaction, from: from)
+                                    : null,
+                                child: face,
                               ),
                             ),
-                          ),
-                        ],
-                      );
-                    },
-                  ),
-          ),
-          if (_error != null && list != null) Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 8), child: Notice(_problem(_error!))),
-          _locked
-              ? SafeArea(
-                  top: false,
-                  child: Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(14),
-                    color: c.surface2,
-                    child: Row(
-                      children: [
-                        Icon(PhRegular.lock, size: 16, color: c.muted),
-                        const SizedBox(width: 8),
-                        Expanded(child: T(st('messages.locked'), muted: true, weight: FontWeight.w600)),
-                      ],
+                          ],
+                        );
+                      },
                     ),
-                  ),
-                )
-              : ChatComposer(
-                  controller: _input,
-                  sending: _sending,
-                  onSend: _send,
-                  onAttach: _attach,
-                  onRecord: _startRecording,
-                  recording: _recorder != null,
-                  elapsed: _recElapsed,
-                  onStopRecording: (send) => _stopRecording(send: send),
-                  progress: _progress,
-                  onCancelUpload: () => _upload?.cancel(),
-                  focusNode: _focus,
-                  replyTo: _replyTo == null ? null : (name: _senderName(_replyTo!), text: messageSnippet(_replyTo!)),
-                  onCancelReply: () => setState(() => _replyTo = null),
-                ),
-        ],
+            ),
+            if (_error != null && list != null) Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 8), child: Notice(_problem(_error!))),
+            AnimatedBuilder(
+              animation: _panel,
+              builder: (context, _) {
+                // Read here: as the keyboard moves only this is built again,
+                // not the messages.
+                final media = MediaQuery.of(context);
+                _keyboardIs(media.viewInsets.bottom);
+                final tall = math.min(_keyboard > 0 ? _keyboard : 300 + media.viewPadding.bottom, media.size.height * 0.5);
+                final room = math.max(media.viewInsets.bottom, tall * Curves.easeOutCubic.transform(_panel.value));
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    MediaQuery(
+                      // Clear of the phone's lower edge only where nothing is under it.
+                      data: media.copyWith(padding: media.padding.copyWith(bottom: math.max(0, media.viewPadding.bottom - room))),
+                      child: _bottom(c),
+                    ),
+                    SizedBox(
+                      width: double.infinity,
+                      height: room,
+                      child: _panel.value == 0
+                          ? null
+                          : ClipRect(
+                              child: OverflowBox(
+                                alignment: Alignment.topCenter,
+                                minHeight: tall,
+                                maxHeight: tall,
+                                child: EmojiPanel(onPick: _input.insert, onBackspace: _input.backspace),
+                              ),
+                            ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ],
+        ),
       ),
     );
   }
+
+  /// The bar to write in, or why there is none.
+  Widget _bottom(Palette c) => _locked
+      ? SafeArea(
+          top: false,
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(14),
+            color: c.surface2,
+            child: Row(
+              children: [
+                Icon(PhRegular.lock, size: 16, color: c.muted),
+                const SizedBox(width: 8),
+                Expanded(child: T(st('messages.locked'), muted: true, weight: FontWeight.w600)),
+              ],
+            ),
+          ),
+        )
+      : ChatComposer(
+          controller: _input,
+          sending: _sending,
+          onSend: _send,
+          onAttach: _attach,
+          onRecord: _startRecording,
+          recording: _recorder != null,
+          elapsed: _recElapsed,
+          onStopRecording: (send) => _stopRecording(send: send),
+          progress: _progress,
+          onCancelUpload: () => _upload?.cancel(),
+          focusNode: _focus,
+          replyTo: _replyTo == null ? null : (name: _senderName(_replyTo!), text: messageSnippet(_replyTo!)),
+          onCancelReply: () => setState(() => _replyTo = null),
+          emojiOpen: _emoji,
+          onEmoji: () => _emoji ? _backToKeyboard() : _openEmoji(),
+        );
 }
 
 /// The bar to write in: attach, the text, and send (or the microphone when
@@ -708,9 +972,16 @@ class ChatComposer extends StatelessWidget {
     this.focusNode,
     this.replyTo,
     this.onCancelReply,
+    this.emojiOpen = false,
+    this.onEmoji,
   });
 
   final FocusNode? focusNode;
+
+  /// Whether Al-Malab's emoji are under the bar in the keyboard's place, and
+  /// what changes between the two.
+  final bool emojiOpen;
+  final VoidCallback? onEmoji;
 
   /// The message being answered: a strip above the bar, with a ×.
   final ({String name, String text})? replyTo;
@@ -842,25 +1113,24 @@ class ChatComposer extends StatelessWidget {
                 color: c.dark ? Colors.white.withValues(alpha: 0.05) : Colors.black.withValues(alpha: 0.035),
                 borderRadius: BorderRadius.circular(22),
               ),
-              child: TextField(
-                textAlignVertical: TextAlignVertical.center,
-                controller: controller,
-                focusNode: focusNode,
-                minLines: 1,
-                maxLines: 5,
-                maxLength: 4000,
-                textInputAction: TextInputAction.newline,
-                keyboardType: TextInputType.multiline,
-                decoration: InputDecoration(
-                  hintText: st('messages.placeholder'),
-                  counterText: '',
-                  isDense: true,
-                  filled: false,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                  border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  focusedBorder: InputBorder.none,
-                ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(child: _field(context)),
+                  if (onEmoji != null)
+                    Tap(
+                      onTap: onEmoji,
+                      haptic: true,
+                      label: st(emojiOpen ? 'messages.keyboard' : 'messages.emojiOpen'),
+                      child: SizedBox(
+                        width: 42,
+                        height: 44,
+                        child: SwapIcon(
+                          child: Icon(emojiOpen ? PhRegular.keyboard : PhRegular.smiley, key: ValueKey(emojiOpen), size: 24, color: c.muted),
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
           ),
@@ -928,6 +1198,42 @@ class ChatComposer extends StatelessWidget {
       ),
     );
   }
+
+  /// The text being written, as it will be in its message: the phone's size.
+  Widget _field(BuildContext context) {
+    final c = context.colors;
+    final style = TextStyle(fontFamily: Fonts.text, fontSize: messageSize, height: 1.3, color: c.ink);
+    return MediaQuery(
+      data: MediaQuery.of(context).copyWith(textScaler: messageScaler(context).clamp(maxScaleFactor: 1.6)),
+      child: TextField(
+        textAlignVertical: TextAlignVertical.center,
+        controller: controller,
+        focusNode: focusNode,
+        // With the emoji in the keyboard's place, only the caret stays.
+        readOnly: emojiOpen,
+        showCursor: true,
+        onTap: emojiOpen ? onEmoji : null,
+        style: style,
+        strutStyle: StrutStyle(fontSize: messageSize, height: 1.3, forceStrutHeight: true, leadingDistribution: TextLeadingDistribution.even),
+        minLines: 1,
+        maxLines: 5,
+        maxLength: 4000,
+        textInputAction: TextInputAction.newline,
+        keyboardType: TextInputType.multiline,
+        decoration: InputDecoration(
+          hintText: st('messages.placeholder'),
+          hintStyle: style.copyWith(color: c.muted),
+          counterText: '',
+          isDense: true,
+          filled: false,
+          contentPadding: EdgeInsetsDirectional.fromSTEB(16, 10, onEmoji == null ? 16 : 0, 10),
+          border: InputBorder.none,
+          enabledBorder: InputBorder.none,
+          focusedBorder: InputBorder.none,
+        ),
+      ),
+    );
+  }
 }
 
 /// The ticks of [m] for [me]: none on others' messages (or calls, or deleted
@@ -978,7 +1284,7 @@ class _Stamp extends StatelessWidget {
         if (t != null) ...[
           const SizedBox(width: 3),
           AnimatedSwitcher(
-            duration: MediaQuery.of(context).disableAnimations ? Duration.zero : const Duration(milliseconds: 260),
+            duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 260),
             switchInCurve: Curves.easeOutBack,
             transitionBuilder: (child, anim) => ScaleTransition(
               scale: anim,
@@ -997,7 +1303,7 @@ class _Stamp extends StatelessWidget {
 }
 
 class ChatBubble extends StatelessWidget {
-  const ChatBubble({super.key, required this.message, required this.mine, this.name, this.nameId, this.quote, this.tick});
+  const ChatBubble({super.key, required this.message, required this.mine, this.name, this.nameId, this.quote, this.tick, this.arriving = false});
 
   final ChatMessage message;
   final bool mine;
@@ -1009,6 +1315,9 @@ class ChatBubble extends StatelessWidget {
   /// One's own message's ticks (null for others' messages).
   final Tick? tick;
 
+  /// It came while the chat is open: its large emoji move as they arrive.
+  final bool arriving;
+
   /// The message this one answers: who wrote it and its start.
   final ({String name, String text})? quote;
 
@@ -1016,58 +1325,46 @@ class ChatBubble extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final m = message;
-    Widget content;
+    Widget? content;
     if (m.deleted) {
       content = T(st('messages.deleted'), muted: true, size: 14);
     } else if (m.imagePath != null) {
-      content = Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          GestureDetector(
-            onTap: m.imageUrl == null ? null : () => openImage(context, m.fullUrl ?? m.imageUrl!, fresh: () => signedFile('message-images', m.imagePath!)),
-            child: ClipRSuperellipse(
-              borderRadius: BorderRadius.circular(16),
-              child: m.imageUrl == null
-                  ? Container(
-                      width: 220,
-                      height: 160,
-                      color: c.surface3,
-                      child: Icon(PhRegular.image, color: c.faint),
-                    )
-                  : CachedNetworkImage(
-                      imageUrl: m.imageUrl!,
-                      cacheKey: m.imagePath,
-                      width: 220,
-                      height: 220,
-                      fit: BoxFit.cover,
-                      memCacheWidth: 660,
-                      placeholder: (_, _) => Container(width: 220, height: 220, color: c.surface3),
-                      errorWidget: (_, _, _) => Container(
-                        width: 220,
-                        height: 160,
-                        color: c.surface3,
-                        child: Icon(PhRegular.image, color: c.faint),
-                      ),
-                    ),
-            ),
-          ),
-          if (m.body.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: LinkText(m.body)),
-        ],
+      content = GestureDetector(
+        onTap: m.imageUrl == null ? null : () => openImage(context, m.fullUrl ?? m.imageUrl!, fresh: () => signedFile('message-images', m.imagePath!)),
+        child: ClipRSuperellipse(
+          borderRadius: BorderRadius.circular(16),
+          child: m.imageUrl == null
+              ? Container(
+                  width: 220,
+                  height: 160,
+                  color: c.surface3,
+                  child: Icon(PhRegular.image, color: c.faint),
+                )
+              : CachedNetworkImage(
+                  imageUrl: m.imageUrl!,
+                  cacheKey: m.imagePath,
+                  width: 220,
+                  height: 220,
+                  fit: BoxFit.cover,
+                  memCacheWidth: 660,
+                  placeholder: (_, _) => Container(width: 220, height: 220, color: c.surface3),
+                  errorWidget: (_, _, _) => Container(
+                    width: 220,
+                    height: 160,
+                    color: c.surface3,
+                    child: Icon(PhRegular.image, color: c.faint),
+                  ),
+                ),
+        ),
       );
     } else if (m.voicePath != null) {
       content = m.voiceUrl != null
           ? VoiceNote(url: m.voiceUrl!, mine: mine, fresh: () => signedFile('message-voice', m.voicePath!))
           : _Label(icon: PhFill.microphone, text: st('messages.voice'));
     } else if (m.videoPath != null) {
-      content = Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          m.videoUrl != null
-              ? VideoThumb(url: m.videoUrl!, poster: m.posterUrl, fresh: () => signedFile('message-videos', m.videoPath!))
-              : _Label(icon: PhFill.videoCamera, text: st('messages.video')),
-          if (m.body.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: LinkText(m.body)),
-        ],
-      );
+      content = m.videoUrl != null
+          ? VideoThumb(url: m.videoUrl!, poster: m.posterUrl, fresh: () => signedFile('message-videos', m.videoPath!))
+          : _Label(icon: PhFill.videoCamera, text: st('messages.video'));
     } else if (m.hasLocation) {
       content = Tap(
         onTap: () => openDirections(context, m.lat!, m.lng!),
@@ -1101,11 +1398,8 @@ class ChatBubble extends StatelessWidget {
         ],
       );
     } else {
-      // Links in the text open where the member's phone opens them (link_text.dart).
-      content = LinkText(
-        m.body,
-        style: TextStyle(fontFamily: Fonts.text, fontSize: 15, color: c.ink, height: 1.45),
-      );
+      // Its words (below).
+      content = null;
     }
 
     final media = !m.deleted && m.body.isEmpty && (m.imagePath != null || m.videoPath != null);
@@ -1123,8 +1417,9 @@ class ChatBubble extends StatelessWidget {
       return Align(
         alignment: mine ? AlignmentDirectional.centerStart : AlignmentDirectional.centerEnd,
         child: Container(
-          // Every call the same width (a missed call's), whatever its words.
-          width: m.call && !m.deleted ? 190 : null,
+          // Every call the same width (a missed call's), whatever its words;
+          // wider with the phone's larger text, to hold them all.
+          width: m.call && !m.deleted ? MediaQuery.textScalerOf(context).scale(190) : null,
           margin: const EdgeInsets.symmetric(vertical: 4),
           padding: const EdgeInsetsDirectional.fromSTEB(6, 6, 14, 6),
           decoration: BoxDecoration(
@@ -1150,14 +1445,56 @@ class ChatBubble extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               if (m.deleted)
-                Text(
-                  st('messages.deleted'),
-                  style: TextStyle(fontFamily: Fonts.text, fontSize: 13, fontStyle: FontStyle.italic, color: c.muted),
+                Flexible(
+                  child: Text(
+                    st('messages.deleted'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontFamily: Fonts.text, fontSize: 13, fontStyle: FontStyle.italic, color: c.muted),
+                  ),
                 )
               else
-                Expanded(child: content),
+                Expanded(child: content!),
               const SizedBox(width: 10),
               _Stamp(time: time, tick: tick, color: c.faint),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final side = mine ? AlignmentDirectional.centerStart : AlignmentDirectional.centerEnd;
+    final width = MediaQuery.sizeOf(context).width;
+    final stamp = _Stamp(time: time, tick: tick, color: c.faint);
+    final who = name == null
+        ? null
+        : PersonTap(
+            id: nameId,
+            name: name!,
+            child: Padding(
+              padding: const EdgeInsetsDirectional.only(end: 16, bottom: 2),
+              child: T(name!, size: 14, weight: FontWeight.w700, color: c.accentText, maxLines: 1),
+            ),
+          );
+
+    // One to three emoji and nothing else: large, on the page itself.
+    final big = quote == null ? bigEmojiOf(m) : null;
+    if (big != null) {
+      return Align(
+        alignment: side,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: mine ? CrossAxisAlignment.start : CrossAxisAlignment.end,
+            children: [
+              ?who,
+              BigEmoji(big, arriving: arriving, scale: (messageScaler(context).scale(messageSize) / messageSize).clamp(0.9, 1.35)),
+              const SizedBox(height: 3),
+              DecoratedBox(
+                decoration: ShapeDecoration(color: c.surface, shape: const StadiumBorder()),
+                child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2), child: stamp),
+              ),
             ],
           ),
         ),
@@ -1167,14 +1504,50 @@ class ChatBubble extends StatelessWidget {
     // A shared location keeps its earlier look: the tinted bubble, full width.
     final classic = m.hasLocation;
     final fill = mine ? c.mine : (classic ? c.surface2 : (c.dark ? const Color(0xFF18231E) : c.surface));
+    final words = m.body.isNotEmpty && m.voicePath == null && !classic;
+    // A picture's words are as wide as it is; a message, most of the screen (on a tablet, a comfortable line).
+    final most = words && content != null ? 220.0 + 24 : math.min(width * 0.8, 560.0);
+    // At the start, as wide as it is: a bubble is stretched to its widest line.
+    Widget own(Widget child, {bool end = false}) =>
+        Align(alignment: end ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart, widthFactor: 1, child: child);
+    final parts = [
+      if (who != null) own(who),
+      if (quote case final q?)
+        Container(
+          margin: const EdgeInsets.only(bottom: 6, top: 2),
+          padding: const EdgeInsetsDirectional.fromSTEB(10, 6, 10, 6),
+          decoration: BoxDecoration(
+            color: (c.dark ? Colors.white : const Color(0xFF0D1B14)).withValues(alpha: 0.06),
+            borderRadius: BorderRadius.circular(10),
+            border: BorderDirectional(start: BorderSide(color: c.dark ? c.accent : c.pitch, width: 3)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (q.name.isNotEmpty) T(q.name, size: 13, weight: FontWeight.w700, color: c.accentText, maxLines: 1),
+              T(q.text, size: 14, muted: true, maxLines: 2),
+            ],
+          ),
+        ),
+      if (content != null) own(content),
+      // Links in the text open where the member's phone opens them (link_text.dart).
+      if (words)
+        Padding(
+          padding: EdgeInsets.only(top: content == null ? 0 : 6),
+          child: MessageText(m.body, stamp: stamp),
+        )
+      else
+        own(Padding(padding: const EdgeInsets.only(top: 2), child: stamp), end: true),
+    ];
     return Align(
-      alignment: mine ? AlignmentDirectional.centerStart : AlignmentDirectional.centerEnd,
+      alignment: side,
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.8),
+        constraints: BoxConstraints(maxWidth: most),
         child: Container(
+          width: classic ? double.infinity : null,
           margin: const EdgeInsets.symmetric(vertical: 2),
           // Pictures and videos sit edge to edge in a slim frame.
-          padding: media ? const EdgeInsets.all(4) : const EdgeInsets.fromLTRB(12, 8, 12, 6),
+          padding: media ? const EdgeInsets.all(4) : const EdgeInsets.fromLTRB(12, 7, 12, 7),
           decoration: BoxDecoration(
             color: fill,
             borderRadius: classic
@@ -1190,7 +1563,7 @@ class ChatBubble extends StatelessWidget {
           child: media
               ? Stack(
                   children: [
-                    content,
+                    content!,
                     // The time over the picture, on a soft shade.
                     PositionedDirectional(
                       end: 8,
@@ -1203,53 +1576,16 @@ class ChatBubble extends StatelessWidget {
                     ),
                   ],
                 )
-              // As wide as its words (the time still sits at the far end).
-              : _fit(
-                  !classic,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (name != null)
-                        PersonTap(
-                          id: nameId,
-                          name: name!,
-                          child: Padding(
-                            padding: const EdgeInsetsDirectional.only(end: 16, bottom: 2),
-                            child: T(name!, size: 13, weight: FontWeight.w700, color: c.accentText),
-                          ),
-                        ),
-                      if (quote != null)
-                        Container(
-                          margin: const EdgeInsets.only(bottom: 6, top: 2),
-                          padding: const EdgeInsetsDirectional.fromSTEB(10, 6, 10, 6),
-                          decoration: BoxDecoration(
-                            color: (c.dark ? Colors.white : const Color(0xFF0D1B14)).withValues(alpha: 0.06),
-                            borderRadius: BorderRadius.circular(10),
-                            border: BorderDirectional(start: BorderSide(color: c.dark ? c.accent : c.pitch, width: 3)),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              if (quote!.name.isNotEmpty) T(quote!.name, size: 12, weight: FontWeight.w700, color: c.accentText, maxLines: 1),
-                              T(quote!.text, size: 13, muted: true, maxLines: 2),
-                            ],
-                          ),
-                        ),
-                      content,
-                      const SizedBox(height: 2),
-                      Align(
-                        alignment: AlignmentDirectional.centerEnd,
-                        child: _Stamp(time: time, tick: tick, color: c.faint),
-                      ),
-                    ],
-                  ),
-                ),
+              // As wide as its words.
+              : Hug(children: parts),
         ),
       ),
     );
   }
 }
+
+/// The one to three emoji a message is made of, or null for any other.
+List<EmojiRun>? bigEmojiOf(ChatMessage m) => m.plain && !m.deleted && m.body.isNotEmpty ? onlyEmoji(m.body) : null;
 
 /// An attachment that can't show itself (yet): its icon and name.
 class _Label extends StatelessWidget {
@@ -1324,7 +1660,7 @@ class _ChatHeader extends StatelessWidget implements PreferredSizeWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             mainAxisSize: MainAxisSize.min,
-                            children: [T(title, weight: FontWeight.w700, size: 16, maxLines: 1)],
+                            children: [T(title, weight: FontWeight.w700, size: 17, maxLines: 1)],
                           ),
                         ),
                       ],
@@ -1351,9 +1687,6 @@ String messageSnippet(ChatMessage m) {
   if (m.call) return st('messages.call');
   return m.body;
 }
-
-/// As wide as the content when [on] (the bubble hugs its words).
-Widget _fit(bool on, {required Widget child}) => on ? IntrinsicWidth(child: child) : child;
 
 /// The conversation's shape while its messages load: bubbles on both sides.
 class _ChatSkeleton extends StatelessWidget {

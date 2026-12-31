@@ -27,6 +27,9 @@ abstract final class PhRegular {
   static const chatCircleText = IconData(0xe16e, fontFamily: 'Phosphor');
   static const clock = IconData(0xe19a, fontFamily: 'Phosphor');
   static const copy = IconData(0xe1ca, fontFamily: 'Phosphor');
+  static const smiley = IconData(0xe436, fontFamily: 'Phosphor');
+  static const keyboard = IconData(0xe2d8, fontFamily: 'Phosphor');
+  static const backspace = IconData(0xe0ae, fontFamily: 'Phosphor');
   static const envelope = IconData(0xe214, fontFamily: 'Phosphor');
   static const eye = IconData(0xe220, fontFamily: 'Phosphor');
   static const eyeSlash = IconData(0xe224, fontFamily: 'Phosphor');
