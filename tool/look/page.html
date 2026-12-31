@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>box</title>
+<style>
+  body { margin: 12px; font-family: system-ui; background: #111; color: #eee }
+  p { margin: 14px 0 4px; font-size: 13px }
+  .box { position: relative }
+  textarea, .text { box-sizing: border-box; width: 100%; font: 16px/24px system-ui; padding: 9px 14px 9px 78px; white-space: pre-wrap; overflow-wrap: break-word; unicode-bidi: plaintext; letter-spacing: 0 }
+  textarea { display: block; margin: 0; border: 1px solid #555; border-radius: 22px; background: none; color: #f44; resize: none; height: 92px; outline: 0 }
+  .over { position: absolute; inset: 1px; overflow: hidden; pointer-events: none }
+  .text { color: #4af; mix-blend-mode: screen }
+  .own { position: relative; color: transparent }
+  .own img { position: absolute; left: 50%; top: 50%; width: 1.4em; height: 1.4em; max-width: none; translate: -50% -50% }
+  .three { margin-inline: 3px }
+  .real textarea { color: transparent; caret-color: #fff }
+  .real .text { color: #fff; mix-blend-mode: normal }
+  .bubble { display: inline-block; padding: 8px 14px; border-radius: 18px; background: #2a332d; font: 16px/24px system-ui; margin-bottom: 6px }
+  .in { display: inline-block; width: 1.45em; height: 1.45em; margin-block: -0.25em; margin-inline: 0.04em; vertical-align: -0.36em }
+  .em { font-size: 1.25em; line-height: 1; vertical-align: -0.09em }
+</style>
+<p id="facts"></p>
+<p>1: with three pixels</p><div class="box" data-three></div>
+<p>2: without</p><div class="box"></div>
+<p>3: as it is used</p><div class="box real" data-three data-own></div>
+<p>4: in a message, then the bare code</p>
+<div><span class="bubble">مبروك الفوز <img class="in" src="/cup.webp" /> خوش لعبة <span class="em">😂</span> هلا</span></div>
+<div><span class="bubble" id="raw"></span></div>
+<script>
+  const cup = "🏆" + String.fromCodePoint(0xe01a0 + 18), joy = "😂" + String.fromCodePoint(0xe01a0);
+  const say = "هلا بيك " + cup + " حجي نلعب اليوم الساعة 8 بملعب الزهور " + joy + " وجيب وياك الكرة";
+  raw.textContent = say;
+  for (const box of document.querySelectorAll(".box")) {
+    const area = document.createElement("textarea");
+    area.value = say;
+    const over = document.createElement("div"), text = document.createElement("div");
+    over.className = "over";
+    text.className = "text" + ("three" in box.dataset ? " three" : "");
+    for (const part of say.split(new RegExp(`(${cup}|${joy})`, "u"))) {
+      if ("own" in box.dataset && (part === cup || part === joy)) {
+        const own = document.createElement("span");
+        own.className = "own";
+        own.textContent = part;
+        const img = new Image();
+        img.src = part === cup ? "/cup.webp" : "/joy.webp";
+        own.append(img);
+        text.append(own);
+      } else text.append(part);
+    }
+    over.append(text);
+    box.append(area, over);
+  }
+  facts.textContent = `callout ${CSS.supports("-webkit-touch-callout", "none")} · ${navigator.userAgent.match(/Version\S*/)} · ${innerWidth}`;
+</script>
+</html>
