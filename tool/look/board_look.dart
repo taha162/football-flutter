@@ -1,9 +1,16 @@
-// Temporary: the match's boards on a virtual iPhone's lock screen.
+// Temporary: the player's card on a virtual iPhone, and the lock screen as a match kicks off.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:al_malab/core/texts.dart';
+import 'package:al_malab/core/theme.dart';
+import 'package:al_malab/data/player_card.dart';
+import 'package:al_malab/features/profile/player_card_screen.dart';
+import 'package:al_malab/ui/player_card.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart';
 
 Future<String> _get(String path) async {
   final client = HttpClient();
@@ -15,46 +22,79 @@ Future<String> _get(String path) async {
   }
 }
 
+Future<void> _wait(int ms) => Future<void>.delayed(Duration(milliseconds: ms));
+
+final _page = ValueNotifier<Widget>(const SizedBox());
+
+PlayerCardData _card(int m, {List<String> positions = const ['forward']}) =>
+    PlayerCardData(id: 'x$m', name: 'كرار حيدر', positions: positions, city: 'الموصل', matches: m, goals: 23, assists: 11, cleanSheets: 6, rating: 4.7);
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const ColoredBox(color: Color(0xFF1F6B3A)));
-  await Future<void>.delayed(const Duration(seconds: 4));
-  const board = MethodChannel('malaab/board');
+  await Texts.load();
+  runApp(
+    MaterialApp(
+      debugShowCheckedModeBanner: false,
+      locale: const Locale('ar'),
+      theme: buildTheme(Palette.darkPalette),
+      home: Directionality(
+        textDirection: TextDirection.rtl,
+        child: Scaffold(
+          body: ValueListenableBuilder(valueListenable: _page, builder: (_, w, _) => w),
+        ),
+      ),
+    ),
+  );
+  await _wait(3000);
   final part = await _get('/part');
-  final now = DateTime.now().millisecondsSinceEpoch / 1000;
-  Map<String, Object?> state(double starts, [Map<String, Object?> more = const {}]) => {
-    'title': 'خماسي الثلاثاء',
-    'place': 'ملعب الزهور',
-    'startsAt': starts,
-    'endsAt': starts + 5400,
-    'players': 9,
-    'total': 10,
-    'phase': 'on',
-    ...more,
-  };
-  final boards = switch (part) {
-    'before' => {'a': state(now + 5025), 'b': state(now + 65)},
-    'play' => {
-      'c': state(now - 2047, {'homeScore': 2, 'awayScore': 1}),
-      'd': state(now - 700),
-    },
-    _ => {
-      'e': state(now - 5400, {'homeScore': 5, 'awayScore': 4, 'phase': 'over', 'home': 'نسور الموصل', 'away': 'شباب الزهور الرياضي'}),
-      'f': state(now + 3000, {'phase': 'cancelled'}),
-    },
-  };
-  final said = StringBuffer('$part supported=${await board.invokeMethod<bool>('supported')}');
-  await board.invokeMethod<void>('end');
-  for (final e in boards.entries) {
+  if (part == 'card') {
+    final frames = <int>[];
+    WidgetsBinding.instance.addTimingsCallback((t) => frames.addAll(t.map((f) => f.totalSpan.inMicroseconds)));
+    for (final m in [61, 128, 2]) {
+      _page.value = PlayerCardView(key: ValueKey(m), card: _card(m), mine: true);
+      await _wait(2500);
+      await _get('/shot/card-$m');
+    }
+    // A finger turning it.
+    final size = WidgetsBinding.instance.platformDispatcher.views.first;
+    final middle = Offset(size.physicalSize.width / size.devicePixelRatio / 2, 330);
+    final g = GestureBinding.instance;
+    g.handlePointerEvent(PointerDownEvent(position: middle));
+    for (var i = 1; i <= 20; i++) {
+      g.handlePointerEvent(PointerMoveEvent(position: middle + Offset(i * 7.0, i * 2.0), delta: const Offset(7, 2)));
+      await _wait(16);
+    }
+    await _get('/shot/card-turned');
+    g.handlePointerEvent(PointerUpEvent(position: middle + const Offset(140, 40)));
+    await _wait(1500);
+    g.handlePointerEvent(PointerDownEvent(position: middle));
+    g.handlePointerEvent(PointerUpEvent(position: middle));
+    await _wait(1200);
+    await _get('/shot/card-back');
+    _page.value = Center(child: FittedBox(child: PlayerCardStory(card: _card(22, positions: const ['goalkeeper']), on: '31/12/2026')));
+    await _wait(900);
+    await _get('/shot/card-story');
+    frames.sort();
+    await _get('/say?card+foil=${CardFoil.program != null}+frames=${frames.length}+median=${frames[frames.length ~/ 2]}us+p95=${frames[frames.length * 95 ~/ 100]}us');
+  } else {
+    const board = MethodChannel('malaab/board');
+    final now = DateTime.now().millisecondsSinceEpoch / 1000;
+    await board.invokeMethod<void>('end');
     final shown = await board.invokeMethod<bool>('show', {
-      'matchId': '7c9e6679-7425-40de-944b-e07fc1f90a0${e.key}',
+      'matchId': '7c9e6679-7425-40de-944b-e07fc1f90a0a',
       'key': '0' * 48,
       'report': 'https://127.0.0.1:1/api/board',
-      'state': jsonEncode(e.value),
+      'state': jsonEncode({
+        'title': 'خماسي الثلاثاء',
+        'place': 'ملعب الزهور',
+        'startsAt': now + 45,
+        'endsAt': now + 45 + 5400,
+        'players': 9,
+        'total': 10,
+        'phase': 'on',
+      }),
     });
-    said.write(' ${e.key}=$shown');
+    await _get('/say?kick+$shown+dismissed=${(await board.invokeListMethod<String>('dismissed'))?.length}');
   }
-  said.write(' up=${await board.invokeListMethod<String>('active')} starter=${(await board.invokeMethod<String>('starter'))?.length}');
-  await _get('/say?${Uri.encodeQueryComponent(said.toString())}');
   await _get('/done');
 }

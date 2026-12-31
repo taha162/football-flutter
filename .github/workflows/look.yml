@@ -56,16 +56,17 @@ jobs:
           open -a Simulator; sleep 8
           lock() { osascript -e 'tell application "Simulator" to activate' -e 'delay 1' -e 'tell application "System Events" to keystroke "l" using command down' || echo "no lock"; sleep 3; }
           shot() { xcrun simctl io "$SIM" screenshot "$OUT/$1.png"; }
-          for part in before play over; do
+          for part in card kick; do
             rm -f "$OUT/done"; echo $part > "$OUT/part"
             xcrun simctl launch --terminate-running-process "$SIM" com.almalab.app
             for i in $(seq 60); do [ -f "$OUT/done" ] && break; sleep 1; done
             [ -f "$OUT/done" ] || { echo "$part did not finish"; shot "stuck-$part"; }
-            xcrun simctl launch "$SIM" com.apple.Preferences; sleep 4; shot "$part-island"
-            lock; shot "$part-lock-1"
-            lock; sleep 2; shot "$part-lock-2"
-            if [ $part = before ]; then sleep 75; shot before-later-1; lock; shot before-later-2; fi
           done
+          xcrun simctl launch "$SIM" com.apple.Preferences; sleep 2; shot kick-1-island
+          lock; lock; shot kick-2-before
+          sleep 60; shot kick-3-after; lock; lock; shot kick-4-after
+          sleep 60; shot kick-5-later
+          xcrun simctl launch "$SIM" com.apple.Preferences; sleep 2; shot kick-6-island
           cat "$OUT/said.txt"
       - name: The app's crashes, if any
         if: always()
