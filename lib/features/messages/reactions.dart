@@ -62,7 +62,7 @@ class _ReactionChipState extends State<ReactionChip> {
           padding: const EdgeInsets.all(2),
           child: AnimatedContainer(
             duration: Duration(milliseconds: still ? 0 : 200),
-            padding: const EdgeInsetsDirectional.fromSTEB(6, 3, 7, 3),
+            padding: const EdgeInsetsDirectional.fromSTEB(6, 2, 7, 2),
             decoration: ShapeDecoration(
               color: r.mine == null ? base : Color.alphaBlend(c.accent.withValues(alpha: c.dark ? 0.26 : 0.42), base),
               shape: StadiumBorder(side: BorderSide(color: r.mine == null ? c.lineStrong : c.accentText.withValues(alpha: 0.55))),
@@ -79,7 +79,7 @@ class _ReactionChipState extends State<ReactionChip> {
                       duration: const Duration(milliseconds: 380),
                       curve: Curves.easeOutBack,
                       builder: (context, v, child) => Transform.scale(scale: v, child: child),
-                      child: EmojiGlyph(x.emoji, size: 17),
+                      child: EmojiGlyph(x.emoji, size: 20),
                     ),
                   ),
                 if (r.total > 1)
