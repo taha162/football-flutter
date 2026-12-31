@@ -247,12 +247,12 @@ void main() {
     });
 
     testWidgets('Fact: the value beside its name, or under it where it is tight', (tester) async {
-      const fact = Fact(label: 'التواريخ', value: 'الأحد 10 يناير');
+      const fact = Fact(label: 'التواريخ', value: 'الأحد 10/01/2027');
       Rect at(String s) => tester.getRect(find.text(s));
       await _show(tester, fact, width: 340);
-      expect(at('الأحد 10 يناير').top, at('التواريخ').top);
+      expect(at('الأحد 10/01/2027').top, at('التواريخ').top);
       await _show(tester, fact, width: 220);
-      expect(at('الأحد 10 يناير').top, greaterThanOrEqualTo(at('التواريخ').bottom));
+      expect(at('الأحد 10/01/2027').top, greaterThanOrEqualTo(at('التواريخ').bottom));
     });
 
     testWidgets('a sheet keeps its last line in sight, however long the list', (tester) async {

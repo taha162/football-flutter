@@ -203,6 +203,35 @@ class LiquidGlass extends StatelessWidget {
   }
 }
 
+/// A page's main action, floating over the page's end: a capsule of Liquid
+/// Glass (the phone's own on iOS 26 on) 8 around the button, which follows its
+/// ends. Nothing is drawn beside it or under it: the page scrolls on behind.
+/// For a [Scaffold] whose body goes under it (`extendBody`).
+class BottomGlassBar extends StatelessWidget {
+  const BottomGlassBar({super.key, required this.child, this.radius = 34, this.padding = const EdgeInsets.all(8)});
+
+  final Widget child;
+
+  /// Half its height, for round ends: 8 more than the button's own.
+  final double radius;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    top: false,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+      child: LiquidGlass(
+        radius: radius,
+        backdrop: true,
+        native: true,
+        opacity: context.colors.dark ? 0.58 : 0.62,
+        child: Padding(padding: padding, child: child),
+      ),
+    ),
+  );
+}
+
 /// A round glass button with an icon (back, share, close): it swells a
 /// little under the finger, as Liquid Glass controls do.
 class GlassIconButton extends StatelessWidget {

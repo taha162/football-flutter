@@ -500,62 +500,48 @@ class _BookBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final v = page.venue;
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-        child: LayoutBuilder(
-          builder: (context, box) {
-            final price = v.minPrice == null ? null : st('venues.fromPrice', {'price': formatPrice(v.minPrice!, v.currency)});
-            final button = BookButton(label: st('venuePage.book'), onTap: () => context.push('/book/${v.id}'));
-            // The price beside the button, or above it where the two don't
-            // fit (a folded phone, large text).
-            final beside =
-                price == null ||
-                lineWidth(context, price, size: 20, weight: FontWeight.w700, family: Fonts.score) * 0.85 <= box.maxWidth - 40 - button.width(context);
-            final words = Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
+    final price = v.minPrice == null ? null : st('venues.fromPrice', {'price': formatPrice(v.minPrice!, v.currency)});
+    final button = BookButton(label: st('venuePage.book'), onTap: () => context.push('/book/${v.id}'));
+    // The price beside the button, or above it where the two don't fit (a
+    // folded phone, large text). 24 around the bar, 40 for its own padding.
+    final beside =
+        price == null ||
+        lineWidth(context, price, size: 20, weight: FontWeight.w700, family: Fonts.score) * 0.85 <=
+            MediaQuery.sizeOf(context).width - 24 - 40 - button.width(context);
+    final words = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (price != null)
+          Whole(
+            alignment: AlignmentDirectional.centerStart,
+            Text(
+              price,
+              maxLines: 1,
+              style: TextStyle(fontFamily: Fonts.score, fontFeatures: Fonts.tabular, fontWeight: FontWeight.w700, fontSize: 20, color: c.ink),
+            ),
+          ),
+        T(v.autoConfirm && !page.depositOn ? st('venuePage.autoConfirm') : st('venues.bookable'), muted: true, size: 12, maxLines: 2),
+      ],
+    );
+    return BottomGlassBar(
+      padding: beside ? const EdgeInsetsDirectional.fromSTEB(20, 8, 8, 8) : const EdgeInsets.all(8),
+      child: beside
+          ? Row(
               children: [
-                if (price != null)
-                  Whole(
-                    alignment: AlignmentDirectional.centerStart,
-                    Text(
-                      price,
-                      maxLines: 1,
-                      style: TextStyle(fontFamily: Fonts.score, fontFeatures: Fonts.tabular, fontWeight: FontWeight.w700, fontSize: 20, color: c.ink),
-                    ),
-                  ),
-                T(v.autoConfirm && !page.depositOn ? st('venuePage.autoConfirm') : st('venues.bookable'), muted: true, size: 12, maxLines: 2),
+                Expanded(child: words),
+                const SizedBox(width: 12),
+                button,
               ],
-            );
-            // A capsule around a capsule, the same distance all round: the
-            // bar's ends follow the button's.
-            return LiquidGlass(
-              radius: beside ? null : 34,
-              child: Padding(
-                padding: beside ? const EdgeInsetsDirectional.fromSTEB(20, 8, 8, 8) : const EdgeInsets.all(8),
-                child: beside
-                    ? Row(
-                        children: [
-                          Expanded(child: words),
-                          const SizedBox(width: 12),
-                          button,
-                        ],
-                      )
-                    : Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Padding(padding: const EdgeInsets.fromLTRB(14, 6, 14, 8), child: words),
-                          button,
-                        ],
-                      ),
-              ),
-            );
-          },
-        ),
-      ),
+            )
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(padding: const EdgeInsets.fromLTRB(14, 6, 14, 8), child: words),
+                button,
+              ],
+            ),
     );
   }
 }
