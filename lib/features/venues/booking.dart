@@ -17,6 +17,7 @@ import '../../core/live_hub.dart';
 import '../../core/site_api.dart';
 import '../../core/texts.dart';
 import '../../core/theme.dart';
+import '../../data/booking_rules.dart';
 import '../../data/repository.dart' show dbCode, publicUrl;
 import '../../ui/match_card.dart' show night;
 import '../../ui/bits.dart';
@@ -722,6 +723,7 @@ class _Booking {
       venueId = (j['venue'] as Map?)?['id'] as String?,
       venueName = (j['venue'] as Map?)?['name'] as String? ?? '',
       instructions = (j['venue'] as Map?)?['deposit_instructions'] as String?,
+      deletable = j.containsKey('customer_removed_at') && j['customer_removed_at'] == null,
       status = _status(j, now ?? DateTime.now());
 
   // A hold past its time is released, as the database will say on its next check.
@@ -736,6 +738,15 @@ class _Booking {
   final num price;
   final num? depositAmount;
   final String? depositStatus, depositReference, expiresAt, field, venueId, instructions;
+
+  /// The database can delete bookings (migration 0070).
+  final bool deletable;
+
+  bool get removable =>
+      deletable &&
+      // Released with its deposit sent: it turns into one to give back.
+      !(status == 'expired' && depositStatus == 'reported') &&
+      bookingRemovable(status: status, endsAt: endsAt, expiresAt: expiresAt, depositStatus: depositStatus);
 
   bool get holding => status == 'requested' && (depositStatus == 'pending' || depositStatus == 'reported');
 }
@@ -773,17 +784,16 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> with LiveScreen
     try {
       final data = await _db
           .from('bookings')
-          .select(
-            'id, status, starts_at, ends_at, price_total, currency, deposit_amount, deposit_status, deposit_reference, expires_at, field:venue_fields(name), venue:venues(id, name, deposit_instructions)',
-          )
+          .select('*, field:venue_fields(name), venue:venues(id, name, deposit_instructions)')
           .eq('requested_by', me)
           .order('starts_at', ascending: false)
           .limit(100);
-      final list = data.map(_Booking.new).toList();
+      // An admin still reads the ones they deleted from their own list.
+      final list = data.where((j) => j['customer_removed_at'] == null).map(_Booking.new).toList();
       final convs = list.isEmpty ? const [] : await _db.from('conversations').select('id, booking_id').inFilter('booking_id', list.map((b) => b.id).toList());
       if (!mounted) return;
       setState(() {
-        _rows = [...list.where((b) => b.holding), ...list.where((b) => !b.holding)];
+        _rows = [...list.where((b) => b.holding), ...list.where((b) => !b.holding && !b.removable), ...list.where((b) => !b.holding && b.removable)];
         _chats = {for (final c in convs) c['booking_id'] as String: c['id'] as String};
       });
     } catch (e) {
@@ -831,11 +841,39 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> with LiveScreen
     await _load();
   }
 
+  /// Takes one that is over out of the member's list, or (without one) all of them.
+  Future<void> _delete([_Booking? b]) async {
+    final ok = await confirmDialog(
+      context,
+      title: st(b == null ? 'bookings.clearMineTitle' : 'bookings.deleteTitle'),
+      body: st(b == null ? 'bookings.clearMineNote' : 'bookings.deleteMineNote'),
+      confirm: st(b == null ? 'bookings.clear' : 'bookings.delete'),
+      destructive: true,
+    );
+    if (!ok || !mounted) return;
+    setState(() => _message = null);
+    try {
+      await _db.rpc(
+        'remove_my_bookings',
+        params: {
+          'p_ids': b == null ? null : [b.id],
+        },
+      );
+      if (!mounted) return;
+      setState(() => _message = (tone: Tone.success, text: st(b == null ? 'success.bookings_cleared' : 'success.booking_deleted')));
+      await _load();
+    } catch (e) {
+      if (mounted) setState(() => _message = (tone: Tone.danger, text: errorText(dbCode(e))));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final rows = _rows;
     final now = DateTime.now();
+    // What is over goes under its own title, with one button to clear it.
+    final firstPast = rows?.where((b) => b.removable).firstOrNull;
     return FormPage(
       title: st('bookings.mineTitle'),
       gap: 12,
@@ -847,7 +885,15 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> with LiveScreen
           EmptyState(icon: PhFill.calendarBlank, title: st('bookings.noneMine')),
           PrimaryButton(label: 'ابحث عن ملعب', onPressed: () => context.go('/venues')),
         ] else
-          for (final b in rows)
+          for (final b in rows) ...[
+            if (identical(b, firstPast))
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Ends(
+                  start: Semantics(header: true, child: T(st('bookings.past'), size: 19, weight: FontWeight.w700)),
+                  end: SmallButton(icon: PhBold.trash, label: st('bookings.clear'), tone: ButtonTone.danger, onTap: _delete),
+                ),
+              ),
             Builder(
               builder: (context) {
                 final awaiting = b.status == 'requested' && b.depositStatus == 'pending';
@@ -877,14 +923,11 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> with LiveScreen
                         ),
                       ),
                       const SizedBox(height: 6),
-                      Row(
-                        children: [
-                          Icon(PhRegular.clock, size: 16, color: c.muted),
-                          const SizedBox(width: 6),
-                          Expanded(child: T('${formatDateTime(b.startsAt)} – ${formatTime(b.endsAt)}${b.field != null ? ' · ${b.field}' : ''}', muted: true)),
-                        ],
-                      ),
-                      T(formatPrice(b.price, b.currency), muted: true),
+                      Facts([
+                        (PhRegular.clock, '${formatDateTime(b.startsAt)} – ${formatTime(b.endsAt)}'),
+                        if (b.field != null) (PhRegular.court, b.field!),
+                        (PhRegular.money, formatPrice(b.price, b.currency)),
+                      ]),
                       if (b.depositStatus != null) T(st('bookings.depositStatus.${b.depositStatus}'), muted: true, size: 13),
                       // A match's booking: its deposit is asked for when the match fills (held until the match till then).
                       if (awaiting &&
@@ -904,7 +947,7 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> with LiveScreen
                         PrimaryButton(label: 'ادفع العربون', onPressed: b.venueId == null ? null : () => _pay(b)),
                       ],
                       if (reported) T(st('bookings.reported', {'reference': b.depositReference ?? ''}), muted: true),
-                      if (canReview || chat != null || active) ...[
+                      if (canReview || chat != null || active || b.removable) ...[
                         const SizedBox(height: 10),
                         Wrap(
                           spacing: 8,
@@ -923,6 +966,7 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> with LiveScreen
                                 onTap: () => context.push('/chat/$chat', extra: b.venueName),
                               ),
                             if (active) SmallButton(icon: PhBold.x, label: st('bookings.cancel'), tone: ButtonTone.danger, onTap: () => _cancel(b)),
+                            if (b.removable) SmallButton(icon: PhBold.trash, label: st('bookings.delete'), onTap: () => _delete(b)),
                           ],
                         ),
                       ],
@@ -931,6 +975,7 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> with LiveScreen
                 );
               },
             ),
+          ],
       ],
     );
   }

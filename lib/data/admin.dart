@@ -236,12 +236,69 @@ Future<List<AdminVenue>> loadAdminVenues(String status) async {
   return [for (final v in data) AdminVenue(v)];
 }
 
-typedef ContentRow = ({String id, String name, String createdAt, bool hidden, String? status});
+typedef VenueDeletion = ({String name, int upcoming, int refunds, int bookings, int reviews, int images, int staff, int matches});
+
+/// What deleting a venue for good takes with it; null when the database
+/// can't (migration 0070) or it is gone.
+Future<VenueDeletion?> venueDeletion(String id) async {
+  try {
+    final j = Map<String, dynamic>.from(await _db.rpc('admin_venue_deletion', params: {'p_venue_id': id}) as Map);
+    final blockers = (j['blockers'] as Map?) ?? const {};
+    int n(Object? v) => _num(v).toInt();
+    return (
+      name: j['name'] as String? ?? '',
+      upcoming: n(blockers['upcoming_bookings']),
+      refunds: n(blockers['refunds_due']),
+      bookings: n(j['bookings']),
+      reviews: n(j['reviews']),
+      images: n(j['images']),
+      staff: n(j['staff']),
+      matches: n(j['matches']),
+    );
+  } catch (_) {
+    return null;
+  }
+}
+
+typedef MatchDeletion = ({String title, String startsAt, bool blocked, int players, int messages, int reviews});
+
+Future<MatchDeletion?> matchDeletion(String id) async {
+  try {
+    final j = Map<String, dynamic>.from(await _db.rpc('admin_match_deletion', params: {'p_match_id': id}) as Map);
+    return (
+      title: j['title'] as String? ?? '',
+      startsAt: j['starts_at'] as String,
+      blocked: j['blocked'] == true,
+      players: _num(j['players']).toInt(),
+      messages: _num(j['messages']).toInt(),
+      reviews: _num(j['reviews']).toInt(),
+    );
+  } catch (_) {
+    return null;
+  }
+}
+
+/// How long ago a match ended, to be cleared with the old ones.
+const oldMatchDays = [30, 90, 180, 365];
+
+/// How many matches there are of each age; null when the database can't tell yet.
+Future<Map<int, int>?> oldMatchCounts() async {
+  try {
+    final all = await Future.wait([
+      for (final d in oldMatchDays) _db.rpc('admin_old_matches', params: {'p_days': d}),
+    ]);
+    return {for (final (i, r) in all.indexed) oldMatchDays[i]: _num((r as Map)['matches']).toInt()};
+  } catch (_) {
+    return null;
+  }
+}
+
+typedef ContentRow = ({String id, String name, String createdAt, bool hidden, String? status, bool over});
 
 Future<List<ContentRow>> loadContent(String kind, String q) async {
   final term = cleanTerm(q);
   final (table, name, columns) = switch (kind) {
-    'match' => ('matches', 'title', 'id, title, created_at, is_hidden, status'),
+    'match' => ('matches', 'title', 'id, title, created_at, is_hidden, status, ends_at'),
     'team' => ('teams', 'name', 'id, name, created_at, is_hidden'),
     _ => ('tournaments', 'name', 'id, name, created_at, is_hidden, status'),
   };
@@ -256,6 +313,7 @@ Future<List<ContentRow>> loadContent(String kind, String q) async {
         createdAt: r['created_at'] as String,
         hidden: r['is_hidden'] == true,
         status: r['status'] as String?,
+        over: r['ends_at'] is String && !DateTime.parse(r['ends_at'] as String).isAfter(DateTime.now()),
       ),
   ];
 }
