@@ -20,7 +20,9 @@ import '../../ui/form.dart';
 import '../../ui/glass.dart';
 import '../../ui/icons.dart';
 import '../../ui/kit.dart';
+import '../../ui/person.dart';
 import '../../ui/resend_button.dart';
+import '../../ui/layout.dart';
 import '../auth/account_flow.dart' show CodeField;
 
 SupabaseClient get _db => Supabase.instance.client;
@@ -483,9 +485,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   for (final b in _blocked)
                     Row(
                       children: [
-                        Avatar(name: b.name, url: publicUrl('avatars', b.avatar), size: 40),
-                        const SizedBox(width: 12),
-                        Expanded(child: T(b.name, maxLines: 1)),
+                        Expanded(
+                          child: PersonTap(
+                            id: b.id,
+                            name: b.name,
+                            child: Row(
+                              children: [
+                                Avatar(name: b.name, url: publicUrl('avatars', b.avatar), size: 40),
+                                const SizedBox(width: 12),
+                                Expanded(child: T(b.name, maxLines: 1)),
+                              ],
+                            ),
+                          ),
+                        ),
                         TextButton(
                           onPressed: () async {
                             await _rpc('unblock_user', {'p_user_id': b.id});
@@ -521,18 +533,18 @@ class _Line extends StatelessWidget {
   final String label, value;
 
   @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      SizedBox(width: 110, child: T(label, muted: true)),
-      Expanded(
-        child: Text(
-          value,
-          textDirection: TextDirection.ltr,
-          textAlign: TextAlign.end,
-          style: TextStyle(fontFamily: Fonts.text, color: context.colors.ink),
-        ),
+  Widget build(BuildContext context) => Ends(
+    runGap: 2,
+    start: T(label, muted: true),
+    // An address stays on one line, where it can be read.
+    end: Whole(
+      Text(
+        value,
+        maxLines: 1,
+        textDirection: TextDirection.ltr,
+        style: TextStyle(fontFamily: Fonts.text, color: context.colors.ink),
       ),
-    ],
+    ),
   );
 }
 
@@ -666,15 +678,8 @@ class _SecurityScreenState extends State<SecurityScreen> {
                         color: c.surface2,
                         shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(14)),
                       ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: SelectableText(
-                              setup.secret,
-                              textDirection: TextDirection.ltr,
-                              style: TextStyle(fontFamily: Fonts.score, fontFeatures: Fonts.tabular, fontSize: 16, letterSpacing: 1, color: c.ink),
-                            ),
-                          ),
+                      child: WithButtons(
+                        buttons: [
                           SmallButton(
                             icon: _copied ? PhBold.check : PhRegular.copy,
                             label: _copied ? st('settings.secondFactorCopied') : st('settings.secondFactorCopy'),
@@ -685,6 +690,11 @@ class _SecurityScreenState extends State<SecurityScreen> {
                             },
                           ),
                         ],
+                        child: SelectableText(
+                          setup.secret,
+                          textDirection: TextDirection.ltr,
+                          style: TextStyle(fontFamily: Fonts.score, fontFeatures: Fonts.tabular, fontSize: 16, letterSpacing: 1, color: c.ink),
+                        ),
                       ),
                     ),
                     T('3. ${st('settings.secondFactorStep3')}'),

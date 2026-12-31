@@ -31,7 +31,7 @@ class _PopIconState extends State<PopIcon> with SingleTickerProviderStateMixin {
     super.didChangeDependencies();
     if (_started) return;
     _started = true;
-    if (MediaQuery.of(context).disableAnimations) {
+    if (MediaQuery.disableAnimationsOf(context)) {
       _c.value = 1;
     } else {
       _c.forward();
@@ -80,7 +80,7 @@ class _RingIconState extends State<RingIcon> with SingleTickerProviderStateMixin
   @override
   void didUpdateWidget(RingIcon old) {
     super.didUpdateWidget(old);
-    if (widget.count > old.count && !MediaQuery.of(context).disableAnimations) _c.forward(from: 0);
+    if (widget.count > old.count && !MediaQuery.disableAnimationsOf(context)) _c.forward(from: 0);
   }
 
   @override
@@ -113,7 +113,7 @@ class SwapIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final reduce = MediaQuery.of(context).disableAnimations;
+    final reduce = MediaQuery.disableAnimationsOf(context);
     return AnimatedSwitcher(
       duration: reduce ? Duration.zero : const Duration(milliseconds: 240),
       switchInCurve: Curves.easeOut,

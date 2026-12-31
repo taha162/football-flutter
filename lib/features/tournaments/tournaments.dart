@@ -20,7 +20,9 @@ import '../../ui/form.dart';
 import '../../ui/glass.dart';
 import '../../ui/icons.dart';
 import '../../ui/kit.dart';
+import '../../ui/layout.dart';
 import '../../ui/report.dart';
+import '../../ui/score.dart';
 import '../teams/teams.dart' show TeamLogo;
 
 const _gold = Color(0xFFFFCE54);
@@ -80,18 +82,20 @@ class TournamentCard extends StatelessWidget {
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        T(t.name, size: 17, weight: FontWeight.w700, color: Colors.white, maxLines: 1),
-                        T(st('tournament.structureShort.${t.structure}'), size: 13, color: Colors.white.withValues(alpha: 0.73)),
-                      ],
+                    child: Ends(
+                      start: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          T(t.name, size: 17, weight: FontWeight.w700, color: Colors.white, maxLines: 2),
+                          T(st('tournament.structureShort.${t.structure}'), size: 13, color: Colors.white.withValues(alpha: 0.73)),
+                        ],
+                      ),
+                      end: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                        decoration: BoxDecoration(color: open ? c.accent : Colors.white.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(999)),
+                        child: T(st('tournament.status.${t.status}'), size: 11, weight: FontWeight.w700, color: open ? c.accentInk : Colors.white),
+                      ),
                     ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                    decoration: BoxDecoration(color: open ? c.accent : Colors.white.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(999)),
-                    child: T(st('tournament.status.${t.status}'), size: 11, weight: FontWeight.w700, color: open ? c.accentInk : Colors.white),
                   ),
                 ],
               ),
@@ -110,7 +114,7 @@ class TournamentCard extends StatelessWidget {
                           '${formatDay(dateOnly(t.startsOn))} – ${formatDay(dateOnly(t.endsOn))}${t.city != null ? ' · ${t.city}' : ''}',
                           muted: true,
                           size: 13,
-                          maxLines: 1,
+                          maxLines: 2,
                         ),
                       ),
                     ],
@@ -126,17 +130,16 @@ class TournamentCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: T(
-                          '${st('tournament.teamsCount', {'count': t.approved, 'capacity': t.capacity})}${t.pending > 0 ? ' · ${st('tournament.pendingCount', {'count': t.pending})}' : ''}',
-                          size: 13,
-                          weight: FontWeight.w600,
-                        ),
-                      ),
-                      if (open) T(st('tournament.registerBy', {'date': formatDay(t.deadline)}), size: 12, weight: FontWeight.w700, color: c.accentText),
-                    ],
+                  Ends(
+                    runGap: 2,
+                    start: T(
+                      '${st('tournament.teamsCount', {'count': t.approved, 'capacity': t.capacity})}${t.pending > 0 ? ' · ${st('tournament.pendingCount', {'count': t.pending})}' : ''}',
+                      size: 13,
+                      weight: FontWeight.w600,
+                    ),
+                    end: open
+                        ? T(st('tournament.registerBy', {'date': formatDay(t.deadline)}), size: 12, weight: FontWeight.w700, color: c.accentText)
+                        : const SizedBox.shrink(),
                   ),
                 ],
               ),
@@ -189,7 +192,8 @@ class _TournamentsScreenState extends ConsumerState<TournamentsScreen> with Live
       children: [
         PrimaryButton(label: st('tournament.create'), onPressed: () => context.push('/tournament-new')),
         Segmented<String>(
-          options: [('current', st('tournament.showCurrent')), ('past', st('tournament.showPast')), ('mine', st('tournament.mine'))],
+          // Under the page's title they need no word more.
+          options: const [('current', 'الحالية'), ('past', 'السابقة'), ('mine', 'بطولاتي')],
           value: _scope,
           onChanged: (s) {
             setState(() {
@@ -244,10 +248,6 @@ class StandingsTable extends StatelessWidget {
     final rows = computeStandings(teamIds, fixtures.map((f) => f.result).toList(), rules: rules, order: order);
     TextStyle cell([double size = 16]) =>
         TextStyle(fontFamily: Fonts.score, fontFeatures: Fonts.tabular, fontSize: size, fontWeight: FontWeight.w700, color: c.ink);
-    Widget num(String v, [double size = 16]) => SizedBox(
-      width: 32,
-      child: Text(v, textAlign: TextAlign.center, style: cell(size)),
-    );
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
@@ -255,44 +255,68 @@ class StandingsTable extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: c.line),
       ),
-      child: Column(
-        children: [
-          Container(
-            color: c.surface2,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            child: Row(
-              children: [
-                const SizedBox(width: 22, child: T('#', muted: true, size: 12)),
-                Expanded(child: T(st('tournament.team'), muted: true, size: 12)),
-                for (final k in ['played', 'won', 'drawn', 'lost', 'gd', 'points'])
-                  SizedBox(width: 32, child: T(st('tournament.$k'), muted: true, size: 11, align: TextAlign.center, maxLines: 1)),
-              ],
-            ),
-          ),
-          for (final (i, r) in rows.indexed)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              decoration: BoxDecoration(
-                color: i < highlight ? c.accent.withValues(alpha: 0.11) : Colors.transparent,
-                border: Border(top: BorderSide(color: c.line)),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final scale = textScaleOf(context);
+          final place = 22.0 * scale, col = (box.maxWidth < 340 ? 28.0 : 32.0) * scale;
+          // A narrow phone, or large text, leaves too little for a name beside
+          // six columns: the name takes a line of its own, the figures under it.
+          final stacked = box.maxWidth - 24 - place - col * 6 < 92 * scale;
+          Widget number(Widget child) => stacked ? Expanded(child: Whole(child)) : SizedBox(width: col, child: Whole(child));
+          Widget line({required Widget lead, required Widget name, required List<Widget> figures}) => stacked
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        SizedBox(width: place, child: lead),
+                        Expanded(child: name),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Row(children: figures),
+                  ],
+                )
+              : Row(
+                  children: [
+                    SizedBox(width: place, child: lead),
+                    Expanded(child: name),
+                    ...figures,
+                  ],
+                );
+          return Column(
+            children: [
+              Container(
+                color: c.surface2,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                child: line(
+                  lead: const T('#', muted: true, size: 12),
+                  name: T(st('tournament.team'), muted: true, size: 12),
+                  figures: [
+                    for (final k in ['played', 'won', 'drawn', 'lost', 'gd', 'points']) number(T(st('tournament.$k'), muted: true, size: 11, maxLines: 1)),
+                  ],
+                ),
               ),
-              child: Row(
-                children: [
-                  SizedBox(
-                    width: 22,
-                    child: Text('${i + 1}', style: cell().copyWith(color: i < highlight ? c.accentText : c.muted)),
+              for (final (i, r) in rows.indexed)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: i < highlight ? c.accent.withValues(alpha: 0.11) : Colors.transparent,
+                    border: Border(top: BorderSide(color: c.line)),
                   ),
-                  Expanded(child: T(names[r.teamId] ?? '-', weight: FontWeight.w600, maxLines: 1)),
-                  num('${r.played}'),
-                  num('${r.won}'),
-                  num('${r.drawn}'),
-                  num('${r.lost}'),
-                  Directionality(textDirection: TextDirection.ltr, child: num(r.goalDifference > 0 ? '+${r.goalDifference}' : '${r.goalDifference}')),
-                  num('${r.points}', 18),
-                ],
-              ),
-            ),
-        ],
+                  child: line(
+                    lead: Text('${i + 1}', style: cell().copyWith(color: i < highlight ? c.accentText : c.muted)),
+                    name: T(names[r.teamId] ?? '-', weight: FontWeight.w600, maxLines: 2),
+                    figures: [
+                      for (final n in [r.played, r.won, r.drawn, r.lost]) number(Text('$n', style: cell())),
+                      number(Text(r.goalDifference > 0 ? '+${r.goalDifference}' : '${r.goalDifference}', textDirection: TextDirection.ltr, style: cell())),
+                      number(Text('${r.points}', style: cell(18))),
+                    ],
+                  ),
+                ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -375,18 +399,9 @@ class FixtureList extends StatelessWidget {
                   ),
                   child: Column(
                     children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: T(
-                              team(f.home, f.isBye),
-                              weight: f.winner != null && f.winner == f.home ? FontWeight.w700 : FontWeight.w600,
-                              align: TextAlign.end,
-                              maxLines: 2,
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Container(
+                      LayoutBuilder(
+                        builder: (context, room) {
+                          final score = Container(
                             constraints: const BoxConstraints(minWidth: 76),
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                             decoration: ShapeDecoration(
@@ -395,10 +410,17 @@ class FixtureList extends StatelessWidget {
                             ),
                             child: Column(
                               children: [
-                                Directionality(
-                                  textDirection: TextDirection.ltr,
-                                  child: Text(
-                                    f.homeScore != null && f.awayScore != null ? '${f.homeScore} – ${f.awayScore}' : 'VS',
+                                if (f.homeScore != null && f.awayScore != null)
+                                  Score(
+                                    home: f.homeScore!,
+                                    away: f.awayScore!,
+                                    size: 22,
+                                    color: done ? Colors.white : c.muted,
+                                    semantics: '${team(f.home, f.isBye)} ${f.homeScore}، ${team(f.away, f.isBye)} ${f.awayScore}',
+                                  )
+                                else
+                                  Text(
+                                    'VS',
                                     style: TextStyle(
                                       fontFamily: Fonts.score,
                                       fontFeatures: Fonts.tabular,
@@ -407,7 +429,6 @@ class FixtureList extends StatelessWidget {
                                       color: done ? Colors.white : c.muted,
                                     ),
                                   ),
-                                ),
                                 if (f.homePens != null)
                                   T(
                                     '(${f.homePens}–${f.awayPens} ${st('tournament.pens')})',
@@ -416,12 +437,30 @@ class FixtureList extends StatelessWidget {
                                   ),
                               ],
                             ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: T(team(f.away, f.isBye), weight: f.winner != null && f.winner == f.away ? FontWeight.w700 : FontWeight.w600, maxLines: 2),
-                          ),
-                        ],
+                          );
+                          Widget side(String? id, TextAlign align) =>
+                              T(team(id, f.isBye), weight: f.winner != null && f.winner == id ? FontWeight.w700 : FontWeight.w600, align: align, maxLines: 3);
+                          // One above the other where a name wouldn't fit beside the score.
+                          return room.maxWidth < 96 + 168 * textScaleOf(context)
+                              ? Column(
+                                  children: [
+                                    side(f.home, TextAlign.center),
+                                    const SizedBox(height: 6),
+                                    score,
+                                    const SizedBox(height: 6),
+                                    side(f.away, TextAlign.center),
+                                  ],
+                                )
+                              : Row(
+                                  children: [
+                                    Expanded(child: side(f.home, TextAlign.end)),
+                                    const SizedBox(width: 10),
+                                    score,
+                                    const SizedBox(width: 10),
+                                    Expanded(child: side(f.away, TextAlign.start)),
+                                  ],
+                                );
+                        },
                       ),
                       const SizedBox(height: 8),
                       Wrap(
@@ -725,9 +764,7 @@ class _TournamentScreenState extends ConsumerState<TournamentScreen> with LiveSc
         ],
       );
     } else if (page.tournament == null) {
-      body = Center(
-        child: EmptyState(icon: PhFill.trophy, title: st('errors.tournament_not_found')),
-      );
+      body = EmptyState(icon: PhFill.trophy, title: st('errors.tournament_not_found'));
     } else {
       final t = page.tournament!;
       final organizer = me == t.organizerId;
@@ -849,11 +886,11 @@ class _TournamentScreenState extends ConsumerState<TournamentScreen> with LiveSc
                     const SizedBox(height: 14),
                     Panel(
                       children: [
-                        Row(
-                          children: [
-                            Expanded(child: T(st('tournament.needTeam'))),
+                        WithButtons(
+                          buttons: [
                             SmallButton(icon: PhBold.plus, label: st('tournament.createTeam'), tone: ButtonTone.accent, onTap: () => context.push('/team-new')),
                           ],
+                          child: T(st('tournament.needTeam')),
                         ),
                       ],
                     ),
@@ -862,17 +899,19 @@ class _TournamentScreenState extends ConsumerState<TournamentScreen> with LiveSc
                     const SizedBox(height: 10),
                     Panel(
                       children: [
-                        Row(
-                          children: [
-                            Expanded(child: T('${r.teamName} · ${st('tournament.registration.${r.status}')}')),
-                            if (const ['draft', 'registration_open', 'registration_closed'].contains(t.status))
+                        if (const ['draft', 'registration_open', 'registration_closed'].contains(t.status))
+                          WithButtons(
+                            buttons: [
                               SmallButton(
                                 icon: PhBold.x,
                                 label: st('tournament.withdraw'),
                                 onTap: () => _act(() => TournamentActions.withdraw(t.id, r.teamId), 'registration_withdrawn'),
                               ),
-                          ],
-                        ),
+                            ],
+                            child: T('${r.teamName} · ${st('tournament.registration.${r.status}')}'),
+                          )
+                        else
+                          T('${r.teamName} · ${st('tournament.registration.${r.status}')}'),
                       ],
                     ),
                   ],
@@ -976,13 +1015,7 @@ class _TournamentScreenState extends ConsumerState<TournamentScreen> with LiveSc
                             (st('tournament.entryFee'), t.entryFee != null && t.entryFee! > 0 ? formatPrice(t.entryFee!, t.currency) : st('tournament.free')),
                             (st('tournament.pointsLabel'), st('tournament.pointsValue', {'win': t.points.win, 'draw': t.points.draw, 'loss': t.points.loss})),
                           ])
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                SizedBox(width: 120, child: T(k, muted: true)),
-                                Expanded(child: T(v, weight: FontWeight.w600)),
-                              ],
-                            ),
+                            Fact(label: k, value: v),
                         ],
                       ),
                     ],
@@ -1009,7 +1042,7 @@ class _TournamentScreenState extends ConsumerState<TournamentScreen> with LiveSc
                               children: [
                                 TeamLogo(path: r.logo, name: r.teamName, size: 36),
                                 const SizedBox(width: 10),
-                                Expanded(child: T(r.teamName, weight: FontWeight.w600, maxLines: 1)),
+                                Expanded(child: T(r.teamName, weight: FontWeight.w600, maxLines: 2)),
                                 if (r.groupLabel != null) Tag(st('tournament.group', {'group': r.groupLabel})),
                               ],
                             ),

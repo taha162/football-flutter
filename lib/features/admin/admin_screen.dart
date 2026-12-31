@@ -23,6 +23,8 @@ import '../../ui/form.dart';
 import '../../ui/glass.dart' show confirmDialog, isApple;
 import '../../ui/icons.dart';
 import '../../ui/kit.dart';
+import '../../ui/layout.dart';
+import '../../ui/person.dart';
 import '../../ui/media_player.dart';
 
 String _a(String key, [Map<String, Object?> args = const {}]) => st('admin.$key', args);
@@ -202,10 +204,13 @@ class _Stack extends StatelessWidget {
 
 /// A label and its value, on one line.
 class _Line extends StatelessWidget {
-  const _Line(this.label, this.value, {this.color});
+  const _Line(this.label, this.value, {this.color, this.personId});
 
   final String label, value;
   final Color? color;
+
+  /// When the value is a person: their page, on a tap.
+  final String? personId;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -216,7 +221,11 @@ class _Line extends StatelessWidget {
         T(label, muted: true, size: 14),
         const SizedBox(width: 12),
         Expanded(
-          child: T(value, weight: FontWeight.w600, align: TextAlign.end, color: color),
+          child: PersonTap(
+            id: personId,
+            name: value,
+            child: T(value, weight: FontWeight.w600, align: TextAlign.end, color: color),
+          ),
         ),
       ],
     ),
@@ -455,7 +464,11 @@ class ReportCardState extends State<ReportCard> {
           children: [
             Tag(st('report.categories.${r.category}'), tone: c.danger),
             Tag(_a('targets.${r.targetType}')),
-            T('${formatDateTime(r.createdAt)} · ${_a('reportedBy', {'name': r.reporter ?? '-'})}', muted: true, size: 12),
+            PersonTap(
+              id: r.reporterId,
+              name: r.reporter ?? '',
+              child: T('${formatDateTime(r.createdAt)} · ${_a('reportedBy', {'name': r.reporter ?? '-'})}', muted: true, size: 12),
+            ),
           ],
         ),
         if (r.details != null && r.details!.isNotEmpty) T(r.details!),
@@ -697,15 +710,14 @@ class _UsersState extends State<_Users> {
                   ],
                 ),
                 if (u.contact.isNotEmpty) Directionality(textDirection: TextDirection.ltr, child: T(u.contact, muted: true, size: 13)),
-                Row(
-                  children: [
-                    Expanded(child: T('${_a('joined')}: ${formatDateTime(u.createdAt)}', muted: true, size: 12)),
-                    if (u.id != widget.me)
-                      SmallButton(icon: PhBold.slidersHorizontal, label: _a('actions'), onTap: () => _menu(u))
-                    else
-                      T(_a('you'), muted: true, size: 12),
-                  ],
-                ),
+                if (u.id != widget.me)
+                  WithButtons(
+                    min: 120,
+                    buttons: [SmallButton(icon: PhBold.slidersHorizontal, label: _a('actions'), onTap: () => _menu(u))],
+                    child: T('${_a('joined')}: ${formatDateTime(u.createdAt)}', muted: true, size: 12),
+                  )
+                else
+                  Ends(start: T('${_a('joined')}: ${formatDateTime(u.createdAt)}', muted: true, size: 12), end: T(_a('you'), muted: true, size: 12)),
               ],
             ),
           ),
@@ -927,7 +939,11 @@ class AdminVenueCardState extends State<AdminVenueCard> {
             if (v.hidden) Tag(_a('hidden'), tone: c.danger),
           ],
         ),
-        T([v.address ?? '-', v.phone ?? '-', '${_a('owner')}: ${v.owner ?? '-'}', formatDateTime(v.createdAt)].join(' · '), muted: true, size: 13),
+        PersonTap(
+          id: v.ownerId,
+          name: v.owner ?? '',
+          child: T([v.address ?? '-', v.phone ?? '-', '${_a('owner')}: ${v.owner ?? '-'}', formatDateTime(v.createdAt)].join(' · '), muted: true, size: 13),
+        ),
         Select<String>(
           label: _a('verificationStatus'),
           options: [for (final s in verificationStatuses) (s, st('venuePage.verification.$s'))],
@@ -1153,7 +1169,7 @@ class _BookingsState extends State<_Bookings> {
                     Tag(st('bookings.status.${r.status}')),
                   ],
                 ),
-                _Line(_a('customer'), r.requester ?? st('bookings.kind.${r.kind}')),
+                _Line(_a('customer'), r.requester ?? st('bookings.kind.${r.kind}'), personId: r.requester == null ? null : r.requesterId),
                 _Line(_a('when'), formatDateTime(r.startsAt)),
                 _Line(_a('value'), formatPrice(r.price, r.currency)),
                 if (r.venueId != null)
@@ -1215,7 +1231,13 @@ class _AuditState extends State<_Audit> {
               children: [
                 Row(
                   children: [
-                    Expanded(child: T(r.actor ?? _a('system'), weight: FontWeight.w700)),
+                    Expanded(
+                      child: PersonTap(
+                        id: r.actorId,
+                        name: r.actor ?? '',
+                        child: T(r.actor ?? _a('system'), weight: FontWeight.w700),
+                      ),
+                    ),
                     T(formatDateTime(r.createdAt), muted: true, size: 12),
                   ],
                 ),

@@ -24,8 +24,12 @@ abstract final class PhRegular {
   static const caretLeft = IconData(0xe138, fontFamily: 'Phosphor');
   static const caretUpDown = IconData(0xe140, fontFamily: 'Phosphor');
   static const chatsCircle = IconData(0xe17e, fontFamily: 'Phosphor');
+  static const chatCircleText = IconData(0xe16e, fontFamily: 'Phosphor');
   static const clock = IconData(0xe19a, fontFamily: 'Phosphor');
   static const copy = IconData(0xe1ca, fontFamily: 'Phosphor');
+  static const smiley = IconData(0xe436, fontFamily: 'Phosphor');
+  static const keyboard = IconData(0xe2d8, fontFamily: 'Phosphor');
+  static const backspace = IconData(0xe0ae, fontFamily: 'Phosphor');
   static const envelope = IconData(0xe214, fontFamily: 'Phosphor');
   static const eye = IconData(0xe220, fontFamily: 'Phosphor');
   static const eyeSlash = IconData(0xe224, fontFamily: 'Phosphor');
@@ -158,7 +162,9 @@ abstract final class PhBold {
   static const sealCheck = IconData(0xe606, fontFamily: 'PhosphorBold');
   static const signOut = IconData(0xe42a, fontFamily: 'PhosphorBold');
   static const slidersHorizontal = IconData(0xe434, fontFamily: 'PhosphorBold');
+  static const snowflake = IconData(0xe5aa, fontFamily: 'PhosphorBold');
   static const soccerBall = IconData(0xe716, fontFamily: 'PhosphorBold');
+  static const sparkle = IconData(0xe6a2, fontFamily: 'PhosphorBold');
   static const star = IconData(0xe46a, fontFamily: 'PhosphorBold');
   static const sword = IconData(0xe5ba, fontFamily: 'PhosphorBold');
   static const ticket = IconData(0xe490, fontFamily: 'PhosphorBold');

@@ -10,6 +10,7 @@ import '../core/theme.dart';
 import 'glass.dart';
 import 'icons.dart';
 import 'kit.dart';
+import 'layout.dart';
 
 /// A maps app that can show a place, or the way to it.
 class MapApp {
@@ -194,11 +195,12 @@ class SmallButton extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14),
           child: Row(
             mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
               busy ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: ink)) : Icon(icon, size: 16, color: fg),
               const SizedBox(width: 6),
               Flexible(
-                child: T(label, size: 13, weight: FontWeight.w700, color: fg, maxLines: 1),
+                child: Whole(T(label, size: 13, weight: FontWeight.w700, color: fg, maxLines: 1)),
               ),
             ],
           ),
@@ -234,7 +236,7 @@ class WideButton extends StatelessWidget {
             children: [
               Icon(icon, size: 20, color: c.accentText),
               const SizedBox(width: 8),
-              Flexible(child: T(label, weight: FontWeight.w700, maxLines: 1)),
+              Flexible(child: Whole(T(label, weight: FontWeight.w700, maxLines: 1))),
             ],
           ),
         ),
@@ -269,27 +271,45 @@ class Bullet extends StatelessWidget {
 }
 
 /// A sheet from the bottom of the screen with a title and its content
-/// (Liquid Glass on iPhone).
-Future<R?> showSheet<R>(BuildContext context, {required String title, required Widget Function(BuildContext) builder}) => showGlassSheet<R>(
-  context,
-  builder: (context) => Padding(
-    padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-    child: SingleChildScrollView(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-            child: T(title, size: 18, weight: FontWeight.w700),
+/// (Liquid Glass on iPhone). [footer] stays in sight under a long list, which
+/// then leaves a part of the page above it; the keyboard takes its place.
+Future<R?> showSheet<R>(BuildContext context, {required String title, required Widget Function(BuildContext) builder, Widget Function(BuildContext)? footer}) =>
+    showGlassSheet<R>(
+      context,
+      builder: (context) {
+        final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+        final last = footer != null && keyboard == 0 ? footer(context) : null;
+        return Padding(
+          padding: EdgeInsets.only(bottom: keyboard),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: last == null ? double.infinity : MediaQuery.sizeOf(context).height * 0.82),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                          child: T(title, size: 18, weight: FontWeight.w700),
+                        ),
+                        builder(context),
+                        SizedBox(height: footer == null ? 16 : 8),
+                      ],
+                    ),
+                  ),
+                ),
+                if (last != null) ...[Divider(height: 1, thickness: 0.5, color: context.colors.line), last],
+              ],
+            ),
           ),
-          builder(context),
-          const SizedBox(height: 16),
-        ],
-      ),
-    ),
-  ),
-);
+        );
+      },
+    );
 
 /// Asks for one piece of text (a reason, a note) in an alert of Liquid
 /// Glass: returns it, or null when cancelled.
@@ -422,4 +442,30 @@ class PillTabs<V> extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A fact: its name and, beside it, its value, several of them lined up; on a
+/// narrow phone or with large text, the value goes under the name.
+class Fact extends StatelessWidget {
+  const Fact({super.key, required this.label, required this.value});
+
+  final String label, value;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final scale = textScaleOf(context);
+      final name = T(label, muted: true);
+      final text = T(value, weight: FontWeight.w600);
+      return box.maxWidth < 250 * scale
+          ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [name, text])
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(width: 120 * scale, child: name),
+                Expanded(child: text),
+              ],
+            );
+    },
+  );
 }

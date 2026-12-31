@@ -56,7 +56,6 @@ MatchPage _page(
   waitlistPosition: waitlist,
   invitationId: invitation,
   conversationId: chat,
-  reviewed: false,
 );
 
 String? _kind(MainAction? a) => switch (a) {
@@ -230,9 +229,9 @@ void main() {
     });
 
     test('clock times, rules, the rating, today in Baghdad', () {
-      expect(clockTime('16:30:00'), '4:30 م');
-      expect(clockTime('00:00'), '12:00 ص');
-      expect(clockTime('12:05'), '12:05 م');
+      expect(clockTime('16:30:00'), '4:30\u00A0م');
+      expect(clockTime('00:00'), '12:00\u00A0ص');
+      expect(clockTime('12:05'), '12:05\u00A0م');
       expect(
         ruleLine(
           PricingRule({
@@ -243,7 +242,7 @@ void main() {
           }),
           'IQD',
         ),
-        'خميس، جمعة 6:00 م–11:00 م: 35,000 د.ع',
+        'خميس، جمعة 6:00\u00A0م–11:00\u00A0م: 35,000\u00A0د.ع',
       );
       expect(ratingLabel(4.25, 8), '★ 4.3 (8)');
       expect(ratingLabel(4, 3), '★ 4 (3)');

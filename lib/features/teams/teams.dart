@@ -24,7 +24,10 @@ import '../../ui/form.dart';
 import '../../ui/glass.dart';
 import '../../ui/icons.dart';
 import '../../ui/kit.dart';
+import '../../ui/layout.dart';
+import '../../ui/person.dart';
 import '../../ui/report.dart';
+import '../../ui/score.dart';
 import '../../ui/soon.dart';
 
 SupabaseClient get _db => Supabase.instance.client;
@@ -108,12 +111,14 @@ class TeamTile extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Expanded(child: T(team.name, size: 16, weight: FontWeight.w700, maxLines: 1)),
-                      if (role != null) T(st('teams.role.$role'), size: 12, weight: FontWeight.w700, color: c.accentText),
-                    ],
-                  ),
+                  if (role == null)
+                    T(team.name, size: 16, weight: FontWeight.w700, maxLines: 2)
+                  else
+                    Ends(
+                      runGap: 0,
+                      start: T(team.name, size: 16, weight: FontWeight.w700, maxLines: 2),
+                      end: T(st('teams.role.$role'), size: 12, weight: FontWeight.w700, color: c.accentText),
+                    ),
                   if (team.place.isNotEmpty) T(team.place, muted: true, size: 13, maxLines: 1),
                   T(
                     [
@@ -123,7 +128,7 @@ class TeamTile extends StatelessWidget {
                     ].join(' · '),
                     muted: true,
                     size: 12,
-                    maxLines: 1,
+                    maxLines: 2,
                   ),
                 ],
               ),
@@ -258,15 +263,10 @@ class _TeamsScreenState extends ConsumerState<TeamsScreen> with LiveScreen<Teams
           child: ListView(
             padding: EdgeInsets.fromLTRB(20, 12, 20, 32 + MediaQuery.paddingOf(context).bottom),
             children: [
-              Row(
+              FilledRows(
                 children: [
-                  Expanded(
-                    child: PrimaryButton(label: st('teams.create'), onPressed: () => context.push('/team-new')),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: WideButton(icon: PhFill.megaphone, label: st('teams.recruiting'), onTap: () => openScreen(context, '/recruitment')),
-                  ),
+                  PrimaryButton(label: st('teams.create'), onPressed: () => context.push('/team-new')),
+                  WideButton(icon: PhFill.megaphone, label: st('teams.recruiting'), onTap: () => openScreen(context, '/recruitment')),
                 ],
               ),
               const SizedBox(height: 22),
@@ -296,7 +296,7 @@ class _TeamsScreenState extends ConsumerState<TeamsScreen> with LiveScreen<Teams
                   _debounce = Timer(const Duration(milliseconds: 350), () => _load(0));
                 },
                 decoration: InputDecoration(
-                  hintText: st('teams.searchPlaceholder'),
+                  hint: Hint(st('teams.searchPlaceholder')),
                   prefixIcon: Icon(PhRegular.magnifyingGlass, color: c.muted),
                 ),
               ),
@@ -438,9 +438,7 @@ class _TeamScreenState extends ConsumerState<TeamScreen> with LiveScreen<TeamScr
         ],
       );
     } else if (page.team == null) {
-      body = Center(
-        child: EmptyState(icon: PhFill.usersThree, title: st('errors.team_not_found')),
-      );
+      body = EmptyState(icon: PhFill.usersThree, title: st('errors.team_not_found'));
     } else {
       final team = page.team!;
       final mine = page.members.where((m) => m.userId == me).firstOrNull;
@@ -523,15 +521,15 @@ class _TeamScreenState extends ConsumerState<TeamScreen> with LiveScreen<TeamScr
                     const SizedBox(height: 10),
                     Panel(
                       children: [
-                        Row(
-                          children: [
-                            Expanded(child: T(st('teamPage.requestPending'))),
+                        WithButtons(
+                          buttons: [
                             SmallButton(
                               icon: PhBold.x,
                               label: st('teamPage.withdraw'),
                               onTap: () => _act(() => TeamActions.withdraw(page.myRequestId!), 'request_withdrawn'),
                             ),
                           ],
+                          child: T(st('teamPage.requestPending')),
                         ),
                       ],
                     ),
@@ -618,9 +616,20 @@ class _TeamScreenState extends ConsumerState<TeamScreen> with LiveScreen<TeamScr
                                   children: [
                                     Avatar(name: m.name, url: publicUrl('avatars', m.avatar), size: 40),
                                     const SizedBox(width: 12),
-                                    Expanded(child: T(m.name, weight: FontWeight.w600, maxLines: 1)),
-                                    if (m.role != 'player') ...[Tag(st('teamPage.role.${m.role}'), tone: c.accentText), const SizedBox(width: 4)],
-                                    if (m.position != null) Tag(st('enums.position.${m.position}')),
+                                    Expanded(
+                                      child: Ends(
+                                        runGap: 4,
+                                        start: T(m.name, weight: FontWeight.w600, maxLines: 2),
+                                        end: Wrap(
+                                          spacing: 4,
+                                          runSpacing: 4,
+                                          children: [
+                                            if (m.role != 'player') Tag(st('teamPage.role.${m.role}'), tone: c.accentText),
+                                            if (m.position != null) Tag(st('enums.position.${m.position}')),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
                                   ],
                                 ),
                               ),
@@ -662,22 +671,15 @@ class _TeamScreenState extends ConsumerState<TeamScreen> with LiveScreen<TeamScr
                                     children: [
                                       Icon(PhRegular.soccerBall, size: 18, color: c.muted),
                                       const SizedBox(width: 10),
-                                      Expanded(child: T(m.title, maxLines: 1)),
+                                      Expanded(child: T(m.title, maxLines: 2)),
                                       if (m.result != null)
                                         Padding(
                                           padding: const EdgeInsetsDirectional.only(end: 8),
-                                          child: Directionality(
-                                            textDirection: TextDirection.ltr,
-                                            child: Text(
-                                              '${m.result!['home_score']}–${m.result!['away_score']}',
-                                              style: TextStyle(
-                                                fontFamily: Fonts.score,
-                                                fontFeatures: Fonts.tabular,
-                                                fontSize: 18,
-                                                fontWeight: FontWeight.w700,
-                                                color: c.ink,
-                                              ),
-                                            ),
+                                          child: Score(
+                                            home: (m.result!['home_score'] as num?)?.toInt() ?? 0,
+                                            away: (m.result!['away_score'] as num?)?.toInt() ?? 0,
+                                            size: 18,
+                                            color: c.ink,
                                           ),
                                         ),
                                       T(formatDay(m.startsAt), muted: true, size: 12),
@@ -759,7 +761,7 @@ class _Stat extends StatelessWidget {
             '$value',
             style: TextStyle(fontFamily: Fonts.score, fontFeatures: Fonts.tabular, fontSize: 30, height: 1.2, fontWeight: FontWeight.w700, color: c.ink),
           ),
-          T(label, muted: true, size: 12, maxLines: 1),
+          T(label, muted: true, size: 12, maxLines: 2, align: TextAlign.center),
         ],
       ),
     );
@@ -1053,7 +1055,7 @@ class _ManageTeamScreenState extends ConsumerState<ManageTeamScreen> {
   List<Member> _members = const [];
   ({
     List<({String id, String userId, String? position, String? message, String name, String? avatar})> requests,
-    List<({String id, String name})> invitations,
+    List<({String id, String name, String? personId})> invitations,
     List<Recruitment> recruitment,
   })?
   _extra;
@@ -1250,6 +1252,7 @@ class _ManageTeamScreenState extends ConsumerState<ManageTeamScreen> {
                     ),
                     Wrap(
                       spacing: 8,
+                      runSpacing: 8,
                       children: [
                         SmallButton(
                           icon: PhBold.check,
@@ -1286,10 +1289,19 @@ class _ManageTeamScreenState extends ConsumerState<ManageTeamScreen> {
                           ),
                           child: Row(
                             children: [
-                              Avatar(name: m.name, url: publicUrl('avatars', m.avatar), size: 38),
+                              PersonTap(
+                                id: m.userId,
+                                name: m.name,
+                                child: Avatar(name: m.name, url: publicUrl('avatars', m.avatar), size: 38),
+                              ),
                               const SizedBox(width: 12),
-                              Expanded(child: T(m.name, weight: FontWeight.w600, maxLines: 1)),
-                              Tag(st('teamManage.role.${m.role}'), tone: m.role == 'player' ? null : c.accentText),
+                              Expanded(
+                                child: Ends(
+                                  runGap: 4,
+                                  start: T(m.name, weight: FontWeight.w600, maxLines: 2),
+                                  end: Tag(st('teamManage.role.${m.role}'), tone: m.role == 'player' ? null : c.accentText),
+                                ),
+                              ),
                               if (canEdit) ...[const SizedBox(width: 6), Icon(PhRegular.slidersHorizontal, size: 18, color: c.faint)],
                             ],
                           ),
@@ -1309,7 +1321,7 @@ class _ManageTeamScreenState extends ConsumerState<ManageTeamScreen> {
               textInputAction: TextInputAction.search,
               onSubmitted: (_) => _search(),
               decoration: InputDecoration(
-                hintText: st('teamManage.searchPlayers'),
+                hint: Hint(st('teamManage.searchPlayers')),
                 prefixIcon: Icon(PhRegular.magnifyingGlass, color: c.muted),
                 suffixIcon: IconButton(
                   icon: Icon(PhBold.arrowLeft, color: c.accentText),
@@ -1320,11 +1332,8 @@ class _ManageTeamScreenState extends ConsumerState<ManageTeamScreen> {
             ),
             if (_found != null && _found!.isEmpty) T(st('teamManage.noPlayersFound'), muted: true),
             for (final p in _found ?? const <({String id, String name, String? avatar})>[])
-              Row(
-                children: [
-                  Avatar(name: p.name, url: publicUrl('avatars', p.avatar), size: 34),
-                  const SizedBox(width: 10),
-                  Expanded(child: T(p.name)),
+              WithButtons(
+                buttons: [
                   SmallButton(
                     icon: PhBold.userPlus,
                     label: st('teamManage.sendInvite'),
@@ -1336,13 +1345,22 @@ class _ManageTeamScreenState extends ConsumerState<ManageTeamScreen> {
                     ),
                   ),
                 ],
+                child: PersonTap(
+                  id: p.id,
+                  name: p.name,
+                  child: Row(
+                    children: [
+                      Avatar(name: p.name, url: publicUrl('avatars', p.avatar), size: 34),
+                      const SizedBox(width: 10),
+                      Expanded(child: T(p.name, maxLines: 2)),
+                    ],
+                  ),
+                ),
               ),
             for (final i in extra.invitations)
-              Row(
-                children: [
-                  Expanded(child: T(st('teamManage.invited', {'name': i.name}), muted: true)),
-                  SmallButton(icon: PhBold.x, label: st('teamManage.revoke'), onTap: () => _act(() => TeamActions.revoke(i.id), 'invitation_revoked')),
-                ],
+              WithButtons(
+                buttons: [SmallButton(icon: PhBold.x, label: st('teamManage.revoke'), onTap: () => _act(() => TeamActions.revoke(i.id), 'invitation_revoked'))],
+                child: PersonTap(id: i.personId, name: i.name, child: T(st('teamManage.invited', {'name': i.name}), muted: true)),
               ),
           ],
         ),
@@ -1427,27 +1445,31 @@ class _ManageTeamScreenState extends ConsumerState<ManageTeamScreen> {
             for (final r in extra.recruitment)
               Panel(
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            T(r.title, weight: FontWeight.w600),
-                            T(formatDay(r.expiresAt), muted: true, size: 12),
-                          ],
-                        ),
-                      ),
-                      Tag(r.open() ? st('teamManage.open') : st('teamManage.closed'), tone: r.open() ? c.success : null),
-                      if (r.open()) ...[
-                        const SizedBox(width: 6),
+                  WithButtons(
+                    min: 170,
+                    buttons: [
+                      if (r.open())
                         SmallButton(
                           icon: PhBold.x,
                           label: st('teamManage.close'),
                           onTap: () => _act(() => TeamActions.closeRecruitment(r.id), 'recruitment_closed'),
                         ),
-                      ],
                     ],
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              T(r.title, weight: FontWeight.w600),
+                              T(formatDay(r.expiresAt), muted: true, size: 12),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Tag(r.open() ? st('teamManage.open') : st('teamManage.closed'), tone: r.open() ? c.success : null),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -1470,6 +1492,7 @@ class _ManageTeamScreenState extends ConsumerState<ManageTeamScreen> {
                           const SizedBox(height: 6),
                           Wrap(
                             spacing: 8,
+                            runSpacing: 8,
                             children: [
                               SmallButton(icon: PhBold.image, label: 'المعرض', busy: _uploading, onTap: () => _uploadLogo(ImageSource.gallery)),
                               SmallButton(icon: PhBold.camera, label: 'الكاميرا', busy: _uploading, onTap: () => _uploadLogo(ImageSource.camera)),

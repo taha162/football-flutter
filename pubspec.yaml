@@ -54,6 +54,7 @@ flutter:
     - assets/texts/ar.json
     - assets/sounds/kick.wav
     - assets/images/welcome/
+    - assets/images/emoji/
   fonts:
     - family: BarlowCondensed
       fonts:

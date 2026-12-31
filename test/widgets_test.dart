@@ -73,7 +73,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('مباراة الخميس'), findsOneWidget);
     expect(find.text('آخر مكانين!'), findsOneWidget);
-    expect(find.text('3,000 د.ع'), findsOneWidget);
+    expect(find.text('3,000\u00A0د.ع'), findsOneWidget);
   });
 
   testWidgets('the scoreboard counts down in days, in both themes', (tester) async {

@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/format.dart';
@@ -5,8 +6,10 @@ import '../core/texts.dart';
 import '../core/theme.dart';
 import '../data/models.dart';
 import '../data/repository.dart';
-import 'kit.dart';
+import 'bits.dart';
 import 'icons.dart';
+import 'kit.dart';
+import 'layout.dart';
 
 const night = [Color(0xFF06120B), Color(0xFF0B2415), Color(0xFF0F3A1F)];
 
@@ -14,23 +17,77 @@ const night = [Color(0xFF06120B), Color(0xFF0B2415), Color(0xFF0F3A1F)];
 ({String text, Color color, int taken}) matchState(MatchCard m, Palette c) {
   final taken = m.confirmedCount.clamp(0, m.seats);
   final left = m.openSpots;
-  final open = m.status == 'open' && left > 0;
-  if (!open) return (text: hasText('matchStatus.${m.status}') ? st('matchStatus.${m.status}') : m.status, color: c.muted, taken: taken);
+  final status = m.phase();
+  final open = status == 'open' && left > 0;
+  if (!open) return (text: hasText('matchStatus.$status') ? st('matchStatus.$status') : status, color: c.muted, taken: taken);
   if (left <= 2) return (text: 'آخر ${left == 1 ? 'مكان' : 'مكانين'}!', color: c.warning, taken: taken);
   return (text: '$left أماكن متاحة', color: c.accentText, taken: taken);
 }
 
-/// The first players' faces, overlapping.
+/// The first players' faces, overlapping. Too small to press one by one: a
+/// tap names them, and each name opens that person's page.
 class Faces extends StatelessWidget {
-  const Faces({super.key, required this.faces, this.size = 26, required this.ring});
+  const Faces({super.key, required this.faces, this.size = 26, required this.ring, this.matchId, this.count = 0});
 
   final List<Face> faces;
   final double size;
   final Color ring;
 
+  /// Their match, whose page lists everyone when there are more than these.
+  final String? matchId;
+  final int count;
+
+  void _open(BuildContext context) {
+    final named = faces.where((f) => f.name.isNotEmpty).toList();
+    final router = GoRouter.of(context);
+    if (named.length == 1 && count <= 1) {
+      router.push('/player/${named.single.id}');
+      return;
+    }
+    void go(BuildContext sheet, String route) {
+      Navigator.of(sheet).pop();
+      router.push(route);
+    }
+
+    showSheet<void>(
+      context,
+      title: st('match.facesTitle'),
+      builder: (sheet) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final f in named)
+            Tap(
+              onTap: () => go(sheet, '/player/${f.id}'),
+              depth: 0.99,
+              label: 'صفحة ${f.name}',
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                child: Row(
+                  children: [
+                    Avatar(name: f.name, url: publicUrl('avatars', f.avatarPath), size: 44),
+                    const SizedBox(width: 12),
+                    Expanded(child: T(f.name, size: 16, weight: FontWeight.w600, maxLines: 1)),
+                    Icon(PhRegular.caretLeft, size: 16, color: sheet.colors.faint),
+                  ],
+                ),
+              ),
+            ),
+          if (matchId != null && count > named.length)
+            SheetOption(icon: PhFill.usersThree, label: st('match.facesAll'), onTap: () => go(sheet, '/match/$matchId')),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (faces.isEmpty) return const SizedBox.shrink();
+    final stack = _stack();
+    if (!faces.any((f) => f.name.isNotEmpty)) return stack;
+    return Tap(onTap: () => _open(context), depth: 0.94, label: st('match.facesTitle'), child: stack);
+  }
+
+  Widget _stack() {
     final shown = faces.take(5).toList();
     final step = size * 2 / 3;
     return SizedBox(
@@ -158,12 +215,13 @@ class MatchTicketCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        children: [
-                          Expanded(child: T(match.title, size: 16, weight: FontWeight.w700, maxLines: 1)),
-                          if (tag != null) ...[const SizedBox(width: 6), tag!],
-                        ],
-                      ),
+                      if (tag == null)
+                        T(match.title, size: 16, weight: FontWeight.w700, maxLines: 2)
+                      else
+                        Ends(
+                          start: T(match.title, size: 16, weight: FontWeight.w700, maxLines: 2),
+                          end: tag!,
+                        ),
                       if (match.place.isNotEmpty)
                         Padding(
                           padding: const EdgeInsets.only(top: 4),
@@ -178,15 +236,18 @@ class MatchTicketCard extends StatelessWidget {
                       const SizedBox(height: 8),
                       FillBar(taken: s.taken, seats: match.seats, color: s.color),
                       const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          Faces(faces: faces, size: 24, ring: c.surface),
-                          if (faces.isNotEmpty) const SizedBox(width: 8),
-                          Expanded(
-                            child: T(s.text, size: 13, weight: FontWeight.w700, color: s.color, maxLines: 1),
-                          ),
-                          T(match.pricePerPlayer > 0 ? formatPrice(match.pricePerPlayer, match.currency) : 'مجانية', size: 13, weight: FontWeight.w700),
-                        ],
+                      // On a narrow phone the places left, then the price, go under the faces.
+                      Ends(
+                        start: Wrap(
+                          spacing: 8,
+                          runSpacing: 6,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            if (faces.isNotEmpty) Faces(faces: faces, size: 24, ring: c.surface, matchId: match.id, count: match.confirmedCount),
+                            T(s.text, size: 13, weight: FontWeight.w700, color: s.color, maxLines: 1),
+                          ],
+                        ),
+                        end: T(match.pricePerPlayer > 0 ? formatPrice(match.pricePerPlayer, match.currency) : 'مجانية', size: 13, weight: FontWeight.w700),
                       ),
                     ],
                   ),
@@ -285,14 +346,14 @@ class MatchTicketSmall extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  T(match.title, size: 16, weight: FontWeight.w700, maxLines: 1),
+                  T(match.title, size: 16, weight: FontWeight.w700, maxLines: 2),
                   if (match.place.isNotEmpty) T(match.place, muted: true, size: 13, maxLines: 1),
                   const SizedBox(height: 8),
                   FillBar(taken: s.taken, seats: match.seats, color: s.color),
                   const SizedBox(height: 8),
                   Row(
                     children: [
-                      Faces(faces: faces, size: 22, ring: c.surface),
+                      Faces(faces: faces, size: 22, ring: c.surface, matchId: match.id, count: match.confirmedCount),
                       const SizedBox(width: 8),
                       T('${s.taken} من ${match.seats}', size: 12, weight: FontWeight.w600, muted: true),
                     ],

@@ -14,14 +14,20 @@ import '../../core/session.dart';
 import '../../core/texts.dart';
 import '../../core/theme.dart';
 import '../../data/match_detail.dart';
+import '../../data/rating.dart';
 import '../../data/repository.dart' show dbCode, publicUrl;
 import '../../ui/bits.dart';
 import '../../ui/celebration.dart';
 import '../../ui/fading_header.dart';
 import '../../ui/glass.dart';
+import '../../ui/form.dart';
 import '../../ui/icons.dart';
 import '../../ui/kit.dart';
+import '../../ui/layout.dart';
+import '../../ui/person.dart';
+import '../../ui/score.dart';
 import '../../ui/match_card.dart' show night;
+import 'rate_match.dart';
 
 const positions = ['goalkeeper', 'defender', 'midfielder', 'forward'];
 
@@ -63,7 +69,8 @@ MainAction? mainActionFor(MatchPage page, {required String me, required bool onb
   if (page.waitlistPosition != null) return ActionButton('leaveWaitlist', st('matchDetail.leaveWaitlist'), ghost: true);
   if (page.invitationId != null && joinable) return ActionButton('accept', st('matchDetail.acceptInvitation'));
   if (!joinable) {
-    return m.active || m.status == 'completed' ? ActionNote(st('matchDetail.notJoinable', {'status': st('matchDetail.statusLabel.${m.status}')})) : null;
+    final status = m.over(now) ? 'completed' : m.status;
+    return m.active || status == 'completed' ? ActionNote(st('matchDetail.notJoinable', {'status': st('matchDetail.statusLabel.$status')})) : null;
   }
   if (!onboarded) return ActionButton('onboarding', st('matchDetail.completeProfile'));
   if (m.joinPolicy == 'invite_only' && m.matchType != 'team_vs_team') return ActionNote(st('matchDetail.inviteOnly'));
@@ -351,7 +358,8 @@ class _Page extends ConsumerWidget {
     final place = [m.area, m.city].whereType<String>().join('، ');
     final homeLabel = m.homeTeamName ?? st('result.home');
     final awayLabel = m.awayTeamName ?? st('result.away');
-    final canReview = m.status == 'completed' && (isIn || me == m.organizerId) && !page.reviewed;
+    // Played out: whoever was in it rates it here (the sheet that comes after a match leads to the same).
+    final rating = ratingOf(page, me: me);
 
     ({IconData icon, String title, String? body, Color tone})? myState;
     if (isIn) {
@@ -370,11 +378,69 @@ class _Page extends ConsumerWidget {
       myState = (icon: PhBold.ticket, title: st('matchDetail.invitedTitle'), body: null, tone: c.accentText);
     }
 
+    // The result, first on the page once the match is over.
+    final resultSection = !started && result == null
+        ? null
+        : Section(
+            index: 5,
+            title: st('result.title'),
+            children: [
+              _ResultBoard(result: result, home: homeLabel, away: awayLabel, teamMatch: m.matchType == 'team_vs_team', scorers: scorers(page.events)),
+              if (m.matchType == 'team_vs_team' && result?.status == 'reported' && page.mySide != null && page.mySide != result?.reportedSide)
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    SmallButton(
+                      icon: PhBold.check,
+                      label: st('result.confirm'),
+                      tone: ButtonTone.accent,
+                      busy: busy == 'confirm-result',
+                      onTap: () => onAct('confirm-result', () => MatchActions.respondResult(m.id, true), 'saved'),
+                    ),
+                    SmallButton(
+                      icon: PhBold.warning,
+                      label: st('result.dispute'),
+                      tone: ButtonTone.danger,
+                      busy: busy == 'dispute',
+                      onTap: () async {
+                        final reason = await askText(
+                          context,
+                          title: st('result.dispute'),
+                          label: st('result.disputeReason'),
+                          saveLabel: st('result.dispute'),
+                          required: true,
+                        );
+                        if (reason != null && reason.isNotEmpty) await onAct('dispute', () => MatchActions.respondResult(m.id, false, reason), 'saved');
+                      },
+                    ),
+                  ],
+                ),
+              if (page.isOrganizer && started && m.status != 'cancelled')
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: SmallButton(
+                    icon: PhBold.trophy,
+                    label: result != null ? st('result.correct') : st('result.report'),
+                    tone: ButtonTone.accent,
+                    busy: busy == 'score',
+                    onTap: () async {
+                      final score = await _askScore(context, homeLabel, awayLabel, result);
+                      if (score != null) await onAct('score', () => MatchActions.reportResult(m.id, score.$1, score.$2), 'result_reported');
+                    },
+                  ),
+                ),
+            ],
+          );
+    final resultFirst = result != null || m.over();
+
     final sections = <Widget>[
       if (notice != null) Notice(notice!.text, tone: notice!.tone),
       if (m.status == 'cancelled') Notice('${st('matchDetail.cancelledTitle')}: ${m.cancelledReason ?? st('matchDetail.cancelledNoReason')}'),
       if (m.isHidden) Notice('${st('matchDetail.hiddenTitle')}: ${m.hiddenReason ?? ''}'),
       if (m.status == 'draft') Notice('${st('matchDetail.draftTitle')}: ${st('matchDetail.draftBody')}', tone: Tone.info),
+      if (resultFirst) ?resultSection,
+      if (rating != null && rating.left() > 0) RateSection(key: const ValueKey('rate'), rating: rating),
 
       // Where the member stands.
       if (myState != null)
@@ -506,59 +572,7 @@ class _Page extends ConsumerWidget {
           ],
         ),
 
-      // The result.
-      if (started || result != null)
-        Section(
-          index: 5,
-          title: st('result.title'),
-          children: [
-            _ResultBoard(result: result, home: homeLabel, away: awayLabel, teamMatch: m.matchType == 'team_vs_team', scorers: scorers(page.events)),
-            if (m.matchType == 'team_vs_team' && result?.status == 'reported' && page.mySide != null && page.mySide != result?.reportedSide)
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  SmallButton(
-                    icon: PhBold.check,
-                    label: st('result.confirm'),
-                    tone: ButtonTone.accent,
-                    busy: busy == 'confirm-result',
-                    onTap: () => onAct('confirm-result', () => MatchActions.respondResult(m.id, true), 'saved'),
-                  ),
-                  SmallButton(
-                    icon: PhBold.warning,
-                    label: st('result.dispute'),
-                    tone: ButtonTone.danger,
-                    busy: busy == 'dispute',
-                    onTap: () async {
-                      final reason = await askText(
-                        context,
-                        title: st('result.dispute'),
-                        label: st('result.disputeReason'),
-                        saveLabel: st('result.dispute'),
-                        required: true,
-                      );
-                      if (reason != null && reason.isNotEmpty) await onAct('dispute', () => MatchActions.respondResult(m.id, false, reason), 'saved');
-                    },
-                  ),
-                ],
-              ),
-            if (page.isOrganizer && started && m.status != 'cancelled')
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: SmallButton(
-                  icon: PhBold.trophy,
-                  label: result != null ? st('result.correct') : st('result.report'),
-                  tone: ButtonTone.accent,
-                  busy: busy == 'score',
-                  onTap: () async {
-                    final score = await _askScore(context, homeLabel, awayLabel, result);
-                    if (score != null) await onAct('score', () => MatchActions.reportResult(m.id, score.$1, score.$2), 'result_reported');
-                  },
-                ),
-              ),
-          ],
-        ),
+      if (!resultFirst) ?resultSection,
 
       // The players.
       Section(
@@ -575,11 +589,8 @@ class _Page extends ConsumerWidget {
                   color: c.surface2,
                   shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(18)),
                 ),
-                child: Row(
-                  children: [
-                    Avatar(name: r.person.name, url: publicUrl('avatars', r.person.avatarPath), size: 36),
-                    const SizedBox(width: 10),
-                    Expanded(child: T(r.person.name, weight: FontWeight.w600, maxLines: 1)),
+                child: WithButtons(
+                  buttons: [
                     SmallButton(
                       icon: PhBold.check,
                       label: st('roster.approve'),
@@ -587,7 +598,6 @@ class _Page extends ConsumerWidget {
                       busy: busy == 'ok-${r.id}',
                       onTap: () => onAct('ok-${r.id}', () => MatchActions.decide(r.id, true), 'match_confirmed'),
                     ),
-                    const SizedBox(width: 6),
                     SmallButton(
                       icon: PhBold.x,
                       label: st('roster.reject'),
@@ -595,6 +605,17 @@ class _Page extends ConsumerWidget {
                       onTap: () => onAct('no-${r.id}', () => MatchActions.decide(r.id, false), 'match_rejected'),
                     ),
                   ],
+                  child: PersonTap(
+                    id: r.userId,
+                    name: r.person.name,
+                    child: Row(
+                      children: [
+                        Avatar(name: r.person.name, url: publicUrl('avatars', r.person.avatarPath), size: 36),
+                        const SizedBox(width: 10),
+                        Expanded(child: T(r.person.name, weight: FontWeight.w600, maxLines: 2)),
+                      ],
+                    ),
+                  ),
                 ),
               ),
           ],
@@ -602,25 +623,30 @@ class _Page extends ConsumerWidget {
           if (page.isOrganizer && page.waitlist.isNotEmpty) ...[
             T(st('roster.waitlist', {'count': page.waitlist.length}), weight: FontWeight.w700),
             for (var i = 0; i < page.waitlist.length; i++)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                decoration: ShapeDecoration(
-                  color: c.surface2,
-                  shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(14)),
-                ),
-                child: Row(
-                  children: [
-                    SizedBox(
-                      width: 22,
-                      child: Text(
-                        '${i + 1}',
-                        style: TextStyle(fontFamily: Fonts.score, fontFeatures: Fonts.tabular, fontWeight: FontWeight.w700, fontSize: 18, color: c.muted),
+              PersonTap(
+                id: page.waitlist[i].person.id,
+                name: page.waitlist[i].person.name,
+                depth: 0.99,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: ShapeDecoration(
+                    color: c.surface2,
+                    shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(14)),
+                  ),
+                  child: Row(
+                    children: [
+                      SizedBox(
+                        width: 22,
+                        child: Text(
+                          '${i + 1}',
+                          style: TextStyle(fontFamily: Fonts.score, fontFeatures: Fonts.tabular, fontWeight: FontWeight.w700, fontSize: 18, color: c.muted),
+                        ),
                       ),
-                    ),
-                    Avatar(name: page.waitlist[i].person.name, url: publicUrl('avatars', page.waitlist[i].person.avatarPath), size: 30),
-                    const SizedBox(width: 10),
-                    Expanded(child: T(page.waitlist[i].person.name, maxLines: 1)),
-                  ],
+                      Avatar(name: page.waitlist[i].person.name, url: publicUrl('avatars', page.waitlist[i].person.avatarPath), size: 30),
+                      const SizedBox(width: 10),
+                      Expanded(child: T(page.waitlist[i].person.name, maxLines: 2)),
+                    ],
+                  ),
                 ),
               ),
           ],
@@ -632,15 +658,6 @@ class _Page extends ConsumerWidget {
           icon: PhFill.chatsCircle,
           label: st('matchDetail.chat'),
           onTap: () => context.push('/chat/${page.conversationId}', extra: m.title),
-        ),
-      if (canReview)
-        WideButton(
-          icon: PhFill.star,
-          label: st('matchDetail.review'),
-          onTap: () {
-            final scope = ProviderScope.containerOf(context, listen: false);
-            context.push('/match-review/${m.id}').then((_) => scope.invalidate(matchPageProvider(m.id)));
-          },
         ),
 
       if (page.isOrganizer) _OrganizerTools(page: page, busy: busy, onAct: onAct),
@@ -679,7 +696,7 @@ class _Hero extends StatelessWidget {
     final c = context.colors;
     final m = match;
     final top = MediaQuery.of(context).padding.top;
-    final time = formatTime(m.startsAt).split(' ');
+    final time = formatTime(m.startsAt).split(RegExp(r'\s'));
     return Container(
       // The page's top padding already counts the bar (its back and share
       // buttons): the board starts right under them.
@@ -695,7 +712,7 @@ class _Hero extends StatelessWidget {
             spacing: 6,
             runSpacing: 6,
             children: [
-              Tag(st('matchStatus.${m.status}'), tone: m.status == 'cancelled' ? c.danger : c.accent),
+              Tag(st('matchStatus.${m.phase()}'), tone: m.status == 'cancelled' ? c.danger : c.accent),
               if (hasText('match.type.${m.matchType}')) Tag(st('match.type.${m.matchType}'), onDark: true),
               Tag(m.skillLevel != null ? st('enums.skill.${m.skillLevel}') : st('matchDetail.allLevels'), onDark: true),
               if (m.joinPolicy != 'open') Tag(st('matchDetail.policy.${m.joinPolicy}'), tone: c.warning),
@@ -709,7 +726,7 @@ class _Hero extends StatelessWidget {
               child: Row(
                 children: [
                   Flexible(
-                    child: T(m.homeTeamName!, size: 17, weight: FontWeight.w700, color: Colors.white, maxLines: 1),
+                    child: T(m.homeTeamName!, size: 17, weight: FontWeight.w700, color: Colors.white, maxLines: 2),
                   ),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -719,66 +736,79 @@ class _Hero extends StatelessWidget {
                     ),
                   ),
                   Flexible(
-                    child: T(m.awayTeamName!, size: 17, weight: FontWeight.w700, color: Colors.white, maxLines: 1),
+                    child: T(m.awayTeamName!, size: 17, weight: FontWeight.w700, color: Colors.white, maxLines: 2),
                   ),
                 ],
               ),
             ),
           const SizedBox(height: 14),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Directionality(
-                textDirection: TextDirection.ltr,
-                child: Text(
-                  time.first,
-                  style: TextStyle(
-                    fontFamily: Fonts.score,
-                    fontFeatures: Fonts.tabular,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 56,
-                    height: 1.05,
-                    color: c.accent,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      T(time.last == 'م' ? 'مساءً' : 'صباحاً', weight: FontWeight.w700, color: Colors.white, maxLines: 1),
-                      T(formatDay(m.startsAt), color: Colors.white.withValues(alpha: 0.75), maxLines: 2),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-          if (m.organizer != null) ...[
-            const SizedBox(height: 14),
-            Row(
+          LayoutBuilder(
+            builder: (context, box) => Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Avatar(name: m.organizer!.name, url: publicUrl('avatars', m.organizer!.avatarPath), size: 28),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Text.rich(
-                    TextSpan(
-                      style: TextStyle(fontFamily: Fonts.text, color: Colors.white.withValues(alpha: 0.75), fontSize: 14),
-                      children: [
-                        TextSpan(text: '${st('matchDetail.organizedBy')} '),
-                        TextSpan(
-                          text: m.organizer!.name,
-                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: box.maxWidth * 0.62),
+                  child: Whole(
+                    Directionality(
+                      textDirection: TextDirection.ltr,
+                      child: Text(
+                        time.first,
+                        style: TextStyle(
+                          fontFamily: Fonts.score,
+                          fontFeatures: Fonts.tabular,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 56,
+                          height: 1.05,
+                          color: c.accent,
                         ),
-                        if (m.teamName != null) TextSpan(text: ' · ${m.teamName}'),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        T(time.last == 'م' ? 'مساءً' : 'صباحاً', weight: FontWeight.w700, color: Colors.white, maxLines: 1),
+                        T(formatDay(m.startsAt), color: Colors.white.withValues(alpha: 0.75), maxLines: 2),
                       ],
                     ),
                   ),
                 ),
               ],
+            ),
+          ),
+          if (m.organizer != null) ...[
+            const SizedBox(height: 14),
+            PersonTap(
+              id: m.organizer!.id,
+              name: m.organizer!.name,
+              child: Row(
+                children: [
+                  Avatar(name: m.organizer!.name, url: publicUrl('avatars', m.organizer!.avatarPath), size: 28),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text.rich(
+                      TextSpan(
+                        style: TextStyle(fontFamily: Fonts.text, color: Colors.white.withValues(alpha: 0.75), fontSize: 14),
+                        children: [
+                          TextSpan(text: '${st('matchDetail.organizedBy')} '),
+                          TextSpan(
+                            text: m.organizer!.name,
+                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+                          ),
+                          if (m.teamName != null) TextSpan(text: ' · ${m.teamName}'),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Icon(PhRegular.caretLeft, size: 13, color: Colors.white.withValues(alpha: 0.5)),
+                ],
+              ),
             ),
           ],
         ],
@@ -856,7 +886,7 @@ class _ResultBoard extends StatelessWidget {
   final MatchResult? result;
   final String home, away;
   final bool teamMatch;
-  final List<({String name, int goals})> scorers;
+  final List<({String id, String name, int goals})> scorers;
 
   @override
   Widget build(BuildContext context) {
@@ -873,36 +903,42 @@ class _ResultBoard extends StatelessWidget {
           if (r == null)
             T(st('result.none'), color: Colors.white.withValues(alpha: 0.75), align: TextAlign.center)
           else ...[
-            Row(
-              children: [
-                Expanded(
-                  child: T(home, weight: FontWeight.w700, color: Colors.white70, align: TextAlign.center, maxLines: 2),
-                ),
-                Flexible(
-                  flex: 2,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Directionality(
-                      textDirection: TextDirection.ltr,
-                      child: Text(
-                        '${r.home} – ${r.away}',
-                        semanticsLabel: '$home ${r.home}، $away ${r.away}',
-                        style: const TextStyle(
-                          fontFamily: Fonts.score,
-                          fontFeatures: Fonts.tabular,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 58,
-                          height: 1.1,
-                          color: Colors.white,
-                        ),
+            // A half for each team, its name over its goals: even on both
+            // sides, whatever the names' lengths or the screen's width.
+            Semantics(
+              label: '$home ${r.home}، $away ${r.away}',
+              excludeSemantics: true,
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: T(home, weight: FontWeight.w700, color: Colors.white70, align: TextAlign.center, maxLines: 2),
                       ),
-                    ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: T(away, weight: FontWeight.w700, color: Colors.white70, align: TextAlign.center, maxLines: 2),
+                      ),
+                    ],
                   ),
-                ),
-                Expanded(
-                  child: T(away, weight: FontWeight.w700, color: Colors.white70, align: TextAlign.center, maxLines: 2),
-                ),
-              ],
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Center(child: ScoreFigure(r.home, size: 64, color: r.home > r.away ? c.accent : Colors.white)),
+                      ),
+                      Container(
+                        width: 16,
+                        height: 5,
+                        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.35), borderRadius: BorderRadius.circular(3)),
+                      ),
+                      Expanded(
+                        child: Center(child: ScoreFigure(r.away, size: 64, color: r.away > r.home ? c.accent : Colors.white)),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: 10),
             Tag(st('result.status.${r.status}'), tone: r.status == 'confirmed' ? c.accent : (r.status == 'disputed' ? c.danger : c.warning)),
@@ -929,12 +965,16 @@ class _ResultBoard extends StatelessWidget {
             for (final s in scorers)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 2),
-                child: Row(
-                  children: [
-                    Icon(PhFill.soccerBall, size: 14, color: c.accent),
-                    const SizedBox(width: 6),
-                    T(s.goals > 1 ? '${s.name} × ${s.goals}' : s.name, color: Colors.white),
-                  ],
+                child: PersonTap(
+                  id: s.id,
+                  name: s.name,
+                  child: Row(
+                    children: [
+                      Icon(PhFill.soccerBall, size: 14, color: c.accent),
+                      const SizedBox(width: 6),
+                      Flexible(child: T(s.goals > 1 ? '${s.name} × ${s.goals}' : s.name, color: Colors.white)),
+                    ],
+                  ),
                 ),
               ),
           ],
@@ -965,38 +1005,44 @@ class _Roster extends StatelessWidget {
         children: [
           if (rows.isEmpty) Padding(padding: const EdgeInsets.all(16), child: T(st('roster.empty'), muted: true)),
           for (var i = 0; i < rows.length; i++)
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                border: i == 0 ? null : Border(top: BorderSide(color: c.line)),
-              ),
-              child: Row(
-                children: [
-                  Avatar(name: rows[i].person.name, url: publicUrl('avatars', rows[i].person.avatarPath), size: 42),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        T(rows[i].person.name.isEmpty ? st('messages.deletedUser') : rows[i].person.name, weight: FontWeight.w600),
-                        const SizedBox(height: 4),
-                        Wrap(
-                          spacing: 4,
-                          runSpacing: 4,
-                          children: [
-                            if (rows[i].userId == organizerId) Tag(st('roster.organizer'), tone: c.accentText),
-                            if (rows[i].position != null) Tag(st('enums.position.${rows[i].position}')),
-                            if (rows[i].teamSide != null) Tag(st('roster.side.${rows[i].teamSide}'), tone: c.info),
-                            if (rows[i].promoted) Tag(st('roster.fromWaitlist'), tone: c.warning),
-                            if (showPayment && rows[i].paymentStatus != 'unpaid') Tag(st('roster.payment.${rows[i].paymentStatus}'), tone: c.success),
-                            if (rows[i].attendance != null)
-                              Tag(st('roster.attendance.${rows[i].attendance}'), tone: rows[i].attendance == 'no_show' ? c.danger : null),
-                          ],
-                        ),
-                      ],
+            PersonTap(
+              id: rows[i].userId,
+              name: rows[i].person.name,
+              depth: 0.99,
+              child: Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  border: i == 0 ? null : Border(top: BorderSide(color: c.line)),
+                ),
+                child: Row(
+                  children: [
+                    Avatar(name: rows[i].person.name, url: publicUrl('avatars', rows[i].person.avatarPath), size: 42),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          T(rows[i].person.name.isEmpty ? st('messages.deletedUser') : rows[i].person.name, weight: FontWeight.w600),
+                          const SizedBox(height: 4),
+                          Wrap(
+                            spacing: 4,
+                            runSpacing: 4,
+                            children: [
+                              if (rows[i].userId == organizerId) Tag(st('roster.organizer'), tone: c.accentText),
+                              if (rows[i].position != null) Tag(st('enums.position.${rows[i].position}')),
+                              if (rows[i].teamSide != null) Tag(st('roster.side.${rows[i].teamSide}'), tone: c.info),
+                              if (rows[i].promoted) Tag(st('roster.fromWaitlist'), tone: c.warning),
+                              if (showPayment && rows[i].paymentStatus != 'unpaid') Tag(st('roster.payment.${rows[i].paymentStatus}'), tone: c.success),
+                              if (rows[i].attendance != null)
+                                Tag(st('roster.attendance.${rows[i].attendance}'), tone: rows[i].attendance == 'no_show' ? c.danger : null),
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                    if (rows[i].person.name.isNotEmpty) ...[const SizedBox(width: 8), Icon(PhRegular.caretLeft, size: 16, color: c.faint)],
+                  ],
+                ),
               ),
             ),
         ],
@@ -1077,11 +1123,8 @@ class _OrganizerTools extends StatelessWidget {
         if (m.active && page.invitations.isNotEmpty) ...[
           T(st('organizer.pendingInvitations'), muted: true),
           for (final i in page.invitations)
-            Row(
-              children: [
-                Avatar(name: i.person.name, url: publicUrl('avatars', i.person.avatarPath), size: 30),
-                const SizedBox(width: 10),
-                Expanded(child: T(i.person.name, maxLines: 1)),
+            WithButtons(
+              buttons: [
                 SmallButton(
                   icon: PhBold.x,
                   label: st('organizer.revoke'),
@@ -1089,6 +1132,17 @@ class _OrganizerTools extends StatelessWidget {
                   onTap: () => onAct('rv-${i.id}', () => MatchActions.revoke(i.id), 'invitation_revoked'),
                 ),
               ],
+              child: PersonTap(
+                id: i.person.id,
+                name: i.person.name,
+                child: Row(
+                  children: [
+                    Avatar(name: i.person.name, url: publicUrl('avatars', i.person.avatarPath), size: 30),
+                    const SizedBox(width: 10),
+                    Expanded(child: T(i.person.name, maxLines: 2)),
+                  ],
+                ),
+              ),
             ),
         ],
       ],
@@ -1169,7 +1223,7 @@ class _InviteBoxState extends State<_InviteBox> {
           onChanged: _typed,
           onSubmitted: (_) => _search(),
           decoration: InputDecoration(
-            hintText: 'اسم المستخدم',
+            hint: const Hint('اسم المستخدم'),
             hintTextDirection: TextDirection.rtl,
             isDense: true,
             prefixIcon: Padding(
@@ -1188,11 +1242,8 @@ class _InviteBoxState extends State<_InviteBox> {
         if (_searchFailed) const Notice('تعذّر البحث. تحقّق من الاتصال وأعد المحاولة.'),
         if (_found != null && _found!.isEmpty) T(st('organizer.noPlayersFound'), muted: true),
         for (final p in _found ?? const <Person>[])
-          Row(
-            children: [
-              Avatar(name: p.name, url: publicUrl('avatars', p.avatarPath), size: 34),
-              const SizedBox(width: 10),
-              Expanded(child: T(p.name, maxLines: 1)),
+          WithButtons(
+            buttons: [
               SmallButton(
                 icon: _sent.contains(p.id) ? PhBold.check : PhBold.paperPlaneRight,
                 label: _sent.contains(p.id) ? '✓' : st('organizer.sendInvite'),
@@ -1205,6 +1256,17 @@ class _InviteBoxState extends State<_InviteBox> {
                       },
               ),
             ],
+            child: PersonTap(
+              id: p.id,
+              name: p.name,
+              child: Row(
+                children: [
+                  Avatar(name: p.name, url: publicUrl('avatars', p.avatarPath), size: 34),
+                  const SizedBox(width: 10),
+                  Expanded(child: T(p.name, maxLines: 2)),
+                ],
+              ),
+            ),
           ),
       ],
     );
@@ -1330,55 +1392,74 @@ class _ActionBar extends StatelessWidget {
                 ? SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2.2, color: danger ? c.danger : c.ink))
                 : Icon(icon, size: 22, color: danger ? c.danger : c.ink),
             const SizedBox(height: 2),
-            T(label, size: 11, weight: FontWeight.w600, color: danger ? c.danger : c.ink, maxLines: 1),
+            Whole(T(label, size: 11, weight: FontWeight.w600, color: danger ? c.danger : c.ink, maxLines: 1)),
           ],
         ),
       ),
     );
+    final sides = [
+      if (onDirections != null) side(PhBold.navigationArrow, 'الاتجاهات', onDirections),
+      if (onPosition != null) side(PhBold.personSimpleRun, st('matchDetail.yourPosition'), onPosition, working: busy == 'position'),
+      if (onLeave != null) side(PhBold.signOut, 'مغادرة', onLeave, danger: true, working: busy == 'leave'),
+    ];
+    final main = switch (a) {
+      ActionButton() => Tap(
+        onTap: busy != null ? null : () => onTap(a),
+        haptic: true,
+        label: a.label,
+        child: Container(
+          height: 52,
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: a.ghost ? c.surface2 : c.accent, borderRadius: BorderRadius.circular(999)),
+          child: busy != null && busy != 'position' && !(onLeave != null && busy == 'leave')
+              ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5, color: a.ghost ? c.ink : c.accentInk))
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (a.kind == 'chat') ...[Icon(PhFill.chatsCircle, size: 20, color: c.accentInk), const SizedBox(width: 8)],
+                    Flexible(
+                      child: Whole(T(a.label, size: 16, weight: FontWeight.w700, color: a.ghost ? c.ink : c.accentInk, maxLines: 1)),
+                    ),
+                  ],
+                ),
+        ),
+      ),
+      ActionNote() => Padding(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8), child: T(a.text, muted: true, size: 13)),
+    };
+    // The room its words need beside the others: on a narrow phone, or with
+    // large text, the others go in a line under it rather than cut it.
+    final want = switch (a) {
+      ActionButton() => lineWidth(context, a.label, size: 16, weight: FontWeight.w700) * 0.86 + 36 + (a.kind == 'chat' ? 28 : 0),
+      ActionNote() => 150 * textScaleOf(context),
+    };
+    final under = sides.isNotEmpty && want > MediaQuery.sizeOf(context).width - 24 - 16 - 4 - 64 * sides.length;
     return SafeArea(
       top: false,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
         // A capsule around the capsule button, 8 all round: their ends follow each other.
         child: LiquidGlass(
-          radius: null,
+          radius: under ? 34 : null,
           child: Padding(
             padding: const EdgeInsets.all(8),
-            child: Row(
-              children: [
-                Expanded(
-                  child: switch (a) {
-                    ActionButton() => Tap(
-                      onTap: busy != null ? null : () => onTap(a),
-                      haptic: true,
-                      label: a.label,
-                      child: Container(
-                        height: 52,
-                        padding: const EdgeInsets.symmetric(horizontal: 18),
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(color: a.ghost ? c.surface2 : c.accent, borderRadius: BorderRadius.circular(999)),
-                        child: busy != null && busy != 'position' && !(onLeave != null && busy == 'leave')
-                            ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5, color: a.ghost ? c.ink : c.accentInk))
-                            : Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  if (a.kind == 'chat') ...[Icon(PhFill.chatsCircle, size: 20, color: c.accentInk), const SizedBox(width: 8)],
-                                  Flexible(
-                                    child: T(a.label, size: 16, weight: FontWeight.w700, color: a.ghost ? c.ink : c.accentInk, maxLines: 1),
-                                  ),
-                                ],
-                              ),
-                      ),
-                    ),
-                    ActionNote() => Padding(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8), child: T(a.text, muted: true, size: 13)),
-                  },
-                ),
-                if (onDirections != null || onPosition != null || onLeave != null) const SizedBox(width: 4),
-                if (onDirections != null) side(PhBold.navigationArrow, 'الاتجاهات', onDirections),
-                if (onPosition != null) side(PhBold.personSimpleRun, st('matchDetail.yourPosition'), onPosition, working: busy == 'position'),
-                if (onLeave != null) side(PhBold.signOut, 'مغادرة', onLeave, danger: true, working: busy == 'leave'),
-              ],
-            ),
+            child: under
+                ? Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      main,
+                      const SizedBox(height: 4),
+                      Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: sides),
+                    ],
+                  )
+                : Row(
+                    children: [
+                      Expanded(child: main),
+                      if (sides.isNotEmpty) const SizedBox(width: 4),
+                      ...sides,
+                    ],
+                  ),
           ),
         ),
       ),

@@ -107,10 +107,31 @@ class LiquidGlass extends StatelessWidget {
       return LayoutBuilder(
         builder: (context, box) {
           final r = radius ?? (box.maxHeight.isFinite ? box.maxHeight / 2 : 28.0);
+          final cover = opacity;
           return lg.GlassContainer(
             shape: lg.LiquidRoundedSuperellipse(borderRadius: r),
             color: tint?.withValues(alpha: tintStrength),
-            child: child,
+            // The page's own colour over most of the glass, a hair inside its
+            // rim: what is behind stays a hint, never mixed with the words.
+            child: cover == null
+                ? child
+                : Stack(
+                    fit: StackFit.passthrough,
+                    children: [
+                      Positioned.fill(
+                        child: Padding(
+                          padding: const EdgeInsets.all(1),
+                          child: DecoratedBox(
+                            decoration: ShapeDecoration(
+                              color: c.bg.withValues(alpha: cover),
+                              shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(r - 1)),
+                            ),
+                          ),
+                        ),
+                      ),
+                      child,
+                    ],
+                  ),
           );
         },
       );

@@ -12,6 +12,7 @@ import '../../ui/bits.dart';
 import '../../ui/icons.dart';
 import '../../ui/kit.dart';
 import '../../ui/logo.dart';
+import '../../ui/form.dart';
 
 /// Is this text an e-mail or a phone number? An "@", or a Latin letter at the
 /// start, means an e-mail; digits, spaces, dashes and a leading "+" a phone.
@@ -135,7 +136,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                       textInputAction: TextInputAction.next,
                       textDirection: _login.text.isEmpty ? null : TextDirection.ltr,
                       onSubmitted: (_) => _passwordFocus.requestFocus(),
-                      decoration: InputDecoration(hintText: '07XXXXXXXXX أو name@example.com', errorText: _fieldErr(['phone', 'email'])),
+                      decoration: InputDecoration(hint: const Hint('07XXXXXXXXX أو name@example.com'), errorText: _fieldErr(['phone', 'email'])),
                     ),
                     const SizedBox(height: 16),
                     _Label('كلمة المرور'),

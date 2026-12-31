@@ -20,6 +20,8 @@ import '../../ui/glass.dart';
 import '../../ui/glass_tab_bar.dart';
 import '../../ui/kit.dart';
 import '../../ui/icons.dart';
+import '../../ui/person.dart';
+import '../../ui/form.dart';
 
 /// What the last message was, in a line.
 String conversationPreview(Conversation r) {
@@ -174,7 +176,7 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
                     TextField(
                       onChanged: (v) => setState(() => _query = v),
                       decoration: InputDecoration(
-                        hintText: 'ابحث في المحادثات',
+                        hint: const Hint('ابحث في المحادثات'),
                         prefixIcon: Icon(PhRegular.magnifyingGlass, color: c.muted),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(999),
@@ -227,11 +229,13 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
                 ),
               )
             else if (rows.isEmpty)
-              SliverToBoxAdapter(
-                child: _filter == 'favorites' && q.isEmpty
-                    ? EmptyState(icon: PhFill.star, title: st('messages.emptyFavorites'))
-                    : EmptyState(icon: PhFill.chatsCircle, title: st('messages.empty'), body: q.isEmpty && _filter == 'all' ? st('messages.emptyBody') : null),
-              )
+              _filter == 'favorites' && q.isEmpty
+                  ? SliverEmptyState(icon: PhFill.star, title: st('messages.emptyFavorites'))
+                  : SliverEmptyState(
+                      icon: PhFill.chatsCircle,
+                      title: st('messages.empty'),
+                      body: q.isEmpty && _filter == 'all' ? st('messages.emptyBody') : null,
+                    )
             else
               SliverList.builder(
                 itemCount: rows.length,
@@ -244,6 +248,7 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
                     row: r,
                     title: title,
                     avatarUrl: r.kind == 'direct' ? publicUrl('avatars', other?.avatarPath) : publicUrl('group-photos', data.photos[r.id]),
+                    personId: r.kind == 'direct' ? other?.id : null,
                     onTap: () async {
                       await context.push('/chat/${r.id}', extra: title);
                       _load();
@@ -274,11 +279,22 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
 }
 
 class _Row extends StatelessWidget {
-  const _Row({super.key, required this.row, required this.title, required this.avatarUrl, required this.onTap, required this.onLongPress});
+  const _Row({
+    super.key,
+    required this.row,
+    required this.title,
+    required this.avatarUrl,
+    required this.personId,
+    required this.onTap,
+    required this.onLongPress,
+  });
 
   final Conversation row;
   final String title;
   final String? avatarUrl;
+
+  /// Who the chat is with, when it is with one person.
+  final String? personId;
   final VoidCallback onTap, onLongPress;
 
   @override
@@ -296,14 +312,19 @@ class _Row extends StatelessWidget {
           child: Row(
             children: [
               row.kind == 'direct' || avatarUrl != null
-                  ? Container(
-                      padding: const EdgeInsets.all(2),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        // A ring of lime while something waits unread.
-                        border: Border.all(color: unread && !row.muted ? c.accent : Colors.transparent, width: 2),
+                  // The picture opens their page; the rest of the row, the chat.
+                  ? PersonTap(
+                      id: personId,
+                      name: title,
+                      child: Container(
+                        padding: const EdgeInsets.all(2),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          // A ring of lime while something waits unread.
+                          border: Border.all(color: unread && !row.muted ? c.accent : Colors.transparent, width: 2),
+                        ),
+                        child: Avatar(name: title, url: avatarUrl, size: 52),
                       ),
-                      child: Avatar(name: title, url: avatarUrl, size: 52),
                     )
                   : Container(
                       width: 56,

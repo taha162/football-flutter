@@ -1,3 +1,4 @@
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -36,7 +37,17 @@ class FadingHeaderScaffoldScaffoldState extends State<FadingHeaderScaffold> {
   bool _onScroll(ScrollNotification n) {
     if (n.depth != 0 || n.metrics.axis != Axis.vertical) return false;
     final t = ((n.metrics.pixels - 200) / 90).clamp(0.0, 1.0);
-    if ((t - _t).abs() > 0.02 || (t == 0) != (_t == 0) || (t == 1) != (_t == 1)) setState(() => _t = t);
+    if ((t - _t).abs() > 0.02 || (t == 0) != (_t == 0) || (t == 1) != (_t == 1)) {
+      // Turning the phone moves the page while it is being laid out: too late
+      // for this frame, so in the next.
+      if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.persistentCallbacks) {
+        SchedulerBinding.instance.addPostFrameCallback((_) {
+          if (mounted) setState(() => _t = t);
+        });
+      } else {
+        setState(() => _t = t);
+      }
+    }
     return false;
   }
 

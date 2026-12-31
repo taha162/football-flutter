@@ -147,10 +147,11 @@ class StaffBooking {
       depositCheck = j['deposit_check'] as String?,
       depositCheckNotes = [for (final n in (j['deposit_check_notes'] as List?) ?? const []) n.toString()],
       field = (j['field'] as Map?)?['name'] as String?,
-      requester = (j['requester'] as Map?)?['display_name'] as String?;
+      requester = (j['requester'] as Map?)?['display_name'] as String?,
+      requesterId = j['requested_by'] as String?;
 
   final String id, fieldId, kind, status, startsAt, endsAt, currency;
-  final String? expiresAt, customerNote, customerName, decisionNote, matchId, depositStatus, depositReference, field, requester;
+  final String? expiresAt, customerNote, customerName, decisionNote, matchId, depositStatus, depositReference, field, requester, requesterId;
 
   /// The site's reading of the receipt (migration 0064): 'flagged' ones are for the staff to check.
   final String? depositCheck;

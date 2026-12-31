@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -26,6 +28,14 @@ class GlassTabBar extends StatelessWidget {
 
   /// How much room the bar takes at the bottom, for lists to scroll above it.
   static double spaceOf(BuildContext context) => MediaQuery.paddingOf(context).bottom + 92;
+
+  static const _widest = 480.0, _side = 21.0, _around = 20.0, _height = 62.0;
+
+  /// The glass pill itself, inside a bar of this [size].
+  static Rect pillIn(Size size) {
+    final width = math.min(size.width, _widest);
+    return Rect.fromLTWH((size.width - width) / 2 + _side, _around, width - 2 * _side, _height);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -63,20 +73,36 @@ class GlassTabBar extends StatelessWidget {
 
     // Apple's floating tab bar: a capsule of Liquid Glass whose selected tab
     // sits in a lens that slides, stretches and refracts what is under it.
-    return lg.GlassTabBar.bottom(
-      tabs: [for (final t in items) lg.GlassTab(icon: icon(t, false), activeIcon: icon(t, true), label: t.label, semanticLabel: t.label)],
-      selectedIndex: index,
-      onTabSelected: (i) {
-        if (i != index) HapticFeedback.selectionClick();
-        onSelect(i);
-      },
-      selectedIconColor: c.dark ? c.accent : c.pitch,
-      selectedLabelColor: c.dark ? c.accent : c.pitch,
-      unselectedIconColor: c.muted,
-      unselectedLabelColor: c.muted,
-      // The size of the iPhone's own tab labels, in the system font.
-      labelFontSize: 10,
-      textStyle: const TextStyle(fontFamily: Fonts.text, fontWeight: FontWeight.w500, letterSpacing: 0.1),
+    // Its labels keep one size whatever the phone's text size, as the
+    // iPhone's own do: grown, five names run into one another.
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1,
+      // Phone-sized in the middle of a tablet, or of a phone on its side.
+      child: Align(
+        alignment: Alignment.bottomCenter,
+        heightFactor: 1,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: _widest),
+          child: lg.GlassTabBar.bottom(
+            horizontalPadding: _side,
+            verticalPadding: _around,
+            barHeight: _height,
+            tabs: [for (final t in items) lg.GlassTab(icon: icon(t, false), activeIcon: icon(t, true), label: t.label, semanticLabel: t.label)],
+            selectedIndex: index,
+            onTabSelected: (i) {
+              if (i != index) HapticFeedback.selectionClick();
+              onSelect(i);
+            },
+            selectedIconColor: c.dark ? c.accent : c.pitch,
+            selectedLabelColor: c.dark ? c.accent : c.pitch,
+            unselectedIconColor: c.muted,
+            unselectedLabelColor: c.muted,
+            // The size of the iPhone's own tab labels, in the system font.
+            labelFontSize: 10,
+            textStyle: const TextStyle(fontFamily: Fonts.text, fontWeight: FontWeight.w500, letterSpacing: 0),
+          ),
+        ),
+      ),
     );
   }
 }

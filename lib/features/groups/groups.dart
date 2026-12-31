@@ -19,6 +19,8 @@ import '../../ui/image_editor.dart';
 import '../../ui/media_player.dart';
 import '../../ui/icons.dart';
 import '../../ui/kit.dart';
+import '../../ui/layout.dart';
+import '../../ui/person.dart';
 
 SupabaseClient get _db => Supabase.instance.client;
 
@@ -62,7 +64,7 @@ class _FriendPickerState extends State<FriendPicker> {
         TextField(
           onChanged: (v) => setState(() => _q = v),
           decoration: InputDecoration(
-            hintText: st('groups.search'),
+            hint: Hint(st('groups.search')),
             prefixIcon: Icon(PhRegular.magnifyingGlass, color: c.muted),
           ),
         ),
@@ -98,13 +100,18 @@ class _FriendPickerState extends State<FriendPicker> {
                           ),
                           child: Row(
                             children: [
-                              Avatar(name: f.name, url: publicUrl('avatars', f.avatar), size: 40),
+                              // The row picks them; the picture opens their page.
+                              PersonTap(
+                                id: f.id,
+                                name: f.name,
+                                child: Avatar(name: f.name, url: publicUrl('avatars', f.avatar), size: 40),
+                              ),
                               const SizedBox(width: 12),
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    T(f.name, weight: FontWeight.w600, maxLines: 1),
+                                    T(f.name, weight: FontWeight.w600, maxLines: 2),
                                     if (f.username != null) T('@${f.username}', muted: true, size: 12),
                                   ],
                                 ),
@@ -433,11 +440,27 @@ class _GroupInfoScreenState extends ConsumerState<GroupInfoScreen> {
                       ),
                       child: Row(
                         children: [
-                          Avatar(name: m.name, url: publicUrl('avatars', m.avatar), size: 40),
+                          PersonTap(
+                            id: m.id,
+                            name: m.name,
+                            child: Avatar(name: m.name, url: publicUrl('avatars', m.avatar), size: 40),
+                          ),
                           const SizedBox(width: 12),
-                          Expanded(child: T(m.id == me ? '${m.name} (${st('groups.you')})' : m.name, weight: FontWeight.w600, maxLines: 1)),
-                          if (m.role == 'admin') ...[Tag(st('groups.admin'), tone: c.accentText), const SizedBox(width: 4)],
-                          if (conv['created_by'] == m.id) Tag(st('groups.creator')),
+                          // Their part in the group at the end of the line, or under a long name.
+                          Expanded(
+                            child: Ends(
+                              runGap: 4,
+                              start: T(m.id == me ? '${m.name} (${st('groups.you')})' : m.name, weight: FontWeight.w600, maxLines: 2),
+                              end: Wrap(
+                                spacing: 4,
+                                runSpacing: 4,
+                                children: [
+                                  if (m.role == 'admin') Tag(st('groups.admin'), tone: c.accentText),
+                                  if (conv['created_by'] == m.id) Tag(st('groups.creator')),
+                                ],
+                              ),
+                            ),
+                          ),
                           if (admin && m.id != me) ...[const SizedBox(width: 6), Icon(PhRegular.slidersHorizontal, size: 18, color: c.faint)],
                         ],
                       ),

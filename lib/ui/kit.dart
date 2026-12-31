@@ -1,11 +1,16 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/phone_font.dart';
+import '../core/text_direction.dart';
 import '../core/theme.dart';
+import 'emoji.dart';
 import 'glass.dart';
+import 'layout.dart';
 
 /// Text in the app's font, with the weights the site uses.
 class T extends StatelessWidget {
@@ -23,14 +28,57 @@ class T extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Text(
-      text,
-      maxLines: maxLines,
-      overflow: maxLines == null ? null : TextOverflow.ellipsis,
-      textAlign: align,
-      style: TextStyle(fontFamily: Fonts.text, fontSize: size, fontWeight: weight, color: color ?? (muted ? c.muted : c.ink), height: height),
+    // A name or an address in Latin letters runs left to right (its … at its
+    // right end), still on the side the page starts at.
+    final ltr = leftToRight(text);
+    final style = TextStyle(
+      fontFamily: Fonts.text,
+      fontSize: size,
+      fontWeight: weight,
+      color: color ?? (muted ? c.muted : c.ink),
+      height: height,
+      letterSpacing: phoneSpacing(text, size),
+    );
+    final direction = ltr ? TextDirection.ltr : null;
+    final side = align ?? (ltr && Directionality.of(context) == TextDirection.rtl ? TextAlign.right : null);
+    final overflow = maxLines == null ? null : TextOverflow.ellipsis;
+    // With no limit to its width (in a row), Flutter measures a text that
+    // starts at the right, then lays it out again at exactly that width: on
+    // iPhone a rounding difference drops the last word to a line nobody sees.
+    // Any limit, however far, and it is laid out once.
+    return LimitedBox(
+      maxWidth: 10000,
+      // Al-Malab's own emoji show wherever a message does.
+      child: mayHaveOwnEmoji(text)
+          ? Text.rich(
+              TextSpan(children: emojiSpans(text, size: size, larger: 1)),
+              maxLines: maxLines,
+              overflow: overflow,
+              textDirection: direction,
+              textAlign: side,
+              style: style,
+            )
+          : Text(text, maxLines: maxLines, overflow: overflow, textDirection: direction, textAlign: side, style: style),
     );
   }
+}
+
+/// How wide [text] is on one line, as [T] writes it (or in another [family]).
+double lineWidth(BuildContext context, String text, {double size = 15, FontWeight weight = FontWeight.w400, String? family}) {
+  final painter = TextPainter(
+    text: TextSpan(
+      text: text,
+      style: DefaultTextStyle.of(context).style.merge(
+        TextStyle(fontFamily: family ?? Fonts.text, fontSize: size, fontWeight: weight, letterSpacing: family == null ? phoneSpacing(text, size) : null),
+      ),
+    ),
+    textDirection: Directionality.of(context),
+    textScaler: MediaQuery.textScalerOf(context),
+    maxLines: 1,
+  )..layout();
+  final width = painter.width;
+  painter.dispose();
+  return width;
 }
 
 /// Something to press, as a system button is: under the finger it dims and
@@ -89,7 +137,7 @@ class _TapState extends State<Tap> {
 
   @override
   Widget build(BuildContext context) {
-    final reduce = MediaQuery.of(context).disableAnimations;
+    final reduce = MediaQuery.disableAnimationsOf(context);
     final down = _down && widget.onTap != null;
     return Semantics(
       button: widget.onTap != null,
@@ -250,9 +298,11 @@ class PrimaryButton extends StatelessWidget {
         child: Container(
           height: 54,
           alignment: Alignment.center,
+          // Clear of the capsule's round ends.
+          padding: const EdgeInsets.symmetric(horizontal: 18),
           child: busy
               ? SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: c.accentInk))
-              : T(label, weight: FontWeight.w700, size: 16, color: enabled ? c.accentInk : c.muted),
+              : Whole(T(label, weight: FontWeight.w700, size: 16, color: enabled ? c.accentInk : c.muted, maxLines: 1)),
         ),
       ),
     );
@@ -287,7 +337,7 @@ class _SkeletonState extends State<Skeleton> with SingleTickerProviderStateMixin
     final c = context.colors;
     final base = c.surface3;
     final light = c.dark ? Color.lerp(c.surface3, Colors.white, 0.08)! : Color.lerp(c.surface3, Colors.white, 0.75)!;
-    final reduce = MediaQuery.of(context).disableAnimations;
+    final reduce = MediaQuery.disableAnimationsOf(context);
     final shape = RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(widget.radius));
     if (reduce) {
       return Container(
@@ -352,7 +402,7 @@ class _RiseState extends State<Rise> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    if (MediaQuery.of(context).disableAnimations) return widget.child;
+    if (MediaQuery.disableAnimationsOf(context)) return widget.child;
     // Slides and settles, without fading: Liquid Glass in the item reads
     // the screen behind it and can't be drawn through a fade.
     final curve = CurvedAnimation(parent: _c, curve: Curves.easeOutBack);
@@ -364,36 +414,88 @@ class _RiseState extends State<Rise> with SingleTickerProviderStateMixin {
 }
 
 /// Nothing here yet: an icon, a line, and what to do.
+///
+/// As a page (or the rest of one) it sits in the middle of the room between
+/// the bars, on any screen, and scrolls when the room is short (a small phone
+/// with the keyboard up, large text). In a list it is as tall as its words,
+/// in the middle of the width; see [SliverEmptyState] for the rest of a list.
 class EmptyState extends StatelessWidget {
-  const EmptyState({super.key, required this.icon, required this.title, this.body});
+  const EmptyState({super.key, required this.icon, required this.title, this.body, this.action});
 
   final IconData icon;
   final String title;
   final String? body;
 
+  /// What to do about it: a button under the words.
+  final Widget? action;
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    // Scrolls when there isn't room (a small phone with the keyboard up).
-    return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 48),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 72,
-            height: 72,
-            decoration: ShapeDecoration(
-              color: c.accent.withValues(alpha: 0.2),
-              shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(24)),
-            ),
-            child: Icon(icon, size: 36, color: c.accentText),
+    final words = Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 440),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 48),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 72,
+                height: 72,
+                decoration: ShapeDecoration(
+                  color: c.accent.withValues(alpha: 0.2),
+                  shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(24)),
+                ),
+                child: Icon(icon, size: 36, color: c.accentText),
+              ),
+              const SizedBox(height: 14),
+              T(title, size: 18, weight: FontWeight.w700, align: TextAlign.center),
+              if (body != null) ...[const SizedBox(height: 6), T(body!, muted: true, align: TextAlign.center)],
+              if (action != null) ...[const SizedBox(height: 18), action!],
+            ],
           ),
-          const SizedBox(height: 14),
-          T(title, size: 18, weight: FontWeight.w700, align: TextAlign.center),
-          if (body != null) ...[const SizedBox(height: 6), T(body!, muted: true, align: TextAlign.center)],
-        ],
+        ),
       ),
     );
+    return LayoutBuilder(
+      builder: (context, box) {
+        if (!box.hasBoundedHeight) return words;
+        final bars = MediaQuery.paddingOf(context);
+        return SingleChildScrollView(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: box.maxHeight),
+            child: Padding(
+              padding: EdgeInsets.only(top: bars.top, bottom: bars.bottom),
+              child: words,
+            ),
+          ),
+        );
+      },
+    );
   }
+}
+
+/// An [EmptyState] in a page that scrolls: in the middle of the room left
+/// under what is above it.
+class SliverEmptyState extends StatelessWidget {
+  const SliverEmptyState({super.key, required this.icon, required this.title, this.body, this.action});
+
+  final IconData icon;
+  final String title;
+  final String? body;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) => SliverLayoutBuilder(
+    builder: (context, box) {
+      final left = box.viewportMainAxisExtent - box.precedingScrollExtent - MediaQuery.paddingOf(context).bottom;
+      return SliverToBoxAdapter(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: math.max(0, left)),
+          child: EmptyState(icon: icon, title: title, body: body, action: action),
+        ),
+      );
+    },
+  );
 }

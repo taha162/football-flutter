@@ -196,7 +196,7 @@ loadTeamPage(String id, String userId) async {
 Future<
   ({
     List<({String id, String userId, String? position, String? message, String name, String? avatar})> requests,
-    List<({String id, String name})> invitations,
+    List<({String id, String name, String? personId})> invitations,
     List<Recruitment> recruitment,
   })
 >
@@ -223,7 +223,10 @@ loadTeamManage(String id) async {
           avatar: (x['profile'] as Map?)?['avatar_path'] as String?,
         ),
     ],
-    invitations: [for (final x in _rows(r[1])) (id: x['id'] as String, name: (x['invitee'] as Map?)?['display_name'] as String? ?? '')],
+    invitations: [
+      for (final x in _rows(r[1]))
+        (id: x['id'] as String, name: (x['invitee'] as Map?)?['display_name'] as String? ?? '', personId: (x['invitee'] as Map?)?['id'] as String?),
+    ],
     recruitment: _rows(r[2]).map(Recruitment.new).toList(),
   );
 }

@@ -16,6 +16,7 @@ import '../../data/models.dart';
 import '../../data/repository.dart';
 import '../../ui/glass_tab_bar.dart';
 import '../../ui/kit.dart';
+import '../../ui/layout.dart';
 import '../../ui/match_card.dart';
 import '../../ui/scoreboard.dart';
 import '../../ui/venue_card.dart';
@@ -23,6 +24,7 @@ import '../../ui/glass.dart';
 import '../../ui/icons.dart';
 import '../../ui/motion_icons.dart';
 import '../../core/home_widget_sync.dart';
+import '../season/season_layer.dart' show SeasonTop;
 import 'banners.dart';
 
 final homeProvider = FutureProvider.autoDispose<HomeData>((ref) {
@@ -105,7 +107,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with LiveScreen<HomeScr
     final c = context.colors;
     final auth = ref.watch(authProvider);
     final home = ref.watch(homeProvider);
-    final top = MediaQuery.of(context).padding.top;
+    final top = MediaQuery.of(context).padding.top + SeasonTop.roomOf(context);
     final profile = auth.profile;
 
     final children = <Widget>[
@@ -133,7 +135,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with LiveScreen<HomeScr
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     T(greeting(), muted: true, weight: FontWeight.w600, size: 13),
-                    T(profile?.firstName ?? '', size: 22, weight: FontWeight.w700, maxLines: 1),
+                    Whole(alignment: AlignmentDirectional.centerStart, T(profile?.firstName ?? '', size: 22, weight: FontWeight.w700, maxLines: 1)),
                   ],
                 ),
               ),
@@ -188,7 +190,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with LiveScreen<HomeScr
                         const SizedBox(width: 16),
                         Icon(PhRegular.magnifyingGlass, color: c.muted, size: 20),
                         const SizedBox(width: 10),
-                        Expanded(child: T('ابحث عن ملعب أو مباراة…', muted: true, size: 15)),
+                        Expanded(child: Whole(alignment: AlignmentDirectional.centerStart, T('ابحث عن ملعب أو مباراة…', muted: true, size: 15, maxLines: 1))),
+                        const SizedBox(width: 16),
                       ],
                     ),
                   ),
@@ -271,20 +274,23 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with LiveScreen<HomeScr
               index: 4,
               title: 'مبارياتك القادمة',
               count: data.upcoming.length,
-              child: SizedBox(
-                height: 212,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  itemCount: data.upcoming.length - 1,
-                  separatorBuilder: (_, _) => const SizedBox(width: 12),
-                  itemBuilder: (_, i) {
-                    final m = data.upcoming[i + 1];
-                    return SizedBox(
-                      width: 280,
-                      child: MatchTicketSmall(match: m, faces: data.faces[m.id] ?? const [], onTap: () => openMatch(m)),
-                    );
-                  },
+              // As tall as the tallest ticket needs, whatever the text size.
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final (i, m) in data.upcoming.skip(1).indexed) ...[
+                        if (i > 0) const SizedBox(width: 12),
+                        SizedBox(
+                          width: 280,
+                          child: MatchTicketSmall(match: m, faces: data.faces[m.id] ?? const [], onTap: () => openMatch(m)),
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -336,7 +342,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with LiveScreen<HomeScr
                   if (data.venues.length > 1) ...[
                     const SizedBox(height: 12),
                     SizedBox(
-                      height: 150,
+                      height: 150 + 60 * (textScaleOf(context) - 1),
                       child: ListView.separated(
                         scrollDirection: Axis.horizontal,
                         padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -365,6 +371,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with LiveScreen<HomeScr
                 ),
                 child: IntrinsicHeight(
                   child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       _Stat(value: data.played, label: 'مباراة لعبتها'),
                       VerticalDivider(width: 1, color: c.line),
@@ -454,6 +461,7 @@ class _Shortcuts extends StatelessWidget {
           shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(24)),
         ),
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             for (var i = 0; i < _quick.length; i++)
               Expanded(
@@ -473,7 +481,12 @@ class _Shortcuts extends StatelessWidget {
                         child: Icon(_quick[i].icon, size: 23, color: c.dark ? c.accent : c.pitchDeep),
                       ),
                       const SizedBox(height: 8),
-                      T(_quick[i].label, size: 12, weight: FontWeight.w700, maxLines: 1, align: TextAlign.center),
+                      // Two lines on a narrow phone; a name under an icon
+                      // grows only a little, as the phone's own do.
+                      MediaQuery.withClampedTextScaling(
+                        maxScaleFactor: 1.15,
+                        child: T(_quick[i].label, size: 12, weight: FontWeight.w700, maxLines: 2, align: TextAlign.center),
+                      ),
                     ],
                   ),
                 ),
@@ -504,31 +517,37 @@ class _Section extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Row(
-              children: [
-                Semantics(header: true, child: T(title, size: 20, weight: FontWeight.w700)),
-                if (count != null && count! > 0) ...[
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    constraints: const BoxConstraints(minWidth: 24),
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(color: c.surface3, borderRadius: BorderRadius.circular(999)),
-                    child: T('$count', size: 12, weight: FontWeight.w700, muted: true),
+            child: Ends(
+              runGap: 0,
+              start: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: Semantics(header: true, child: T(title, size: 20, weight: FontWeight.w700)),
                   ),
-                ],
-                const Spacer(),
-                if (action != null)
-                  Tap(
-                    onTap: action!.$2,
-                    child: Row(
-                      children: [
-                        T(action!.$1, weight: FontWeight.w600, color: c.accentText),
-                        Icon(PhBold.caretLeft, size: 14, color: c.accentText),
-                      ],
+                  if (count != null && count! > 0) ...[
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      constraints: const BoxConstraints(minWidth: 24),
+                      decoration: BoxDecoration(color: c.surface3, borderRadius: BorderRadius.circular(999)),
+                      child: T('$count', size: 12, weight: FontWeight.w700, muted: true, align: TextAlign.center),
                     ),
-                  ),
-              ],
+                  ],
+                ],
+              ),
+              end: action == null
+                  ? const SizedBox.shrink()
+                  : Tap(
+                      onTap: action!.$2,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          T(action!.$1, weight: FontWeight.w600, color: c.accentText),
+                          Icon(PhBold.caretLeft, size: 14, color: c.accentText),
+                        ],
+                      ),
+                    ),
             ),
           ),
           const SizedBox(height: 12),
@@ -575,7 +594,7 @@ class _InvitationCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     T(inv.isMatch ? 'دعوة إلى مباراة' : 'دعوة إلى فريق', muted: true, size: 12),
-                    T(inv.title, weight: FontWeight.w700, maxLines: 1),
+                    T(inv.title, weight: FontWeight.w700, maxLines: 2),
                     if (inv.startsAt != null) T(formatDateTime(inv.startsAt!), muted: true, size: 12),
                   ],
                 ),
@@ -619,7 +638,8 @@ class _Pill extends StatelessWidget {
       child: Container(
         height: 42,
         alignment: Alignment.center,
-        child: T(label, weight: FontWeight.w700, color: onTap == null ? context.colors.faint : fg),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        child: Whole(T(label, weight: FontWeight.w700, color: onTap == null ? context.colors.faint : fg, maxLines: 1)),
       ),
     ),
   );
@@ -644,7 +664,7 @@ class _Stat extends StatelessWidget {
               '$value',
               style: TextStyle(fontFamily: Fonts.score, fontFeatures: Fonts.tabular, fontWeight: FontWeight.w700, fontSize: 34, height: 1.15, color: c.ink),
             ),
-            T(label, muted: true, weight: FontWeight.w600, size: 12),
+            T(label, muted: true, weight: FontWeight.w600, size: 12, align: TextAlign.center),
           ],
         ),
       ),

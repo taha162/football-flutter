@@ -271,8 +271,11 @@ Future<List<ChatMessage>> _signFiles(List<ChatMessage> list) async {
 
 /// The latest page of a conversation (newest first), without what the
 /// member cleared for themselves.
-Future<({List<ChatMessage> messages, bool group, bool locked, String kind, String? photo})> loadConversation(String conversationId, String userId) async {
-  final conv = await _db.from('conversations').select('kind, is_locked, photo_path').eq('id', conversationId).maybeSingle();
+Future<({List<ChatMessage> messages, bool group, bool locked, String kind, String? title, String? photo})> loadConversation(
+  String conversationId,
+  String userId,
+) async {
+  final conv = await _db.from('conversations').select('kind, is_locked, title, photo_path').eq('id', conversationId).maybeSingle();
   final pref = await _db.from('conversation_prefs').select('cleared_at').eq('conversation_id', conversationId).eq('user_id', userId).maybeSingle();
   final cleared = pref?['cleared_at'] as String?;
   Future<dynamic> page(String columns) {
@@ -295,6 +298,7 @@ Future<({List<ChatMessage> messages, bool group, bool locked, String kind, Strin
     group: conv?['kind'] != 'direct',
     locked: conv?['is_locked'] == true,
     kind: conv?['kind'] as String? ?? '',
+    title: conv?['title'] as String?,
     photo: conv?['photo_path'] as String?,
   );
 }
@@ -369,8 +373,12 @@ Future<Map<String, String>> profileNames(List<String> ids) async {
 String dbCode(Object error) {
   if (error is SiteError) return error.code;
   if (error is PostgrestException) {
-    if (error.code == '42501') return 'forbidden';
+    // Refused by the tables' own rules, unless a function named its reason (as the site reads them).
+    if (error.message.contains('permission denied') || error.message.contains('row-level security')) return 'forbidden';
+    // A function from a database update that hasn't been run yet.
+    if (error.code == 'PGRST202') return 'feature_not_ready';
     if (RegExp(r'^[a-z][a-z0-9_]{2,60}$').hasMatch(error.message)) return error.message;
+    if (error.code == '42501') return 'forbidden';
   }
   return 'generic';
 }

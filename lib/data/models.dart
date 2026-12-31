@@ -9,6 +9,20 @@ num _num(dynamic v) => v is num ? v : num.tryParse('$v') ?? 0;
 const matchCardSelect =
     'id, title, status, starts_at, ends_at, format, total_players, reserved_spots, confirmed_count, waitlist_count, price_per_player, currency, join_policy, area:areas(name_ar), city:cities(name_ar), venue:venues(id, name)';
 
+/// A match that has been played out: marked completed, or its time has passed
+/// (its organizer may not have marked it yet). Never a cancelled one or a draft.
+bool isOver(String status, String endsAt, [DateTime? now]) =>
+    status == 'completed' || (const {'open', 'full', 'confirmed', 'in_progress'}.contains(status) && !DateTime.parse(endsAt).isAfter(now ?? DateTime.now()));
+
+/// Where a match stands by the clock too: its organizer rarely marks it as
+/// started or ended.
+String matchPhase(String status, String startsAt, String endsAt, [DateTime? now]) {
+  final at = now ?? DateTime.now();
+  if (isOver(status, endsAt, at)) return 'completed';
+  if (const {'open', 'full', 'confirmed'}.contains(status) && !DateTime.parse(startsAt).isAfter(at)) return 'in_progress';
+  return status;
+}
+
 class MatchCard {
   const MatchCard({
     required this.id,
@@ -49,6 +63,8 @@ class MatchCard {
   final num pricePerPlayer;
   final String? area, city, venueName;
 
+  bool over([DateTime? now]) => isOver(status, endsAt, now);
+  String phase([DateTime? now]) => matchPhase(status, startsAt, endsAt, now);
   int get openSpots => (totalPlayers - reservedSpots - confirmedCount).clamp(0, 1 << 30);
   int get seats => (totalPlayers - reservedSpots).clamp(0, 1 << 30);
   String get place => [venueName, area ?? city].whereType<String>().where((s) => s.isNotEmpty).join('، ');

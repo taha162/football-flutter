@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPicker;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -7,6 +9,7 @@ import 'design_system/turf_ball_switch.dart';
 import 'glass.dart';
 import 'icons.dart';
 import 'kit.dart';
+import 'layout.dart';
 
 /// A labelled text field: the label above, a hint or the error below.
 class Field extends StatefulWidget {
@@ -86,7 +89,8 @@ class _FieldState extends State<Field> {
           inputFormatters: widget.formatters,
           style: widget.style ?? TextStyle(fontFamily: Fonts.text, fontSize: 16, color: c.ink),
           decoration: InputDecoration(
-            hintText: widget.placeholder,
+            hintText: widget.lines > 1 ? widget.placeholder : null,
+            hint: widget.lines > 1 || widget.placeholder == null ? null : Hint(widget.placeholder!, style: widget.style, ltr: widget.ltr),
             errorText: widget.error,
             errorMaxLines: 3,
             counterText: '',
@@ -131,6 +135,10 @@ class Segmented<V> extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, box) {
           final w = box.maxWidth / options.length;
+          // One size for all the names: the usual, or smaller where the
+          // longest wouldn't fit its part whole.
+          final longest = options.map((o) => lineWidth(context, o.$2, weight: FontWeight.w700)).reduce(math.max);
+          final size = 15 * math.min<double>(1, (w - 12) / longest);
           return Stack(
             children: [
               AnimatedPositionedDirectional(
@@ -171,7 +179,13 @@ class Segmented<V> extends StatelessWidget {
                             onChanged(v);
                           },
                           child: Center(
-                            child: T(label, weight: v == value ? FontWeight.w700 : FontWeight.w600, color: v == value ? c.ink : c.muted, maxLines: 1),
+                            child: T(
+                              label,
+                              size: size,
+                              weight: v == value ? FontWeight.w700 : FontWeight.w600,
+                              color: v == value ? c.ink : c.muted,
+                              maxLines: 1,
+                            ),
                           ),
                         ),
                       ),
@@ -334,13 +348,16 @@ class FormPage extends StatelessWidget {
         // A tap outside the fields puts the keyboard away.
         onTap: () => FocusScope.of(context).unfocus(),
         behavior: HitTestBehavior.translucent,
-        child: ListView(
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: padding.copyWith(top: padding.top + MediaQuery.paddingOf(context).top + kToolbarHeight),
-          children: [
-            for (var i = 0; i < children.length; i++) ...[if (i > 0) SizedBox(height: gap), children[i]],
-          ],
-        ),
+        // Only an empty state: it takes the whole page, in the middle.
+        child: children.length == 1 && children.single is EmptyState
+            ? children.single
+            : ListView(
+                keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                padding: padding.copyWith(top: padding.top + MediaQuery.paddingOf(context).top + kToolbarHeight),
+                children: [
+                  for (var i = 0; i < children.length; i++) ...[if (i > 0) SizedBox(height: gap), children[i]],
+                ],
+              ),
       ),
     );
   }
@@ -556,4 +573,30 @@ class FieldLabel extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A field's placeholder on one line, read whole: a little smaller on a
+/// narrow phone or with large text, never cut short.
+class Hint extends StatelessWidget {
+  const Hint(this.text, {super.key, this.style, this.color, this.ltr = false});
+
+  final String text;
+  final TextStyle? style;
+  final Color? color;
+
+  /// A link or a number, read from the left as it will be typed.
+  final bool ltr;
+
+  @override
+  Widget build(BuildContext context) => Directionality(
+    textDirection: ltr ? TextDirection.ltr : Directionality.of(context),
+    child: Whole(
+      alignment: AlignmentDirectional.centerStart,
+      Text(
+        text,
+        maxLines: 1,
+        style: TextStyle(fontFamily: Fonts.text, fontSize: 16).merge(style).copyWith(color: color ?? context.colors.faint),
+      ),
+    ),
+  );
 }

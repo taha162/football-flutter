@@ -15,6 +15,7 @@ import '../../ui/glass_tab_bar.dart';
 import '../../ui/kit.dart';
 import '../../ui/match_card.dart';
 import '../../ui/icons.dart';
+import '../../ui/form.dart';
 
 /// Upcoming matches (the site's search: its visibility rules apply), the
 /// member's city first; a search by title or venue; more as the list ends.
@@ -136,7 +137,7 @@ class _MatchesScreenState extends ConsumerState<MatchesScreen> {
                       onChanged: _onSearch,
                       textInputAction: TextInputAction.search,
                       decoration: InputDecoration(
-                        hintText: st('discovery.searchPlaceholder'),
+                        hint: Hint(st('discovery.searchPlaceholder')),
                         prefixIcon: Icon(PhRegular.magnifyingGlass, color: c.muted),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(999),
@@ -181,9 +182,7 @@ class _MatchesScreenState extends ConsumerState<MatchesScreen> {
                 ),
               )
             else if (items.isEmpty)
-              SliverToBoxAdapter(
-                child: EmptyState(icon: PhFill.soccerBall, title: st('discovery.emptyTitle')),
-              )
+              SliverEmptyState(icon: PhFill.soccerBall, title: st('discovery.emptyTitle'))
             else
               SliverPadding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),

@@ -13,6 +13,7 @@ import '../../ui/glass.dart';
 import '../../ui/icons.dart';
 import '../../ui/kit.dart';
 import '../../ui/match_card.dart';
+import '../../ui/form.dart';
 
 /// One search for venues and matches together, opened from the home page's
 /// search bar with the keyboard up. Results come as the member types.
@@ -113,12 +114,13 @@ class _SearchScreenState extends State<SearchScreen> {
                               style: TextStyle(fontFamily: Fonts.text, fontSize: 16, color: c.ink),
                               decoration: InputDecoration(
                                 isCollapsed: true,
+                                // No room of its own above and below: the row centres it.
+                                contentPadding: const EdgeInsets.symmetric(horizontal: 16),
                                 filled: false,
                                 border: InputBorder.none,
                                 enabledBorder: InputBorder.none,
                                 focusedBorder: InputBorder.none,
-                                hintText: 'ملعب أو مباراة',
-                                hintStyle: TextStyle(fontFamily: Fonts.text, color: c.muted),
+                                hint: Hint('ملعب أو مباراة', color: c.muted),
                               ),
                             ),
                           ),

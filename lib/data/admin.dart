@@ -81,10 +81,11 @@ class AdminReport {
       resolutionNote = j['resolution_note'] as String?,
       snapshot = j['snapshot'] is Map ? Map<String, dynamic>.from(j['snapshot'] as Map) : const {},
       createdAt = j['created_at'] as String,
-      reporter = (j['reporter'] as Map?)?['display_name'] as String?;
+      reporter = (j['reporter'] as Map?)?['display_name'] as String?,
+      reporterId = (j['reporter'] as Map?)?['id'] as String?;
 
   final String id, targetType, targetId, category, status, createdAt;
-  final String? details, resolutionNote, reporter;
+  final String? details, resolutionNote, reporter, reporterId;
   final Map<String, dynamic> snapshot;
 
   bool get isMessage => targetType == 'message' && RegExp(r'^\d+$').hasMatch(targetId);
@@ -209,13 +210,16 @@ class AdminVenue {
       note = j['verification_note'] as String?,
       hidden = j['is_hidden'] == true,
       city = (j['city'] as Map?)?['name_ar'] as String?,
-      owner = [
-        for (final s in (j['owner'] as List?) ?? const [])
-          if ((s as Map)['role'] == 'owner') (s['profile'] as Map?)?['display_name'] as String?,
-      ].whereType<String>().firstOrNull;
+      owner = _owner(j)?['display_name'] as String?,
+      ownerId = _owner(j)?['id'] as String?;
+
+  static Map? _owner(Map<String, dynamic> j) => [
+    for (final s in (j['owner'] as List?) ?? const [])
+      if ((s as Map)['role'] == 'owner') s['profile'],
+  ].whereType<Map>().firstOrNull;
 
   final String id, name, createdAt, verification;
-  final String? address, phone, note, city, owner;
+  final String? address, phone, note, city, owner, ownerId;
   final bool hidden;
 }
 
@@ -266,6 +270,7 @@ typedef AdminBooking = ({
   String? venueId,
   String? venue,
   String? requester,
+  String? requesterId,
 });
 
 Future<List<AdminBooking>> loadAdminBookings() async {
@@ -289,11 +294,12 @@ Future<List<AdminBooking>> loadAdminBookings() async {
         venueId: (r['venue'] as Map?)?['id'] as String?,
         venue: (r['venue'] as Map?)?['name'] as String?,
         requester: (r['requester'] as Map?)?['display_name'] as String?,
+        requesterId: (r['requester'] as Map?)?['id'] as String?,
       ),
   ];
 }
 
-typedef AuditRow = ({int id, String createdAt, String action, String entityType, String? entityId, Object? details, String? actor});
+typedef AuditRow = ({int id, String createdAt, String action, String entityType, String? entityId, Object? details, String? actor, String? actorId});
 
 /// Newest first, 50 at a time, continuing from the oldest shown (as the site does).
 Future<({List<AuditRow> rows, int? older})> loadAudit(int? before) async {
@@ -310,6 +316,7 @@ Future<({List<AuditRow> rows, int? older})> loadAudit(int? before) async {
         entityId: r['entity_id'] as String?,
         details: r['details'],
         actor: (r['actor'] as Map?)?['display_name'] as String?,
+        actorId: r['actor_id'] as String?,
       ),
   ];
   return (rows: all.take(50).toList(), older: all.length > 50 ? all[49].id : null);

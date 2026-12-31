@@ -24,6 +24,7 @@ import 'features/manage/venue_dashboard.dart';
 import 'features/match/match_form.dart';
 import 'features/match/match_screen.dart';
 import 'features/match/my_matches.dart';
+import 'features/match/rate_prompt.dart';
 import 'features/matches/matches_screen.dart';
 import 'features/messages/chat_screen.dart';
 import 'features/messages/messages_screen.dart';
@@ -40,6 +41,9 @@ import 'features/venues/booking.dart';
 import 'features/venues/venue_screen.dart';
 import 'features/opening/opening_look.dart';
 import 'features/opening/opening_screen.dart';
+import 'features/season/season.dart';
+import 'features/season/season_layer.dart';
+import 'features/season/season_turn.dart';
 import 'features/welcome/welcome_screen.dart';
 import 'features/venues/venues_screen.dart';
 import 'ui/glass_tab_bar.dart';
@@ -54,7 +58,7 @@ final routerProvider = Provider<GoRouter>((ref) {
   return GoRouter(
     initialLocation: '/',
     // Boosthis times each screen (once the dashboard turns on more than issues).
-    observers: [BoosthisNavigatorObserver()],
+    observers: [BoosthisNavigatorObserver(), SeasonPages()],
     refreshListenable: auth,
     // Where the member may be: signed out → sign-in; second step owed → that step.
     redirect: (context, state) {
@@ -131,6 +135,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/search',
         pageBuilder: (_, state) => CustomTransitionPage(
           key: state.pageKey,
+          name: state.path,
           child: const Readable(child: SearchScreen()),
           transitionDuration: const Duration(milliseconds: 220),
           transitionsBuilder: (_, anim, _, child) => FadeTransition(opacity: anim, child: child),
@@ -149,8 +154,9 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, s) => Readable(child: EditMatchScreen(id: s.pathParameters['id']!)),
       ),
       GoRoute(
+        // Rating is on the match's own page now.
         path: '/match-review/:id',
-        builder: (_, s) => Readable(child: ReviewMatchScreen(id: s.pathParameters['id']!)),
+        redirect: (_, s) => '/match/${s.pathParameters['id']}',
       ),
       GoRoute(
         path: '/my-matches',
@@ -276,23 +282,49 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/venue/:id',
         builder: (_, s) => Readable(child: VenueScreen(id: s.pathParameters['id']!)),
       ),
-      StatefulShellRoute.indexedStack(
+      StatefulShellRoute(
         builder: (context, state, shell) => _Tabs(shell: shell),
+        navigatorContainerBuilder: (context, shell, pages) => SeasonTabs(index: shell.currentIndex, children: pages),
         branches: [
           StatefulShellBranch(
-            routes: [GoRoute(path: '/', builder: (_, _) => const HomeScreen())],
+            routes: [
+              GoRoute(
+                path: '/',
+                builder: (_, _) => const SeasonTop(child: HomeScreen()),
+              ),
+            ],
           ),
           StatefulShellBranch(
-            routes: [GoRoute(path: '/matches', builder: (_, _) => const MatchesScreen())],
+            routes: [
+              GoRoute(
+                path: '/matches',
+                builder: (_, _) => const SeasonTop(child: MatchesScreen()),
+              ),
+            ],
           ),
           StatefulShellBranch(
-            routes: [GoRoute(path: '/venues', builder: (_, _) => const VenuesScreen())],
+            routes: [
+              GoRoute(
+                path: '/venues',
+                builder: (_, _) => const SeasonTop(child: VenuesScreen()),
+              ),
+            ],
           ),
           StatefulShellBranch(
-            routes: [GoRoute(path: '/messages', builder: (_, _) => const MessagesScreen())],
+            routes: [
+              GoRoute(
+                path: '/messages',
+                builder: (_, _) => const SeasonTop(child: MessagesScreen()),
+              ),
+            ],
           ),
           StatefulShellBranch(
-            routes: [GoRoute(path: '/profile', builder: (_, _) => const ProfileScreen())],
+            routes: [
+              GoRoute(
+                path: '/profile',
+                builder: (_, _) => const SeasonTop(child: ProfileScreen()),
+              ),
+            ],
           ),
         ],
       ),
@@ -322,10 +354,12 @@ class _Tabs extends ConsumerWidget {
       child: Scaffold(
         extendBody: true,
         body: Readable(child: shell),
-        bottomNavigationBar: GlassTabBar(
-          items: items,
-          index: shell.currentIndex,
-          onSelect: (i) => shell.goBranch(i, initialLocation: i == shell.currentIndex),
+        bottomNavigationBar: SeasonShelf(
+          child: GlassTabBar(
+            items: items,
+            index: shell.currentIndex,
+            onSelect: (i) => shell.goBranch(i, initialLocation: i == shell.currentIndex),
+          ),
         ),
       ),
     );
@@ -358,12 +392,32 @@ class _MalaabAppState extends ConsumerState<MalaabApp> {
       ..openings.addListener(_openingsChanged);
   }
 
+  /// Where a window may come by itself: over one of the app's first pages,
+  /// with nothing open on it.
+  BuildContext? _quiet() {
+    if (!mounted) return null;
+    final router = ref.read(routerProvider);
+    final nav = router.routerDelegate.navigatorKey.currentState;
+    const first = {'/', '/matches', '/venues', '/messages', '/profile'};
+    if (nav == null || nav.canPop() || !first.contains(router.routerDelegate.currentConfiguration.uri.path)) return null;
+    return nav.context;
+  }
+
+  /// After a match: rating it.
+  void _askToRate() {
+    final me = mounted ? ref.read(authProvider).userId : null;
+    if (me != null) unawaited(askToRate(me, _quiet));
+  }
+
   /// The admins changed the opening: brought onto the phone now, for the next one.
   void _openingsChanged() => unawaited(Opening.refresh(now: true));
 
-  /// The admins published a new version: asked now, not at the next opening.
+  /// The admins published a new version, or changed an occasion's look: asked
+  /// now, not at the next opening.
   void _settingChanged() {
-    if (_hub?.setting.value != 'app.update' || !mounted) return;
+    if (!mounted) return;
+    if (_hub?.setting.value == 'app.season') unawaited(Seasons.refresh(atOnce: true));
+    if (_hub?.setting.value != 'app.update') return;
     final key = ref.read(routerProvider).routerDelegate.navigatorKey;
     if (key.currentContext == null) return;
     unawaited(checkAppUpdate(() => key.currentContext!));
@@ -388,7 +442,9 @@ class _MalaabAppState extends ConsumerState<MalaabApp> {
     _life = AppLifecycleListener(
       onResume: () {
         unawaited(Opening.refresh());
+        unawaited(Seasons.refresh());
         if (ref.read(authProvider).userId != null) unawaited(refreshPushRegistration());
+        _askToRate();
       },
     );
     // The member's live topics (account, roles, banners, settings…) for as long as they are signed in.
@@ -396,14 +452,15 @@ class _MalaabAppState extends ConsumerState<MalaabApp> {
     // Signed in (now, or already when the app opens): this phone gets the
     // member's notifications.
     if (ref.read(authProvider).userId != null) registerForPush();
-    // What the next opening shows; and a new version from the admins: both
-    // asked once this opening is over and the first page is up.
-    unawaited(Opening.over.then((_) => Opening.refresh()));
-    Opening.over.then((_) => Future<void>.delayed(const Duration(milliseconds: 1500))).then((_) {
+    // What the next opening shows, the occasion's look, and a new version from
+    // the admins: asked once this opening is over and the first page is up.
+    unawaited(Opening.over.then((_) => Future.wait([Opening.refresh(), Seasons.refresh()])));
+    Opening.over.then((_) => Future<void>.delayed(const Duration(milliseconds: 1500))).then((_) async {
       if (!mounted) return;
       final key = ref.read(routerProvider).routerDelegate.navigatorKey;
       if (key.currentContext == null) return;
-      unawaited(checkAppUpdate(() => key.currentContext!));
+      await checkAppUpdate(() => key.currentContext!);
+      _askToRate();
     });
   }
 
@@ -419,7 +476,10 @@ class _MalaabAppState extends ConsumerState<MalaabApp> {
   @override
   Widget build(BuildContext context) {
     ref.listen(authProvider.select((a) => a.userId), (before, now) {
-      if (now != null && now != before) registerForPush();
+      if (now != null && now != before) {
+        registerForPush();
+        Future<void>.delayed(const Duration(seconds: 2), _askToRate);
+      }
     });
     return MaterialApp.router(
       title: 'الملعب',
@@ -442,7 +502,12 @@ class _MalaabAppState extends ConsumerState<MalaabApp> {
           // One shared read of the screen for every piece of glass.
           child: BackdropGroup(
             child: MediaQuery(
-              data: MediaQuery.of(context).copyWith(platformBrightness: dark ? Brightness.dark : Brightness.light),
+              data: MediaQuery.of(context).copyWith(
+                platformBrightness: dark ? Brightness.dark : Brightness.light,
+                // The iPhone's Reduce Motion comes by a name of its own; the
+                // app's animations all ask for Android's.
+                disableAnimations: seasonStill(context),
+              ),
               // A see-through Material under everything drawn above the pages (the
               // keyboard's «تم», the call pill, the in-app notices): text outside one
               // gets Flutter's yellow double underline.
@@ -452,11 +517,13 @@ class _MalaabAppState extends ConsumerState<MalaabApp> {
                   style: const TextStyle(fontFamily: Fonts.text),
                   // The call screen over every page (a call carries on as the member moves).
                   child: KeyboardHelper(
-                    // The opening is over the pages, under a call.
+                    // The opening is over the pages, then an occasion's snow
+                    // or fireworks, all under a call.
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
                         OpeningHost(child: child!),
+                        const SeasonLayer(),
                         const CallOverlay(),
                       ],
                     ),

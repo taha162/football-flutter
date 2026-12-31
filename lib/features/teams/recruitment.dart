@@ -12,6 +12,7 @@ import '../../ui/bits.dart';
 import '../../ui/form.dart';
 import '../../ui/icons.dart';
 import '../../ui/kit.dart';
+import '../../ui/layout.dart';
 import 'teams.dart' show TeamLogo;
 
 const _positions = ['goalkeeper', 'defender', 'midfielder', 'forward'];
@@ -110,7 +111,7 @@ class _RecruitmentScreenState extends State<RecruitmentScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              T(r.name, weight: FontWeight.w700, maxLines: 1),
+                              T(r.name, weight: FontWeight.w700, maxLines: 2),
                               if (r.place.isNotEmpty) T(r.place, muted: true, size: 12, maxLines: 1),
                             ],
                           ),
@@ -130,9 +131,9 @@ class _RecruitmentScreenState extends State<RecruitmentScreen> {
                     ],
                   ),
                   if ((r.ad.description ?? '').trim().isNotEmpty) T(r.ad.description!.trim(), muted: true),
-                  Row(
-                    children: [
-                      Expanded(child: T(st('recruitment.expires', {'date': formatDay(r.ad.expiresAt)}), size: 12, color: c.faint)),
+                  WithButtons(
+                    min: 110,
+                    buttons: [
                       SmallButton(
                         icon: PhBold.userPlus,
                         label: st('recruitment.apply'),
@@ -140,6 +141,7 @@ class _RecruitmentScreenState extends State<RecruitmentScreen> {
                         onTap: () => context.push('/team/${r.teamId}'),
                       ),
                     ],
+                    child: T(st('recruitment.expires', {'date': formatDay(r.ad.expiresAt)}), size: 12, color: c.faint),
                   ),
                 ],
               ),

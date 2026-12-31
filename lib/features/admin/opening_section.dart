@@ -84,10 +84,10 @@ DateTime openingDay(DateTime at, {bool end = false}) {
   return DateTime(b.year, b.month, b.day);
 }
 
-String _dayText(DateTime d) => '${d.year}/${d.month}/${d.day}';
+String openingDayText(DateTime d) => '${d.year}/${d.month}/${d.day}';
 
 String openingDates(OpeningLook l) {
-  final from = l.starts == null ? null : _dayText(openingDay(l.starts!)), to = l.ends == null ? null : _dayText(openingDay(l.ends!, end: true));
+  final from = l.starts == null ? null : openingDayText(openingDay(l.starts!)), to = l.ends == null ? null : openingDayText(openingDay(l.ends!, end: true));
   if (from != null && to != null) return 'من $from إلى $to';
   if (from != null) return 'من $from';
   return to != null ? 'حتى $to' : 'دائمًا';
@@ -569,8 +569,8 @@ class _OpeningEditorState extends State<OpeningEditor> {
           spacing: 8,
           runSpacing: 8,
           children: [
-            SmallButton(icon: PhBold.calendar, label: _from == null ? 'من يوم…' : 'من ${_dayText(_from!)}', onTap: () => _day(end: false)),
-            SmallButton(icon: PhBold.calendar, label: _to == null ? 'إلى يوم…' : 'إلى ${_dayText(_to!)}', onTap: () => _day(end: true)),
+            SmallButton(icon: PhBold.calendar, label: _from == null ? 'من يوم…' : 'من ${openingDayText(_from!)}', onTap: () => _day(end: false)),
+            SmallButton(icon: PhBold.calendar, label: _to == null ? 'إلى يوم…' : 'إلى ${openingDayText(_to!)}', onTap: () => _day(end: true)),
             if (_from != null || _to != null)
               SmallButton(
                 icon: PhBold.x,
