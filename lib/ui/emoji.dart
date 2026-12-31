@@ -71,14 +71,29 @@ enum OwnEmoji {
 typedef EmojiRun = ({String text, bool emoji, OwnEmoji? own});
 
 // What an emoji can hold: a flag; a keycap; or a picture (one that is drawn in
-// colour by itself, or that a following character says so of) with its skin
-// tone, tags and joined parts, and the mark of one of Al-Malab's own.
+// colour by itself, or a symbol that a following character says so of) with its
+// skin tone, tags and joined parts, and the mark of one of Al-Malab's own.
+// The characters are written out: \p{Emoji_Presentation} and its like come from
+// a data file that isn't everywhere this runs, and without it are an error.
+const _coloured =
+    r'\u231A\u231B\u23E9-\u23EC\u23F0\u23F3\u25FD\u25FE\u2614\u2615\u2648-\u2653\u267F\u2693\u26A1\u26AA\u26AB\u26BD\u26BE\u26C4\u26C5\u26CE\u26D4'
+    r'\u26EA\u26F2\u26F3\u26F5\u26FA\u26FD\u2705\u270A\u270B\u2728\u274C\u274E\u2753-\u2755\u2757\u2795-\u2797\u27B0\u27BF\u2B1B\u2B1C\u2B50\u2B55'
+    r'\u{1F004}\u{1F0CF}\u{1F18E}\u{1F191}-\u{1F19A}\u{1F201}\u{1F21A}\u{1F22F}\u{1F232}-\u{1F236}\u{1F238}-\u{1F23A}\u{1F250}\u{1F251}'
+    r'\u{1F300}-\u{1F320}\u{1F32D}-\u{1F335}\u{1F337}-\u{1F37C}\u{1F37E}-\u{1F393}\u{1F3A0}-\u{1F3CA}\u{1F3CF}-\u{1F3D3}\u{1F3E0}-\u{1F3F0}'
+    r'\u{1F3F4}\u{1F3F8}-\u{1F43E}\u{1F440}\u{1F442}-\u{1F4FC}\u{1F4FF}-\u{1F53D}\u{1F54B}-\u{1F54E}\u{1F550}-\u{1F567}\u{1F57A}\u{1F595}\u{1F596}'
+    r'\u{1F5A4}\u{1F5FB}-\u{1F64F}\u{1F680}-\u{1F6C5}\u{1F6CC}\u{1F6D0}-\u{1F6D2}\u{1F6D5}-\u{1F6D8}\u{1F6DC}-\u{1F6DF}\u{1F6EB}\u{1F6EC}'
+    r'\u{1F6F4}-\u{1F6FC}\u{1F7E0}-\u{1F7EB}\u{1F7F0}\u{1F90C}-\u{1F93A}\u{1F93C}-\u{1F945}\u{1F947}-\u{1F9FF}\u{1FA70}-\u{1FAFF}';
+const _symbol =
+    r'\u00A9\u00AE\u203C\u2049\u2122\u2139\u2190-\u21FF\u2300-\u23FF\u2460-\u24FF\u25A0-\u27BF\u2900-\u297F\u2B00-\u2BFF\u3030\u303D\u3297\u3299'
+    r'\u{1F000}-\u{1F1E5}\u{1F200}-\u{1FAFF}\u{1FC00}-\u{1FFFD}';
+const _tone = r'\u{1F3FB}-\u{1F3FF}';
+const _own = r'\u{E01A0}-\u{E01EF}';
 final _emoji = RegExp(
-  r'\p{RI}{2}'
-  r'|[0-9#*]\uFE0F?\u20E3'
-  r'|(?!\p{RI})(?:\p{EPres}|\p{ExtPict}(?=\uFE0F|\p{EMod}|\u200D|[\u{E01A0}-\u{E01EF}]))'
-  r'(?:\uFE0F|\p{EMod})?(?:[\u{E0020}-\u{E007E}]+\u{E007F})?'
-  r'(?:\u200D\p{ExtPict}(?:\uFE0F|\p{EMod})?)*[\u{E01A0}-\u{E01EF}]?',
+  '[\\u{1F1E6}-\\u{1F1FF}]{2}'
+  '|[0-9#*]\\uFE0F?\\u20E3'
+  '|(?:[$_coloured]|[$_symbol](?=[\\uFE0F\\u200D$_tone$_own]))'
+  '[\\uFE0F$_tone]?(?:[\\u{E0020}-\\u{E007E}]+\\u{E007F})?'
+  '(?:\\u200D[$_symbol][\\uFE0F$_tone]?)*[$_own]?',
   unicode: true,
 );
 

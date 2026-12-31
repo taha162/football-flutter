@@ -57,6 +57,18 @@ void main() {
     });
   });
 
+  test('every character that is an emoji by itself is one here (a new Unicode may add some: write them into the pattern)', () {
+    RegExp all(String property) => RegExp('^\\p{$property}\$', unicode: true);
+    final known = all('Emoji_Presentation'), flag = all('Regional_Indicator');
+    final missed = [
+      for (final (from, to) in [(0x2000, 0x3300), (0x1F000, 0x20000)])
+        for (var c = from; c < to; c++)
+          if (String.fromCharCode(c) case final e when known.hasMatch(e) && !flag.hasMatch(e) && !splitEmoji('م$e').last.emoji) 'U+${c.toRadixString(16)}',
+    ];
+    expect(missed, isEmpty);
+    expect(known.hasMatch('😂'), isTrue, reason: 'the names are known where the tests run');
+  });
+
   test('a text is split at its emoji, each whole', () {
     List<String> emoji(String text) => [
       for (final r in splitEmoji(text))
