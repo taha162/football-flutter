@@ -52,6 +52,7 @@ jobs:
           xcrun simctl status_bar "$SIM" override --time 9:41 --batteryLevel 100 || true
           APP=build/ios/iphonesimulator/Runner.app
           xcrun simctl install "$SIM" "$APP"
+          xcrun simctl privacy "$SIM" grant microphone com.almalab.app
           for part in glass chat venue call snow; do
             rm -f "$OUT/done"; echo $part > "$OUT/part"
             xcrun simctl launch --terminate-running-process "$SIM" com.almalab.app

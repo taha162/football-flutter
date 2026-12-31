@@ -243,7 +243,7 @@ Future<void> chat(GoRouter router, WidgetController look) async {
   for (final mode in const ['light', 'dark']) {
     await ask('/ui/appearance/$mode');
     await wait(900);
-    await look.longPress(find.byType(MessageText).at(1));
+    await look.longPress(find.byWidgetPredicate((w) => w is MessageText && w.text.startsWith('Ok bro')));
     await _shot('menu-$mode');
     if (mode == 'light') {
       await look.tapAt(const Offset(200, 90));
@@ -333,8 +333,7 @@ Future<void> snow(GoRouter router, WidgetController look) async {
       active: true,
     ),
   ]);
-  await _shot('snow-1', 3000);
-  await _shot('snow-2', 5000);
+  await _shot('snow-1', 1500);
   await _shot('snow-3', 6000);
   final size = PlatformDispatcher.instance.views.first.physicalSize / PlatformDispatcher.instance.views.first.devicePixelRatio;
   await look.dragFrom(Offset(size.width * 0.3, size.height - 128), Offset(size.width * 0.35, 0));
