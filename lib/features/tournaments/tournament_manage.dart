@@ -17,6 +17,7 @@ import '../../ui/form.dart';
 import '../../ui/glass.dart';
 import '../../ui/icons.dart';
 import '../../ui/kit.dart';
+import '../../ui/layout.dart';
 import 'tournaments.dart';
 
 final _times = [for (var i = 0; i < 36; i++) '${(6 + i ~/ 2).toString().padLeft(2, '0')}:${i.isEven ? '00' : '30'}'];
@@ -163,74 +164,55 @@ class _TournamentFormState extends State<TournamentForm> {
             onChanged: (s) => setState(() => v.structure = s.first),
           ),
         gap,
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(child: _number(_capacity, st('tournamentForm.capacity'))),
-            const SizedBox(width: 10),
-            Expanded(child: _number(_minSize, st('tournamentForm.minTeamSize'))),
-          ],
-        ),
+        SideBySide(children: [_number(_capacity, st('tournamentForm.capacity')), _number(_minSize, st('tournamentForm.minTeamSize'))]),
         if (v.structure == 'groups_knockout') ...[
           gap,
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          SideBySide(
             children: [
-              Expanded(child: _number(_groups, st('tournamentForm.groups'), enabled: !locked)),
-              const SizedBox(width: 10),
-              Expanded(child: _number(_advance, st('tournamentForm.advance'), max: 1, enabled: !locked)),
+              _number(_groups, st('tournamentForm.groups'), enabled: !locked),
+              _number(_advance, st('tournamentForm.advance'), max: 1, enabled: !locked),
             ],
           ),
         ],
         gap,
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        SideBySide(
+          flex: const [13, 10],
+          gap: 8,
           children: [
-            Expanded(
-              flex: 13,
-              child: Select<String>(
-                label: st('tournamentForm.deadline'),
-                wheel: true,
-                options: dayOptions,
-                value: v.deadlineDay,
-                onChanged: (d) => setState(() => v.deadlineDay = d),
-              ),
+            Select<String>(
+              label: st('tournamentForm.deadline'),
+              wheel: true,
+              options: dayOptions,
+              value: v.deadlineDay,
+              onChanged: (d) => setState(() => v.deadlineDay = d),
             ),
-            const SizedBox(width: 8),
-            Expanded(
-              flex: 10,
-              child: Select<String>(
-                label: 'الساعة',
-                wheel: true,
-                options: [for (final t in _times) (t, clock(t))],
-                value: _times.contains(v.deadlineTime) ? v.deadlineTime : '23:00',
-                onChanged: (t) => setState(() => v.deadlineTime = t),
-              ),
+            Select<String>(
+              label: 'الساعة',
+              wheel: true,
+              options: [for (final t in _times) (t, clock(t))],
+              value: _times.contains(v.deadlineTime) ? v.deadlineTime : '23:00',
+              onChanged: (t) => setState(() => v.deadlineTime = t),
             ),
           ],
         ),
         gap,
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        SideBySide(
+          // Each holds a whole date.
+          min: 150,
           children: [
-            Expanded(
-              child: Select<String>(
-                label: st('tournamentForm.startsOn'),
-                wheel: true,
-                options: dayOptions,
-                value: v.startsOn,
-                onChanged: (d) => setState(() => v.startsOn = d),
-              ),
+            Select<String>(
+              label: st('tournamentForm.startsOn'),
+              wheel: true,
+              options: dayOptions,
+              value: v.startsOn,
+              onChanged: (d) => setState(() => v.startsOn = d),
             ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Select<String>(
-                label: st('tournamentForm.endsOn'),
-                wheel: true,
-                options: dayOptions,
-                value: v.endsOn,
-                onChanged: (d) => setState(() => v.endsOn = d),
-              ),
+            Select<String>(
+              label: st('tournamentForm.endsOn'),
+              wheel: true,
+              options: dayOptions,
+              value: v.endsOn,
+              onChanged: (d) => setState(() => v.endsOn = d),
             ),
           ],
         ),
@@ -246,14 +228,13 @@ class _TournamentFormState extends State<TournamentForm> {
         gap,
         T(st('tournamentForm.points'), weight: FontWeight.w600, size: 14),
         const SizedBox(height: 8),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        SideBySide(
+          min: 72,
+          gap: 8,
           children: [
-            Expanded(child: _number(_win, st('tournamentForm.win'), enabled: !locked)),
-            const SizedBox(width: 8),
-            Expanded(child: _number(_draw, st('tournamentForm.draw'), enabled: !locked)),
-            const SizedBox(width: 8),
-            Expanded(child: _number(_loss, st('tournamentForm.loss'), enabled: !locked)),
+            _number(_win, st('tournamentForm.win'), enabled: !locked),
+            _number(_draw, st('tournamentForm.draw'), enabled: !locked),
+            _number(_loss, st('tournamentForm.loss'), enabled: !locked),
           ],
         ),
         for (final k in ['description', 'eligibility', 'rules', 'prizes']) ...[

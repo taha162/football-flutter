@@ -17,6 +17,7 @@ import '../../ui/bits.dart';
 import '../../ui/form.dart';
 import '../../ui/icons.dart';
 import '../../ui/kit.dart';
+import '../../ui/layout.dart';
 
 SupabaseClient get _db => Supabase.instance.client;
 
@@ -573,28 +574,24 @@ class _MatchFormState extends ConsumerState<MatchForm> {
             value: v.day,
             onChanged: (d) => _set(() => v.day = d),
           ),
-          Row(
+          SideBySide(
+            min: 124,
             children: [
-              Expanded(
-                child: Select<String>(
-                  label: 'الساعة',
-                  wheel: true,
-                  options: [for (final t in _times) (t, clock(t))],
-                  value: v.time,
-                  onChanged: (t) => _set(() => v.time = t),
-                ),
+              Select<String>(
+                label: 'الساعة',
+                wheel: true,
+                options: [for (final t in _times) (t, clock(t))],
+                value: v.time,
+                onChanged: (t) => _set(() => v.time = t),
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Select<int>(
-                  label: st('matchForm.duration'),
-                  wheel: true,
-                  options: [
-                    for (final d in _durations) (d, st('matchForm.minutes', {'count': d})),
-                  ],
-                  value: v.duration,
-                  onChanged: (d) => _set(() => v.duration = d),
-                ),
+              Select<int>(
+                label: st('matchForm.duration'),
+                wheel: true,
+                options: [
+                  for (final d in _durations) (d, st('matchForm.minutes', {'count': d})),
+                ],
+                value: v.duration,
+                onChanged: (d) => _set(() => v.duration = d),
               ),
             ],
           ),
@@ -649,24 +646,19 @@ class _MatchFormState extends ConsumerState<MatchForm> {
         ]),
         const SizedBox(height: 14),
         _part('players', st('matchForm.players'), PhFill.usersThree, [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          SideBySide(
+            min: 124,
             children: [
-              Expanded(
-                child: Field(
-                  label: st('matchForm.totalPlayers'),
-                  required: true,
-                  controller: _total,
-                  keyboardType: TextInputType.number,
-                  formatters: digits,
-                  maxLength: 2,
-                  onChanged: (_) => setState(() {}),
-                ),
+              Field(
+                label: st('matchForm.totalPlayers'),
+                required: true,
+                controller: _total,
+                keyboardType: TextInputType.number,
+                formatters: digits,
+                maxLength: 2,
+                onChanged: (_) => setState(() {}),
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Field(label: st('matchForm.reservedSpots'), controller: _reserved, keyboardType: TextInputType.number, formatters: digits, maxLength: 2),
-              ),
+              Field(label: st('matchForm.reservedSpots'), controller: _reserved, keyboardType: TextInputType.number, formatters: digits, maxLength: 2),
             ],
           ),
           T('${st('matchForm.totalPlayersHint')} ${st('matchForm.reservedSpotsHint')}', muted: true, size: 12),

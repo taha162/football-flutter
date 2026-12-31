@@ -63,9 +63,9 @@ void main() {
 
   group('Baghdad time', () {
     test('time of day, with ص and م', () {
-      expect(formatTime('2026-12-04T06:05:00Z'), '9:05 ص');
-      expect(formatTime('2026-12-04T09:00:00Z'), '12:00 م');
-      expect(formatTime('2026-12-04T21:30:00Z'), '12:30 ص');
+      expect(formatTime('2026-12-04T06:05:00Z'), '9:05\u00A0ص');
+      expect(formatTime('2026-12-04T09:00:00Z'), '12:00\u00A0م');
+      expect(formatTime('2026-12-04T21:30:00Z'), '12:30\u00A0ص');
     });
 
     test('today, tomorrow, and named days', () {
@@ -81,8 +81,8 @@ void main() {
 
     test('prices', () {
       expect(formatPrice(0), 'مجاناً');
-      expect(formatPrice(25000), '25,000 د.ع');
-      expect(formatPrice(1500000, 'USD'), '1,500,000 USD');
+      expect(formatPrice(25000), '25,000\u00A0د.ع');
+      expect(formatPrice(1500000, 'USD'), '1,500,000\u00A0USD');
       expect(formatLabel('5v5'), '5 × 5');
     });
 

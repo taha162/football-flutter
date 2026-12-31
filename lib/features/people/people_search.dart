@@ -127,7 +127,7 @@ class _PeopleSearchScreenState extends ConsumerState<PeopleSearchScreen> {
           onChanged: _changed,
           onSubmitted: (_) => _run(),
           decoration: InputDecoration(
-            hintText: 'الاسم أو اسم المستخدم',
+            hint: const Hint('الاسم أو اسم المستخدم'),
             prefixIcon: Icon(PhBold.magnifyingGlass, color: c.faint, size: 20),
           ),
         ),
@@ -156,7 +156,7 @@ class _PeopleSearchScreenState extends ConsumerState<PeopleSearchScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              T(p.name, weight: FontWeight.w700, maxLines: 1),
+                              T(p.name, weight: FontWeight.w700, maxLines: 2),
                               T([if (p.username != null) '@${p.username}', if (p.city != null) p.city!].join(' · '), muted: true, size: 13, maxLines: 1),
                             ],
                           ),

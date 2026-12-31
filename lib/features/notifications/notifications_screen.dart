@@ -20,6 +20,7 @@ import '../../ui/bits.dart' show GlassBack;
 import '../../ui/glass.dart';
 import '../../ui/icons.dart';
 import '../../ui/kit.dart';
+import '../../ui/layout.dart';
 import '../../ui/soon.dart';
 
 SupabaseClient get _db => Supabase.instance.client;
@@ -182,17 +183,14 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
               sliver: SliverToBoxAdapter(
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Semantics(header: true, child: T(st('notificationsPage.title'), size: 30, weight: FontWeight.w700)),
-                    ),
-                    TextButton.icon(
-                      onPressed: () => context.push('/settings'),
-                      icon: Icon(PhRegular.gear, size: 18, color: c.accentText),
-                      label: T(st('notificationsPage.preferences'), color: c.accentText, weight: FontWeight.w600),
-                    ),
-                  ],
+                child: Ends(
+                  runGap: 0,
+                  start: Semantics(header: true, child: T(st('notificationsPage.title'), size: 30, weight: FontWeight.w700)),
+                  end: TextButton.icon(
+                    onPressed: () => context.push('/settings'),
+                    icon: Icon(PhRegular.gear, size: 18, color: c.accentText),
+                    label: T(st('notificationsPage.preferences'), color: c.accentText, weight: FontWeight.w600),
+                  ),
                 ),
               ),
             ),

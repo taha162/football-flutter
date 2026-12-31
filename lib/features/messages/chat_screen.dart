@@ -43,6 +43,7 @@ import '../../ui/motion_icons.dart';
 import '../../ui/report.dart';
 import '../../ui/toast.dart';
 import '../../ui/icons.dart';
+import '../../ui/form.dart';
 
 /// One conversation: its latest messages, live; text to send. Pictures show
 /// as signed thumbnails (tap to see them whole); voice, video, places and
@@ -78,6 +79,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with SingleTickerProvid
 
   /// A group's own photo.
   String? _photo;
+  String? _groupTitle;
 
   @override
   void initState() {
@@ -411,6 +413,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with SingleTickerProvid
         _group = r.group;
         _kind = r.kind;
         _photo = r.photo;
+        _groupTitle = r.title;
         _locked = r.locked;
       });
       _markSeen();
@@ -517,7 +520,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with SingleTickerProvid
       context,
       conversationId: widget.conversationId,
       kind: _kind,
-      title: widget.title ?? st('messages.untitled'),
+      title: _name,
       prefs: prefs,
       other: _peer == null ? null : (id: _peer!.id, name: _peer!.name),
       inChat: true,
@@ -736,6 +739,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with SingleTickerProvid
     if (!_focus.hasFocus && _panel.value > 0) _closeEmoji();
   }
 
+  /// Who it is with: the name it was opened by, or what the database says
+  /// (opened from a notification, which carries none).
+  String get _name {
+    for (final t in [widget.title, _peer?.name, _groupTitle]) {
+      if (t != null && t.trim().isNotEmpty) return t;
+    }
+    return _kind != 'direct' && hasText('messages.kind.$_kind') ? st('messages.kind.$_kind') : st('messages.untitled');
+  }
+
   String _senderName(ChatMessage m) => m.senderId == _me ? 'أنت' : (_names[m.senderId] ?? _peer?.name ?? widget.title ?? '');
 
   /// What a reply quotes: who wrote the answered message and its start.
@@ -761,7 +773,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with SingleTickerProvid
         // emoji in its place.
         resizeToAvoidBottomInset: false,
         appBar: _ChatHeader(
-          title: widget.title ?? st('messages.untitled'),
+          title: _name,
           // The name or the photo opens their page (a group: its information).
           onOpen: _peer != null
               ? () => context.push('/player/${_peer!.id}')
@@ -1221,8 +1233,7 @@ class ChatComposer extends StatelessWidget {
         textInputAction: TextInputAction.newline,
         keyboardType: TextInputType.multiline,
         decoration: InputDecoration(
-          hintText: st('messages.placeholder'),
-          hintStyle: style.copyWith(color: c.muted),
+          hint: Hint(st('messages.placeholder'), style: style, color: c.muted),
           counterText: '',
           isDense: true,
           filled: false,
@@ -1624,6 +1635,8 @@ class _ChatHeader extends StatelessWidget implements PreferredSizeWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final top = MediaQuery.paddingOf(context).top;
+    // On a folded phone the name gets the room the gaps would take.
+    final tight = MediaQuery.sizeOf(context).width < 340;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: c.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
       child: LiquidGlass(
@@ -1636,11 +1649,11 @@ class _ChatHeader extends StatelessWidget implements PreferredSizeWidget {
             border: Border(bottom: BorderSide(color: c.line)),
           ),
           child: Padding(
-            padding: EdgeInsetsDirectional.fromSTEB(12, top + 8, 12, 10),
+            padding: EdgeInsetsDirectional.fromSTEB(tight ? 8 : 12, top + 8, tight ? 8 : 12, 10),
             child: Row(
               children: [
                 GlassIconButton(icon: PhBold.caretRight, label: 'رجوع', size: GlassBack.size, onTap: () => Navigator.of(context).maybePop()),
-                const SizedBox(width: 10),
+                SizedBox(width: tight ? 6 : 10),
                 Expanded(
                   child: Tap(
                     onTap: onOpen,
@@ -1649,25 +1662,22 @@ class _ChatHeader extends StatelessWidget implements PreferredSizeWidget {
                       children: [
                         group && avatarUrl == null
                             ? Container(
-                                width: 40,
-                                height: 40,
+                                width: tight ? 34 : 40,
+                                height: tight ? 34 : 40,
                                 decoration: BoxDecoration(color: c.accent.withValues(alpha: 0.22), shape: BoxShape.circle),
                                 child: Icon(PhFill.usersThree, size: 20, color: c.accentText),
                               )
-                            : Avatar(name: title, url: avatarUrl, size: 40),
-                        const SizedBox(width: 10),
+                            : Avatar(name: title, url: avatarUrl, size: tight ? 34 : 40),
+                        SizedBox(width: tight ? 6 : 10),
                         Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [T(title, weight: FontWeight.w700, size: 17, maxLines: 1)],
-                          ),
+                          // A bar's title keeps close to its own size, as the phone's bars do.
+                          child: MediaQuery.withClampedTextScaling(maxScaleFactor: 1.15, child: T(title, weight: FontWeight.w700, size: 17, maxLines: 1)),
                         ),
                       ],
                     ),
                   ),
                 ),
-                for (final a in actions) ...[const SizedBox(width: 8), a],
+                for (final a in actions) ...[SizedBox(width: tight ? 6 : 8), a],
               ],
             ),
           ),

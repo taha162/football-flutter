@@ -689,7 +689,7 @@ class _VerifyWhatsappScreenState extends ConsumerState<VerifyWhatsappScreen> {
             children: [
               SizedBox(width: 16, height: 16, child: CircularProgressIndicator.adaptive(strokeWidth: 2)),
               SizedBox(width: 10),
-              T('ننتظر وصول الرمز', muted: true),
+              Flexible(child: T('ننتظر وصول الرمز', muted: true)),
             ],
           ),
         ),

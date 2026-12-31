@@ -23,6 +23,7 @@ import '../../ui/form.dart';
 import '../../ui/glass.dart' show confirmDialog, isApple;
 import '../../ui/icons.dart';
 import '../../ui/kit.dart';
+import '../../ui/layout.dart';
 import '../../ui/person.dart';
 import '../../ui/media_player.dart';
 
@@ -709,15 +710,14 @@ class _UsersState extends State<_Users> {
                   ],
                 ),
                 if (u.contact.isNotEmpty) Directionality(textDirection: TextDirection.ltr, child: T(u.contact, muted: true, size: 13)),
-                Row(
-                  children: [
-                    Expanded(child: T('${_a('joined')}: ${formatDateTime(u.createdAt)}', muted: true, size: 12)),
-                    if (u.id != widget.me)
-                      SmallButton(icon: PhBold.slidersHorizontal, label: _a('actions'), onTap: () => _menu(u))
-                    else
-                      T(_a('you'), muted: true, size: 12),
-                  ],
-                ),
+                if (u.id != widget.me)
+                  WithButtons(
+                    min: 120,
+                    buttons: [SmallButton(icon: PhBold.slidersHorizontal, label: _a('actions'), onTap: () => _menu(u))],
+                    child: T('${_a('joined')}: ${formatDateTime(u.createdAt)}', muted: true, size: 12),
+                  )
+                else
+                  Ends(start: T('${_a('joined')}: ${formatDateTime(u.createdAt)}', muted: true, size: 12), end: T(_a('you'), muted: true, size: 12)),
               ],
             ),
           ),

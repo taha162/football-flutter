@@ -8,6 +8,7 @@ import 'package:al_malab/data/venues.dart';
 import 'package:al_malab/features/match/match_screen.dart';
 import 'package:al_malab/features/venues/venue_screen.dart';
 import 'package:al_malab/ui/layout.dart';
+import 'package:al_malab/ui/score.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -25,10 +26,20 @@ void main() {
     await Supabase.initialize(url: 'http://localhost:1', publishableKey: 'test');
   });
 
-  /// On a small phone and an iPad, as iPhone and as Android, light and dark.
+  /// From a folded phone to an iPad on its side, as iPhone and as Android,
+  /// light and dark, with the usual text and the largest the app follows.
   Future<void> show(WidgetTester tester, Widget page, Override override) async {
     addTearDown(tester.view.reset);
-    for (final size in const [Size(360, 740), Size(1024, 1366)]) {
+    for (final (size, text) in const [
+      (Size(280, 653), 1.35),
+      (Size(320, 568), 1.0),
+      (Size(320, 568), 1.35),
+      (Size(360, 740), 1.0),
+      (Size(430, 932), 1.35),
+      (Size(844, 390), 1.0),
+      (Size(1024, 1366), 1.0),
+      (Size(1366, 1024), 1.35),
+    ]) {
       tester.view.physicalSize = size * 3;
       tester.view.devicePixelRatio = 3;
       for (final platform in const [TargetPlatform.iOS, TargetPlatform.android]) {
@@ -41,16 +52,20 @@ void main() {
                 locale: const Locale('ar'),
                 supportedLocales: const [Locale('ar')],
                 localizationsDelegates: GlobalMaterialLocalizations.delegates,
+                builder: (context, child) => MediaQuery(
+                  data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(text)),
+                  child: child!,
+                ),
                 home: Readable(child: page),
               ),
             ),
           );
           await tester.pump();
           await tester.pump(const Duration(seconds: 1));
-          expect(tester.takeException(), isNull, reason: '$size $platform ${palette.brightness}');
+          expect(tester.takeException(), isNull, reason: '$size $text $platform ${palette.brightness}');
           await tester.drag(find.byType(Scrollable).first, const Offset(0, -2500));
           await tester.pump(const Duration(seconds: 1));
-          expect(tester.takeException(), isNull, reason: '$size $platform ${palette.brightness} (scrolled)');
+          expect(tester.takeException(), isNull, reason: '$size $text $platform ${palette.brightness} (scrolled)');
         }
       }
     }
@@ -169,6 +184,15 @@ void main() {
       conversationId: 'conv',
     );
     await show(tester, const MatchScreen(id: 'm1'), matchPageProvider('m1').overrideWith((ref) async => page));
+    // Over: its result comes before everything else on the page.
+    tester.state<ScrollableState>(find.byType(Scrollable).first).position.jumpTo(0);
+    await tester.pump(const Duration(seconds: 1));
+    final board = find.byType(ScoreFigure, skipOffstage: false);
+    expect(board, findsNWidgets(2));
+    // The first team's goals (3) on the right, as its name is.
+    expect(tester.widget<ScoreFigure>(board.first).goals, 3);
+    expect(tester.getCenter(board.first).dx, greaterThan(tester.getCenter(board.last).dx));
+    expect(tester.getTopLeft(board.first).dy, lessThan(tester.getTopLeft(find.textContaining('نلعب بروح رياضية', skipOffstage: false)).dy));
   });
 
   testWidgets('the match page, as a stranger who can join: the bar stays at the bottom', (tester) async {

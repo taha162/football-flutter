@@ -16,6 +16,7 @@ import '../../ui/fading_header.dart';
 import '../../ui/glass.dart';
 import '../../ui/icons.dart';
 import '../../ui/kit.dart';
+import '../../ui/layout.dart';
 import '../../ui/match_card.dart';
 import '../../core/live.dart';
 
@@ -142,21 +143,15 @@ class _Page extends StatelessWidget {
         ),
       ),
       if ((lat != null && lng != null) || page.staff)
-        Row(
+        FilledRows(
           children: [
             if (lat != null && lng != null)
-              Expanded(
-                child: WideButton(
-                  icon: PhFill.mapPin,
-                  label: 'الموقع على الخريطة',
-                  onTap: () => openInMaps(context, lat, lng, name: v.name),
-                ),
+              WideButton(
+                icon: PhFill.mapPin,
+                label: 'الموقع على الخريطة',
+                onTap: () => openInMaps(context, lat, lng, name: v.name),
               ),
-            if (lat != null && lng != null && page.staff) const SizedBox(width: 10),
-            if (page.staff)
-              Expanded(
-                child: WideButton(icon: PhFill.gear, label: st('venuePage.manage'), onTap: () => context.push('/manage/venue/${v.id}')),
-              ),
+            if (page.staff) WideButton(icon: PhFill.gear, label: st('venuePage.manage'), onTap: () => context.push('/manage/venue/${v.id}')),
           ],
         ),
       if ((v.description ?? '').trim().isNotEmpty) T(v.description!.trim(), muted: true, size: 15),
@@ -256,7 +251,7 @@ class _Page extends StatelessWidget {
                         children: [
                           Icon(PhBold.check, size: 14, color: c.accentText),
                           const SizedBox(width: 6),
-                          T(st('venuePage.facility.$f'), size: 13, weight: FontWeight.w600),
+                          Flexible(child: T(st('venuePage.facility.$f'), size: 13, weight: FontWeight.w600)),
                         ],
                       ),
                     ),
@@ -291,16 +286,12 @@ class _Page extends StatelessWidget {
             Panel(
               gap: 4,
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Semantics(
-                        label: st('venuePage.stars', {'count': r.stars}),
-                        child: ExcludeSemantics(child: T('★' * r.stars.clamp(0, 5), color: const Color(0xFFF5B301))),
-                      ),
-                    ),
-                    T(formatDay(r.createdAt), size: 12, color: c.faint),
-                  ],
+                Ends(
+                  start: Semantics(
+                    label: st('venuePage.stars', {'count': r.stars}),
+                    child: ExcludeSemantics(child: T('★' * r.stars.clamp(0, 5), color: const Color(0xFFF5B301))),
+                  ),
+                  end: T(formatDay(r.createdAt), size: 12, color: c.faint),
                 ),
                 if ((r.comment ?? '').trim().isNotEmpty) T(r.comment!.trim()),
               ],
@@ -359,32 +350,32 @@ class _PhotosState extends State<_Photos> {
     final photos = v.photos;
     final width = MediaQuery.of(context).size.width;
     final dpr = MediaQuery.of(context).devicePixelRatio;
-    return SizedBox(
-      height: 330,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          if (photos.isEmpty)
-            Container(
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: night),
-              ),
-              child: Icon(PhFill.soccerBall, size: 64, color: c.accent.withValues(alpha: 0.6)),
-            )
-          else
-            PageView.builder(
-              itemCount: photos.length,
-              onPageChanged: (i) => setState(() => _index = i),
-              itemBuilder: (_, i) => CachedNetworkImage(
-                imageUrl: publicUrl('venue-images', photos[i])!,
-                fit: BoxFit.cover,
-                memCacheWidth: (width * dpr).round(),
-                placeholder: (_, _) => Container(color: c.surface3),
-                errorWidget: (_, _, _) => Container(color: c.surface3),
-              ),
-            ),
-          // Shade so the name reads over any photo.
-          IgnorePointer(
+    // Counts the bar with the back and share buttons.
+    final top = MediaQuery.paddingOf(context).top;
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: photos.isEmpty
+              ? const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: night),
+                  ),
+                )
+              : PageView.builder(
+                  itemCount: photos.length,
+                  onPageChanged: (i) => setState(() => _index = i),
+                  itemBuilder: (_, i) => CachedNetworkImage(
+                    imageUrl: publicUrl('venue-images', photos[i])!,
+                    fit: BoxFit.cover,
+                    memCacheWidth: (width * dpr).round(),
+                    placeholder: (_, _) => Container(color: c.surface3),
+                    errorWidget: (_, _, _) => Container(color: c.surface3),
+                  ),
+                ),
+        ),
+        // Shade so the name reads over any photo.
+        Positioned.fill(
+          child: IgnorePointer(
             child: DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
@@ -396,74 +387,79 @@ class _PhotosState extends State<_Photos> {
               ),
             ),
           ),
-          PositionedDirectional(
-            start: 20,
-            end: 20,
-            bottom: 40,
-            child: IgnorePointer(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // The seal follows the name's last word, even when the name wraps.
-                  Text.rich(
-                    TextSpan(
-                      text: v.name,
-                      children: [
-                        if (v.verification == 'verified')
-                          WidgetSpan(
-                            alignment: PlaceholderAlignment.middle,
-                            child: Padding(
-                              padding: const EdgeInsetsDirectional.only(start: 6),
-                              child: Icon(PhFill.sealCheck, size: 22, color: c.accent),
-                            ),
+        ),
+        // The name decides the height when it is long, or the text large: it
+        // never runs under the buttons at the top.
+        IgnorePointer(
+          child: Container(
+            width: double.infinity,
+            constraints: BoxConstraints(minHeight: heroHeight(context, 330)),
+            padding: EdgeInsets.fromLTRB(20, top + 8, 20, 40),
+            alignment: AlignmentDirectional.bottomStart,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (photos.isEmpty) ...[Icon(PhFill.soccerBall, size: 52, color: c.accent.withValues(alpha: 0.85)), const SizedBox(height: 10)],
+                // The seal follows the name's last word, even when the name wraps.
+                Text.rich(
+                  TextSpan(
+                    text: v.name,
+                    children: [
+                      if (v.verification == 'verified')
+                        WidgetSpan(
+                          alignment: PlaceholderAlignment.middle,
+                          child: Padding(
+                            padding: const EdgeInsetsDirectional.only(start: 6),
+                            child: Icon(PhFill.sealCheck, size: 22, color: c.accent),
                           ),
-                      ],
-                    ),
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontFamily: Fonts.text, fontSize: 28, fontWeight: FontWeight.w700, color: Colors.white, height: 1.4),
+                        ),
+                    ],
                   ),
-                  if (v.place.isNotEmpty) T(v.place, color: Colors.white.withValues(alpha: 0.8), maxLines: 2),
-                  if (v.minPrice != null) ...[
-                    const SizedBox(height: 10),
-                    // The price on the photo, in a drop of glass.
-                    LiquidGlass(
-                      radius: null,
-                      onDark: true,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                        child: T('${formatPrice(v.minPrice!, v.currency)} / ساعة', weight: FontWeight.w800, size: 14, color: c.accent),
-                      ),
+                  maxLines: 4,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontFamily: Fonts.text, fontSize: 28, fontWeight: FontWeight.w700, color: Colors.white, height: 1.4),
+                ),
+                if (v.place.isNotEmpty) T(v.place, color: Colors.white.withValues(alpha: 0.8), maxLines: 2),
+                if (v.minPrice != null) ...[
+                  const SizedBox(height: 10),
+                  // The price on the photo, in a drop of glass.
+                  LiquidGlass(
+                    radius: null,
+                    onDark: true,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                      child: T('${formatPrice(v.minPrice!, v.currency)} / ساعة', weight: FontWeight.w800, size: 14, color: c.accent),
                     ),
-                  ],
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+        if (photos.length > 1)
+          // At the top, level with the back button on the other side.
+          PositionedDirectional(
+            // Beside the share button.
+            end: GlassBack.width + 8,
+            top: top - kToolbarHeight + 14,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.45), borderRadius: BorderRadius.circular(999)),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(PhFill.images, size: 14, color: Colors.white),
+                  const SizedBox(width: 5),
+                  Directionality(
+                    textDirection: TextDirection.ltr,
+                    child: T('${_index + 1} / ${photos.length}', size: 12, weight: FontWeight.w700, color: Colors.white),
+                  ),
                 ],
               ),
             ),
           ),
-          if (photos.length > 1)
-            // At the top, level with the back button on the other side.
-            PositionedDirectional(
-              // Beside the share button.
-              end: GlassBack.width + 8,
-              top: MediaQuery.of(context).padding.top - kToolbarHeight + 14,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.45), borderRadius: BorderRadius.circular(999)),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(PhFill.images, size: 14, color: Colors.white),
-                    const SizedBox(width: 5),
-                    Directionality(
-                      textDirection: TextDirection.ltr,
-                      child: T('${_index + 1} / ${photos.length}', size: 12, weight: FontWeight.w700, color: Colors.white),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-        ],
-      ),
+      ],
     );
   }
 }
@@ -486,11 +482,9 @@ class _HoursRow extends StatelessWidget {
         border: first ? null : Border(top: BorderSide(color: c.line)),
         borderRadius: BorderRadius.vertical(top: Radius.circular(first ? 22 : 0), bottom: Radius.circular(last ? 22 : 0)),
       ),
-      child: Row(
-        children: [
-          Expanded(child: T(today ? '$name · ${st('venues.today')}' : name, weight: today ? FontWeight.w700 : FontWeight.w600)),
-          T('${clockTime(opens)} – ${clockTime(closes)}', muted: true),
-        ],
+      child: Ends(
+        start: T(today ? '$name · ${st('venues.today')}' : name, weight: today ? FontWeight.w700 : FontWeight.w600),
+        end: T('${clockTime(opens)} – ${clockTime(closes)}', muted: true),
       ),
     );
   }
@@ -510,35 +504,56 @@ class _BookBar extends StatelessWidget {
       top: false,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-        // A capsule around a capsule, the same distance all round: the bar's
-        // ends follow the button's.
-        child: LiquidGlass(
-          radius: null,
-          child: Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(20, 8, 8, 8),
-            child: Row(
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final price = v.minPrice == null ? null : st('venues.fromPrice', {'price': formatPrice(v.minPrice!, v.currency)});
+            final button = BookButton(label: st('venuePage.book'), onTap: () => context.push('/book/${v.id}'));
+            // The price beside the button, or above it where the two don't
+            // fit (a folded phone, large text).
+            final beside =
+                price == null ||
+                lineWidth(context, price, size: 20, weight: FontWeight.w700, family: Fonts.score) * 0.85 <= box.maxWidth - 40 - button.width(context);
+            final words = Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (v.minPrice != null)
-                        Text(
-                          st('venues.fromPrice', {'price': formatPrice(v.minPrice!, v.currency)}),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontFamily: Fonts.score, fontFeatures: Fonts.tabular, fontWeight: FontWeight.w700, fontSize: 20, color: c.ink),
-                        ),
-                      T(v.autoConfirm && !page.depositOn ? st('venuePage.autoConfirm') : st('venues.bookable'), muted: true, size: 12, maxLines: 1),
-                    ],
+                if (price != null)
+                  Whole(
+                    alignment: AlignmentDirectional.centerStart,
+                    Text(
+                      price,
+                      maxLines: 1,
+                      style: TextStyle(fontFamily: Fonts.score, fontFeatures: Fonts.tabular, fontWeight: FontWeight.w700, fontSize: 20, color: c.ink),
+                    ),
                   ),
-                ),
-                const SizedBox(width: 12),
-                BookButton(label: st('venuePage.book'), onTap: () => context.push('/book/${v.id}')),
+                T(v.autoConfirm && !page.depositOn ? st('venuePage.autoConfirm') : st('venues.bookable'), muted: true, size: 12, maxLines: 2),
               ],
-            ),
-          ),
+            );
+            // A capsule around a capsule, the same distance all round: the
+            // bar's ends follow the button's.
+            return LiquidGlass(
+              radius: beside ? null : 34,
+              child: Padding(
+                padding: beside ? const EdgeInsetsDirectional.fromSTEB(20, 8, 8, 8) : const EdgeInsets.all(8),
+                child: beside
+                    ? Row(
+                        children: [
+                          Expanded(child: words),
+                          const SizedBox(width: 12),
+                          button,
+                        ],
+                      )
+                    : Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Padding(padding: const EdgeInsets.fromLTRB(14, 6, 14, 8), child: words),
+                          button,
+                        ],
+                      ),
+              ),
+            );
+          },
         ),
       ),
     );
@@ -560,15 +575,20 @@ class BookButton extends StatelessWidget {
   final String label;
   final VoidCallback onTap;
 
+  static const _least = 112.0;
+  static double _most(BuildContext context) => (MediaQuery.sizeOf(context).width * 0.5).clamp(150.0, 320.0);
+
+  /// How wide it is beside something else.
+  double width(BuildContext context) => (lineWidth(context, label, size: 16, weight: FontWeight.w700) + 44).clamp(_least, _most(context));
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final screen = MediaQuery.sizeOf(context).width;
     return Tap(
       onTap: onTap,
       label: label,
       child: ConstrainedBox(
-        constraints: BoxConstraints(minHeight: 52, minWidth: 112, maxWidth: (screen * 0.5).clamp(150.0, 320.0)),
+        constraints: BoxConstraints(minHeight: 52, minWidth: _least, maxWidth: _most(context)),
         child: DecoratedBox(
           decoration: BoxDecoration(color: c.accent, borderRadius: BorderRadius.circular(999)),
           child: Padding(

@@ -8,6 +8,7 @@ import '../data/repository.dart';
 import 'glass.dart';
 import 'kit.dart';
 import 'icons.dart';
+import 'layout.dart';
 
 /// A venue: its cover, name, area, and the lowest court price.
 class VenueTile extends StatelessWidget {
@@ -35,7 +36,11 @@ class VenueTile extends StatelessWidget {
                     decoration: const BoxDecoration(
                       gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF1F6B3A), Color(0xFF06120B)]),
                     ),
-                    child: Icon(PhFill.soccerBall, size: 40, color: c.accent.withValues(alpha: 0.6)),
+                    // Above the middle, clear of a name on two lines.
+                    child: Align(
+                      alignment: const Alignment(0, -0.55),
+                      child: Icon(PhFill.soccerBall, size: 40, color: c.accent.withValues(alpha: 0.6)),
+                    ),
                   )
                 : CachedNetworkImage(
                     imageUrl: cover,
@@ -81,18 +86,23 @@ class VenueTile extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  T(venue.name, weight: FontWeight.w800, size: 17, color: Colors.white, maxLines: 1),
+                  T(venue.name, weight: FontWeight.w800, size: 17, color: Colors.white, maxLines: 2),
                   const SizedBox(height: 2),
-                  Row(
-                    children: [
-                      if (place.isNotEmpty) ...[
-                        const Icon(PhFill.mapPin, size: 13, color: Colors.white70),
-                        const SizedBox(width: 3),
-                        Expanded(child: T(place, size: 12, color: Colors.white70, maxLines: 1)),
-                      ] else
-                        const Spacer(),
-                      if (venue.minPrice != null) T('${formatPrice(venue.minPrice!)} / ساعة', size: 13, weight: FontWeight.w800, color: c.accent, maxLines: 1),
-                    ],
+                  Ends(
+                    runGap: 2,
+                    start: place.isEmpty
+                        ? const SizedBox.shrink()
+                        : Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(PhFill.mapPin, size: 13, color: Colors.white70),
+                              const SizedBox(width: 3),
+                              Flexible(child: T(place, size: 12, color: Colors.white70, maxLines: 1)),
+                            ],
+                          ),
+                    end: venue.minPrice == null
+                        ? const SizedBox.shrink()
+                        : Whole(T('${formatPrice(venue.minPrice!)} / ساعة', size: 13, weight: FontWeight.w800, color: c.accent, maxLines: 1)),
                   ),
                 ],
               ),

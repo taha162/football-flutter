@@ -276,6 +276,40 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets('on the page: four at first, those left to rate before the rest, and the rest on a tap', (tester) async {
+    final page = _page(_row(), [_player('me'), for (final p in 'abcdef'.split('')) _player(p)], rated: {'v1', 'a'});
+    final rating = ratingOf(page, me: 'me', now: _now)!;
+    expect(rating.subjects, hasLength(8));
+    await _show(
+      tester,
+      SingleChildScrollView(child: RateMatch(rating: rating, first: 4)),
+      size: const Size(390, 844),
+    );
+    List<String> names() => [
+      for (final s in rating.subjects)
+        if (find.text(s.name).evaluate().isNotEmpty) s.name,
+    ]..sort((a, b) => tester.getTopLeft(find.text(a)).dy.compareTo(tester.getTopLeft(find.text(b)).dy));
+    expect(names(), ['سلام المنظم', 'لاعب b', 'لاعب c', 'لاعب d']);
+    await tester.tap(find.text(st('review.showRest', {'count': 4})));
+    await tester.pumpAndSettle();
+    expect(names(), ['سلام المنظم', 'لاعب b', 'لاعب c', 'لاعب d', 'لاعب e', 'لاعب f', 'ملعب النخيل', 'لاعب a']);
+    expect(find.text(st('review.rated')), findsNWidgets(2));
+    expect(find.text(st('review.showRest', {'count': 4})), findsNothing);
+
+    // One more than four: shown at once, a button would take its place.
+    final five = ratingOf(_page(_row(), [_player('me'), for (final p in 'abc'.split('')) _player(p)]), me: 'me', now: _now)!;
+    expect(five.subjects, hasLength(5));
+    await _show(
+      tester,
+      SingleChildScrollView(
+        child: RateMatch(key: UniqueKey(), rating: five, first: 4),
+      ),
+      size: const Size(390, 844),
+    );
+    expect(find.text('لاعب c'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a name opens its page', (tester) async {
     final rating = ratingOf(_page(_row(), [_player('me'), _player('b')]), me: 'me', now: _now)!;
     await _show(tester, SingleChildScrollView(child: RateMatch(rating: rating)));

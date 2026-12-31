@@ -95,7 +95,7 @@ final _screens = <(String, Widget Function())>[
   ('profile', () => const ProfileScreen()),
 ];
 
-Widget _app(Widget page, {required TargetPlatform platform, required bool dark, required double keyboard}) => ProviderScope(
+Widget _app(Widget page, {required TargetPlatform platform, required bool dark, required double keyboard, required double text}) => ProviderScope(
   child: MaterialApp(
     theme: buildTheme(dark ? Palette.darkPalette : Palette.light).copyWith(platform: platform),
     locale: const Locale('ar'),
@@ -105,6 +105,7 @@ Widget _app(Widget page, {required TargetPlatform platform, required bool dark, 
       data: MediaQuery.of(context).copyWith(
         viewInsets: EdgeInsets.only(bottom: keyboard),
         padding: const EdgeInsets.only(top: 20, bottom: 20),
+        textScaler: TextScaler.linear(text),
       ),
       child: DefaultTextStyle.merge(
         style: const TextStyle(fontFamily: Fonts.text),
@@ -122,21 +123,27 @@ void main() {
     await Supabase.initialize(url: 'http://localhost:1', publishableKey: 'test');
   });
 
-  testWidgets('every screen opens without a layout error: a small phone and a large iPad, both systems, light and dark, keyboard up or down', (tester) async {
-    addTearDown(tester.view.reset);
-    final combos = [
-      (const Size(320, 568), TargetPlatform.iOS, false, 0.0),
-      (const Size(320, 568), TargetPlatform.android, true, 260.0),
-      (const Size(1366, 1024), TargetPlatform.iOS, true, 0.0),
-      (const Size(390, 844), TargetPlatform.iOS, false, 336.0),
-    ];
-    final problems = <String>[];
-    for (final (size, platform, dark, keyboard) in combos) {
+  // The narrowest phones (a folded one is 280 across), the usual ones, one on
+  // its side and a large tablet; both systems, light and dark; the keyboard up
+  // or down; and the largest text the app follows (app.dart).
+  for (final (name, size, platform, dark, keyboard, text) in const [
+    ('a small iPhone', Size(320, 568), TargetPlatform.iOS, false, 0.0, 1.0),
+    ('a small iPhone with large text', Size(320, 568), TargetPlatform.iOS, true, 0.0, 1.35),
+    ('a small Android with its keyboard up', Size(320, 568), TargetPlatform.android, true, 260.0, 1.0),
+    ('a folded phone with large text', Size(280, 653), TargetPlatform.android, false, 0.0, 1.35),
+    ('an iPhone with its keyboard up', Size(390, 844), TargetPlatform.iOS, false, 336.0, 1.0),
+    ('a phone on its side', Size(844, 390), TargetPlatform.iOS, false, 0.0, 1.0),
+    ('a phone on its side, writing', Size(740, 360), TargetPlatform.android, true, 200.0, 1.35),
+    ('a large iPad', Size(1366, 1024), TargetPlatform.iOS, true, 0.0, 1.0),
+  ]) {
+    testWidgets('every screen opens without a layout error on $name', (tester) async {
+      addTearDown(tester.view.reset);
+      final problems = <String>[];
       tester.view.physicalSize = size * 2;
       tester.view.devicePixelRatio = 2;
-      for (final (name, make) in _screens) {
+      for (final (screen, make) in _screens) {
         await tester.pumpWidget(const SizedBox());
-        await tester.pumpWidget(_app(make(), platform: platform, dark: dark, keyboard: keyboard));
+        await tester.pumpWidget(_app(make(), platform: platform, dark: dark, keyboard: keyboard, text: text));
         await tester.pump(const Duration(milliseconds: 500));
         final scrollables = find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down);
         if (scrollables.evaluate().isNotEmpty) {
@@ -144,12 +151,12 @@ void main() {
           await tester.pump(const Duration(milliseconds: 500));
         }
         final error = tester.takeException();
-        if (error != null) problems.add('$name $size $platform dark=$dark keyboard=$keyboard: $error');
+        if (error != null) problems.add('$screen: $error');
       }
-    }
-    await tester.pumpWidget(const SizedBox());
-    // Supabase's live connection closes itself 50 seconds after its last channel.
-    await tester.pump(const Duration(seconds: 60));
-    expect(problems, isEmpty, reason: problems.join('\n'));
-  });
+      await tester.pumpWidget(const SizedBox());
+      // Supabase's live connection closes itself 50 seconds after its last channel.
+      await tester.pump(const Duration(seconds: 60));
+      expect(problems, isEmpty, reason: problems.join('\n'));
+    });
+  }
 }

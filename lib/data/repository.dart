@@ -271,8 +271,11 @@ Future<List<ChatMessage>> _signFiles(List<ChatMessage> list) async {
 
 /// The latest page of a conversation (newest first), without what the
 /// member cleared for themselves.
-Future<({List<ChatMessage> messages, bool group, bool locked, String kind, String? photo})> loadConversation(String conversationId, String userId) async {
-  final conv = await _db.from('conversations').select('kind, is_locked, photo_path').eq('id', conversationId).maybeSingle();
+Future<({List<ChatMessage> messages, bool group, bool locked, String kind, String? title, String? photo})> loadConversation(
+  String conversationId,
+  String userId,
+) async {
+  final conv = await _db.from('conversations').select('kind, is_locked, title, photo_path').eq('id', conversationId).maybeSingle();
   final pref = await _db.from('conversation_prefs').select('cleared_at').eq('conversation_id', conversationId).eq('user_id', userId).maybeSingle();
   final cleared = pref?['cleared_at'] as String?;
   Future<dynamic> page(String columns) {
@@ -295,6 +298,7 @@ Future<({List<ChatMessage> messages, bool group, bool locked, String kind, Strin
     group: conv?['kind'] != 'direct',
     locked: conv?['is_locked'] == true,
     kind: conv?['kind'] as String? ?? '',
+    title: conv?['title'] as String?,
     photo: conv?['photo_path'] as String?,
   );
 }

@@ -9,6 +9,7 @@ import '../data/repository.dart';
 import 'bits.dart';
 import 'icons.dart';
 import 'kit.dart';
+import 'layout.dart';
 
 const night = [Color(0xFF06120B), Color(0xFF0B2415), Color(0xFF0F3A1F)];
 
@@ -16,7 +17,7 @@ const night = [Color(0xFF06120B), Color(0xFF0B2415), Color(0xFF0F3A1F)];
 ({String text, Color color, int taken}) matchState(MatchCard m, Palette c) {
   final taken = m.confirmedCount.clamp(0, m.seats);
   final left = m.openSpots;
-  final status = m.over() ? 'completed' : m.status;
+  final status = m.phase();
   final open = status == 'open' && left > 0;
   if (!open) return (text: hasText('matchStatus.$status') ? st('matchStatus.$status') : status, color: c.muted, taken: taken);
   if (left <= 2) return (text: 'آخر ${left == 1 ? 'مكان' : 'مكانين'}!', color: c.warning, taken: taken);
@@ -214,12 +215,13 @@ class MatchTicketCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        children: [
-                          Expanded(child: T(match.title, size: 16, weight: FontWeight.w700, maxLines: 1)),
-                          if (tag != null) ...[const SizedBox(width: 6), tag!],
-                        ],
-                      ),
+                      if (tag == null)
+                        T(match.title, size: 16, weight: FontWeight.w700, maxLines: 2)
+                      else
+                        Ends(
+                          start: T(match.title, size: 16, weight: FontWeight.w700, maxLines: 2),
+                          end: tag!,
+                        ),
                       if (match.place.isNotEmpty)
                         Padding(
                           padding: const EdgeInsets.only(top: 4),
@@ -234,15 +236,18 @@ class MatchTicketCard extends StatelessWidget {
                       const SizedBox(height: 8),
                       FillBar(taken: s.taken, seats: match.seats, color: s.color),
                       const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          Faces(faces: faces, size: 24, ring: c.surface, matchId: match.id, count: match.confirmedCount),
-                          if (faces.isNotEmpty) const SizedBox(width: 8),
-                          Expanded(
-                            child: T(s.text, size: 13, weight: FontWeight.w700, color: s.color, maxLines: 1),
-                          ),
-                          T(match.pricePerPlayer > 0 ? formatPrice(match.pricePerPlayer, match.currency) : 'مجانية', size: 13, weight: FontWeight.w700),
-                        ],
+                      // On a narrow phone the places left, then the price, go under the faces.
+                      Ends(
+                        start: Wrap(
+                          spacing: 8,
+                          runSpacing: 6,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            if (faces.isNotEmpty) Faces(faces: faces, size: 24, ring: c.surface, matchId: match.id, count: match.confirmedCount),
+                            T(s.text, size: 13, weight: FontWeight.w700, color: s.color, maxLines: 1),
+                          ],
+                        ),
+                        end: T(match.pricePerPlayer > 0 ? formatPrice(match.pricePerPlayer, match.currency) : 'مجانية', size: 13, weight: FontWeight.w700),
                       ),
                     ],
                   ),
@@ -341,7 +346,7 @@ class MatchTicketSmall extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  T(match.title, size: 16, weight: FontWeight.w700, maxLines: 1),
+                  T(match.title, size: 16, weight: FontWeight.w700, maxLines: 2),
                   if (match.place.isNotEmpty) T(match.place, muted: true, size: 13, maxLines: 1),
                   const SizedBox(height: 8),
                   FillBar(taken: s.taken, seats: match.seats, color: s.color),

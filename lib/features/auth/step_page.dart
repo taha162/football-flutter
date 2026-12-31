@@ -55,74 +55,80 @@ class StepPage extends StatelessWidget {
         body: GestureDetector(
           behavior: HitTestBehavior.translucent,
           onTap: () => FocusScope.of(context).unfocus(),
-          child: Column(
-            children: [
-              SizedBox(height: pad.top + 6),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Row(
-                  children: [
-                    _RoundButton(icon: PhBold.caretRight, label: 'رجوع', onTap: onBack ?? () => context.canPop() ? context.pop() : context.go('/welcome')),
-                    const SizedBox(width: 12),
-                    const Expanded(child: T('إنشاء حساب', size: 17, weight: FontWeight.w700, maxLines: 1)),
-                    const SizedBox(width: 8),
-                    T('الخطوة ${step + 1} من $total', size: 13, muted: true, weight: FontWeight.w600, maxLines: 1),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 14),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: StepBars(total: total, at: step),
-              ),
-              Expanded(
-                child: SingleChildScrollView(
-                  keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                  padding: const EdgeInsets.fromLTRB(22, 8, 22, 24),
-                  child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 460),
-                    switchInCurve: Curves.easeOutCubic,
-                    switchOutCurve: Curves.easeInCubic,
-                    transitionBuilder: (child, a) {
-                      final incoming = child.key == ValueKey(step);
-                      final dx = (forward == incoming ? -1 : 1) * .18;
-                      return FadeTransition(
-                        opacity: a,
-                        child: SlideTransition(
-                          position: Tween(begin: Offset(dx, 0), end: Offset.zero).animate(a),
-                          child: child,
-                        ),
-                      );
-                    },
-                    layoutBuilder: (current, previous) => Stack(alignment: Alignment.topCenter, children: [...previous, ?current]),
-                    child: Column(
-                      key: ValueKey(step),
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
+          child: LayoutBuilder(
+            builder: (context, box) => Column(
+              children: [
+                // A phone on its side with its keyboard up has room for the
+                // field and the button alone.
+                if (box.maxHeight >= 260) ...[
+                  SizedBox(height: pad.top + 6),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Row(
                       children: [
-                        FloatingArt(asset: art, height: 190),
-                        const SizedBox(height: 10),
-                        T(title, size: 27, weight: FontWeight.w800),
-                        const SizedBox(height: 6),
-                        T(subtitle, muted: true, size: 15),
-                        const SizedBox(height: 22),
-                        ...children,
+                        _RoundButton(icon: PhBold.caretRight, label: 'رجوع', onTap: onBack ?? () => context.canPop() ? context.pop() : context.go('/welcome')),
+                        const SizedBox(width: 12),
+                        const Expanded(child: T('إنشاء حساب', size: 17, weight: FontWeight.w700, maxLines: 1)),
+                        const SizedBox(width: 8),
+                        Flexible(child: T('الخطوة ${step + 1} من $total', size: 13, muted: true, weight: FontWeight.w600, maxLines: 1)),
                       ],
                     ),
                   ),
+                  const SizedBox(height: 14),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: StepBars(total: total, at: step),
+                  ),
+                ],
+                Expanded(
+                  child: SingleChildScrollView(
+                    keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                    padding: const EdgeInsets.fromLTRB(22, 8, 22, 24),
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 460),
+                      switchInCurve: Curves.easeOutCubic,
+                      switchOutCurve: Curves.easeInCubic,
+                      transitionBuilder: (child, a) {
+                        final incoming = child.key == ValueKey(step);
+                        final dx = (forward == incoming ? -1 : 1) * .18;
+                        return FadeTransition(
+                          opacity: a,
+                          child: SlideTransition(
+                            position: Tween(begin: Offset(dx, 0), end: Offset.zero).animate(a),
+                            child: child,
+                          ),
+                        );
+                      },
+                      layoutBuilder: (current, previous) => Stack(alignment: Alignment.topCenter, children: [...previous, ?current]),
+                      child: Column(
+                        key: ValueKey(step),
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          FloatingArt(asset: art, height: math.min(190, MediaQuery.sizeOf(context).height * 0.3)),
+                          const SizedBox(height: 10),
+                          T(title, size: 27, weight: FontWeight.w800),
+                          const SizedBox(height: 6),
+                          T(subtitle, muted: true, size: 15),
+                          const SizedBox(height: 22),
+                          ...children,
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
-              ),
-              Padding(
-                padding: EdgeInsets.fromLTRB(20, 8, 20, math.max(pad.bottom, MediaQuery.viewInsetsOf(context).bottom > 0 ? 12 : 0) + 14),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    InkButton(label: action, onTap: onAction, busy: busy),
-                    ?footer,
-                  ],
+                Padding(
+                  padding: EdgeInsets.fromLTRB(20, 8, 20, math.max(pad.bottom, MediaQuery.viewInsetsOf(context).bottom > 0 ? 12 : 0) + 14),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      InkButton(label: action, onTap: onAction, busy: busy),
+                      if (box.maxHeight >= 260) ?footer,
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

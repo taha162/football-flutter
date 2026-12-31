@@ -21,6 +21,7 @@ import '../../ui/glass_tab_bar.dart';
 import '../../ui/kit.dart';
 import '../../ui/icons.dart';
 import '../../ui/person.dart';
+import '../../ui/form.dart';
 
 /// What the last message was, in a line.
 String conversationPreview(Conversation r) {
@@ -175,7 +176,7 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
                     TextField(
                       onChanged: (v) => setState(() => _query = v),
                       decoration: InputDecoration(
-                        hintText: 'ابحث في المحادثات',
+                        hint: const Hint('ابحث في المحادثات'),
                         prefixIcon: Icon(PhRegular.magnifyingGlass, color: c.muted),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(999),

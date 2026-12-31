@@ -14,6 +14,15 @@ const matchCardSelect =
 bool isOver(String status, String endsAt, [DateTime? now]) =>
     status == 'completed' || (const {'open', 'full', 'confirmed', 'in_progress'}.contains(status) && !DateTime.parse(endsAt).isAfter(now ?? DateTime.now()));
 
+/// Where a match stands by the clock too: its organizer rarely marks it as
+/// started or ended.
+String matchPhase(String status, String startsAt, String endsAt, [DateTime? now]) {
+  final at = now ?? DateTime.now();
+  if (isOver(status, endsAt, at)) return 'completed';
+  if (const {'open', 'full', 'confirmed'}.contains(status) && !DateTime.parse(startsAt).isAfter(at)) return 'in_progress';
+  return status;
+}
+
 class MatchCard {
   const MatchCard({
     required this.id,
@@ -55,6 +64,7 @@ class MatchCard {
   final String? area, city, venueName;
 
   bool over([DateTime? now]) => isOver(status, endsAt, now);
+  String phase([DateTime? now]) => matchPhase(status, startsAt, endsAt, now);
   int get openSpots => (totalPlayers - reservedSpots - confirmedCount).clamp(0, 1 << 30);
   int get seats => (totalPlayers - reservedSpots).clamp(0, 1 << 30);
   String get place => [venueName, area ?? city].whereType<String>().where((s) => s.isNotEmpty).join('، ');

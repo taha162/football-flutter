@@ -11,11 +11,15 @@ DateTime _baghdad(DateTime t) => t.toUtc().add(_offset);
 /// Dart's weekday is 1 (Monday) … 7 (Sunday); the list starts on Sunday.
 String _dayName(DateTime d) => _days[d.weekday % 7];
 
+/// Keeps a figure and what it counts on the same line (a price and its
+/// currency, an hour and its half of the day).
+const _with = '\u00A0';
+
 String formatTime(String iso) {
   final d = _baghdad(DateTime.parse(iso));
   final h = d.hour;
   final m = d.minute.toString().padLeft(2, '0');
-  return '${h % 12 == 0 ? 12 : h % 12}:$m ${h < 12 ? 'ص' : 'م'}';
+  return '${h % 12 == 0 ? 12 : h % 12}:$m$_with${h < 12 ? 'ص' : 'م'}';
 }
 
 String formatDay(String iso, {DateTime? now}) {
@@ -45,7 +49,7 @@ final _thousands = RegExp(r'\B(?=(\d{3})+(?!\d))');
 String formatPrice(num amount, [String currency = 'IQD']) {
   if (amount == 0) return 'مجاناً';
   final n = amount.round().toString().replaceAll(_thousands, ',');
-  return currency == 'IQD' ? '$n د.ع' : '$n $currency';
+  return [n, currency == 'IQD' ? 'د.ع' : currency].join(_with);
 }
 
 /// "5v5" → "5 × 5".
@@ -72,7 +76,7 @@ String clock(String hhmm) {
   final parts = hhmm.split(':');
   final h = int.tryParse(parts.first) ?? 0;
   final m = parts.length > 1 ? parts[1].padLeft(2, '0') : '00';
-  return '${h % 12 == 0 ? 12 : h % 12}:$m ${h < 12 ? 'ص' : 'م'}';
+  return '${h % 12 == 0 ? 12 : h % 12}:$m$_with${h < 12 ? 'ص' : 'م'}';
 }
 
 /// A moment as the day and the time in Baghdad: ("2026-12-05", "20:30").

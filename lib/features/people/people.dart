@@ -18,6 +18,7 @@ import '../../ui/glass.dart';
 import '../../ui/media_player.dart';
 import '../../ui/icons.dart';
 import '../../ui/kit.dart';
+import '../../ui/layout.dart';
 import '../../ui/report.dart';
 
 SupabaseClient get _db => Supabase.instance.client;
@@ -157,22 +158,25 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> with LiveScreen<F
     await _load();
   }
 
-  Widget _row(FriendRow p, List<Widget> actions) => Tap(
-    depth: 0.99,
-    onTap: () => context.push('/player/${p.id}'),
-    label: p.name,
-    child: Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(
-        children: [
-          Avatar(name: p.name, url: publicUrl('avatars', p.avatar), size: 46),
-          const SizedBox(width: 12),
-          Expanded(child: T(p.name, weight: FontWeight.w600, maxLines: 1)),
-          ...actions,
-        ],
+  Widget _row(FriendRow p, {Widget? end, List<SmallButton> buttons = const []}) {
+    final who = Row(
+      children: [
+        Avatar(name: p.name, url: publicUrl('avatars', p.avatar), size: 46),
+        const SizedBox(width: 12),
+        Expanded(child: T(p.name, weight: FontWeight.w600, maxLines: 2)),
+        ?end,
+      ],
+    );
+    return Tap(
+      depth: 0.99,
+      onTap: () => context.push('/player/${p.id}'),
+      label: p.name,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: buttons.isEmpty ? who : WithButtons(min: 150, buttons: buttons, child: who),
       ),
-    ),
-  );
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -194,7 +198,7 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> with LiveScreen<F
           textInputAction: TextInputAction.search,
           onSubmitted: (_) => _search(),
           decoration: InputDecoration(
-            hintText: 'اسم مستخدم صديقك',
+            hint: const Hint('اسم مستخدم صديقك'),
             prefixIcon: Padding(
               padding: const EdgeInsets.all(14),
               child: T('@', color: c.faint, size: 17),
@@ -210,14 +214,20 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> with LiveScreen<F
         if (found != null)
           Panel(
             children: [
-              _row(found, [
-                if (found.relation == 'none')
-                  SmallButton(icon: PhBold.userPlus, label: 'إضافة صديق', tone: ButtonTone.accent, onTap: () => _act('add', found, 'تم إرسال الطلب.')),
-                if (found.relation == 'incoming')
-                  SmallButton(icon: PhBold.check, label: 'قبول', tone: ButtonTone.accent, onTap: () => _act('accept', found, 'أصبحتما صديقين.')),
-                if (found.relation == 'requested') const T('تم إرسال الطلب', muted: true),
-                if (found.relation == 'friend') T('صديقك', color: c.accentText),
-              ]),
+              _row(
+                found,
+                end: switch (found.relation) {
+                  'requested' => const T('تم إرسال الطلب', muted: true),
+                  'friend' => T('صديقك', color: c.accentText),
+                  _ => null,
+                },
+                buttons: [
+                  if (found.relation == 'none')
+                    SmallButton(icon: PhBold.userPlus, label: 'إضافة صديق', tone: ButtonTone.accent, onTap: () => _act('add', found, 'تم إرسال الطلب.')),
+                  if (found.relation == 'incoming')
+                    SmallButton(icon: PhBold.check, label: 'قبول', tone: ButtonTone.accent, onTap: () => _act('accept', found, 'أصبحتما صديقين.')),
+                ],
+              ),
             ],
           ),
         if (_message != null) Notice(_message!.text, tone: _message!.tone),
@@ -232,11 +242,13 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> with LiveScreen<F
                   gap: 0,
                   children: [
                     for (final p in incoming)
-                      _row(p, [
-                        SmallButton(icon: PhBold.check, label: 'قبول', tone: ButtonTone.accent, onTap: () => _act('accept', p, 'أصبحتما صديقين.')),
-                        const SizedBox(width: 6),
-                        SmallButton(icon: PhBold.x, label: 'رفض', onTap: () => _act('decline', p, 'رُفض الطلب.')),
-                      ]),
+                      _row(
+                        p,
+                        buttons: [
+                          SmallButton(icon: PhBold.check, label: 'قبول', tone: ButtonTone.accent, onTap: () => _act('accept', p, 'أصبحتما صديقين.')),
+                          SmallButton(icon: PhBold.x, label: 'رفض', onTap: () => _act('decline', p, 'رُفض الطلب.')),
+                        ],
+                      ),
                   ],
                 ),
               ],
@@ -249,9 +261,7 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> with LiveScreen<F
               else
                 Panel(
                   gap: 0,
-                  children: [
-                    for (final p in friends) _row(p, [Icon(PhRegular.caretLeft, size: 18, color: c.faint)]),
-                  ],
+                  children: [for (final p in friends) _row(p, end: Icon(PhRegular.caretLeft, size: 18, color: c.faint))],
                 ),
             ],
           ),
@@ -262,7 +272,11 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> with LiveScreen<F
                 Panel(
                   gap: 0,
                   children: [
-                    for (final p in sent) _row(p, [SmallButton(icon: PhBold.x, label: 'إلغاء', onTap: () => _act('cancel', p, 'أُلغي الطلب.'))]),
+                    for (final p in sent)
+                      _row(
+                        p,
+                        buttons: [SmallButton(icon: PhBold.x, label: 'إلغاء', onTap: () => _act('cancel', p, 'أُلغي الطلب.'))],
+                      ),
                   ],
                 ),
               ],
@@ -521,27 +535,17 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                   if (self)
                     WideButton(icon: PhFill.userCircleGear, label: st('player.editProfile'), onTap: () => context.push('/onboarding'))
                   else if (_relation != 'blocked')
-                    Row(
+                    FilledRows(
                       children: [
-                        if (friend != null) ...[
-                          Expanded(
-                            child: _Action(icon: friend.icon, label: friend.label, primary: friend.primary, busy: _busy, onTap: friend.onTap),
-                          ),
-                          const SizedBox(width: 10),
-                        ],
-                        Expanded(
-                          child: _Action(icon: PhBold.chatCircle, label: st('player.message'), busy: _busy, onTap: () => _openChat(name)),
-                        ),
-                        const SizedBox(width: 10),
+                        if (friend != null) _Action(icon: friend.icon, label: friend.label, primary: friend.primary, busy: _busy, onTap: friend.onTap),
+                        _Action(icon: PhBold.chatCircle, label: st('player.message'), busy: _busy, onTap: () => _openChat(name)),
                         // A voice call (their direct conversation is opened first).
-                        Expanded(
-                          child: _Action(
-                            icon: PhFill.phone,
-                            label: st('calls.call'),
-                            onTap: () => ref
-                                .read(callProvider)
-                                .start(null, CallPeer(id: widget.id, name: name, avatarUrl: publicUrl('avatars', p['avatar_path'] as String?))),
-                          ),
+                        _Action(
+                          icon: PhFill.phone,
+                          label: st('calls.call'),
+                          onTap: () => ref
+                              .read(callProvider)
+                              .start(null, CallPeer(id: widget.id, name: name, avatarUrl: publicUrl('avatars', p['avatar_path'] as String?))),
                         ),
                       ],
                     ),
@@ -651,7 +655,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                                     children: [
                                       Icon(PhRegular.soccerBall, size: 18, color: c.muted),
                                       const SizedBox(width: 10),
-                                      Expanded(child: T(h.title, maxLines: 1)),
+                                      Expanded(child: T(h.title, maxLines: 2)),
                                       T(formatDay(h.startsAt), muted: true, size: 12),
                                     ],
                                   ),
@@ -725,7 +729,7 @@ class _Action extends StatelessWidget {
             Icon(icon, size: 19, color: ink),
             const SizedBox(width: 8),
             Flexible(
-              child: T(label, weight: FontWeight.w700, color: ink, maxLines: 1),
+              child: Whole(T(label, weight: FontWeight.w700, color: ink, maxLines: 1)),
             ),
           ],
         ),
@@ -759,7 +763,7 @@ class _Stat extends StatelessWidget {
             '$value',
             style: TextStyle(fontFamily: Fonts.score, fontFeatures: Fonts.tabular, fontSize: 34, height: 1.2, fontWeight: FontWeight.w700, color: c.ink),
           ),
-          T(label, muted: true, size: 12, maxLines: 1),
+          T(label, muted: true, size: 12, maxLines: 2),
         ],
       ),
     );

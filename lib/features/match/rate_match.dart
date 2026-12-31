@@ -115,7 +115,7 @@ class RateSection extends StatelessWidget {
       T(st('review.hint'), muted: true, size: 14),
       Panel(
         padding: const EdgeInsets.symmetric(vertical: 4),
-        children: [RateMatch(rating: rating)],
+        children: [RateMatch(rating: rating, first: 4)],
       ),
     ],
   );
@@ -133,6 +133,20 @@ Future<void> showRateSheet(BuildContext context, MatchRating rating) {
         Navigator.of(sheet).pop();
         router.push(route);
       },
+    ),
+    // Under the list, however many played: later is always one tap away.
+    footer: (sheet) => Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(20, 6, 12, 8),
+      child: Row(
+        children: [
+          Expanded(child: T(st('review.hint'), muted: true, size: 12)),
+          const SizedBox(width: 8),
+          TextButton(
+            onPressed: () => Navigator.of(sheet).pop(),
+            child: T(st('review.later'), weight: FontWeight.w700, color: sheet.colors.ink),
+          ),
+        ],
+      ),
     ),
   );
 }
@@ -156,18 +170,6 @@ class _RateSheet extends StatelessWidget {
           if (context.mounted && (ModalRoute.of(context)?.isCurrent ?? false)) Navigator.of(context).pop();
         }),
       ),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-        child: Row(
-          children: [
-            Expanded(child: T(st('review.hint'), muted: true, size: 12)),
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: T(st('review.later'), weight: FontWeight.w700, color: context.colors.muted),
-            ),
-          ],
-        ),
-      ),
     ],
   );
 }
@@ -176,9 +178,12 @@ class _RateSheet extends StatelessWidget {
 /// stars under a name rates the whole of it; the parts open under it, to
 /// change one before sending. What was sent stays in the list, ticked.
 class RateMatch extends StatefulWidget {
-  const RateMatch({super.key, required this.rating, this.onAllDone, this.onOpen});
+  const RateMatch({super.key, required this.rating, this.first, this.onAllDone, this.onOpen});
 
   final MatchRating rating;
+
+  /// How many to show before a button for the rest (all of them without it).
+  final int? first;
   final VoidCallback? onAllDone;
 
   /// Opens the page of a name pressed (from a sheet, which closes first).
@@ -192,6 +197,24 @@ class _RateMatchState extends State<RateMatch> {
   /// Sent from here: the stars given (0: it was rated already).
   final _sent = <String, int>{};
 
+  /// Whoever is left to rate first; nobody moves while they are being rated.
+  late final _order = [
+    for (final s in widget.rating.subjects)
+      if (!widget.rating.done.contains(s.id)) s.id,
+    for (final s in widget.rating.subjects)
+      if (widget.rating.done.contains(s.id)) s.id,
+  ];
+  bool _all = false;
+
+  List<RatingSubject> get _subjects {
+    final byId = {for (final s in widget.rating.subjects) s.id: s};
+    return [
+      for (final id in _order) ?byId[id],
+      for (final s in widget.rating.subjects)
+        if (!_order.contains(s.id)) s,
+    ];
+  }
+
   void _onSent(String id, int stars) {
     if (!mounted) return;
     setState(() => _sent[id] = stars);
@@ -202,10 +225,14 @@ class _RateMatchState extends State<RateMatch> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final left = widget.rating.left(_sent.keys.toSet());
+    final subjects = _subjects;
+    final first = widget.first ?? subjects.length;
+    // A button for one more name would take that name's place.
+    final shown = _all || subjects.length <= first + 1 ? subjects.length : first;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final (i, s) in widget.rating.subjects.indexed) ...[
+        for (final (i, s) in subjects.take(shown).indexed) ...[
           if (i > 0) Divider(height: 1, thickness: 0.5, indent: 72, color: c.line),
           _RateRow(
             key: ValueKey(s.id),
@@ -215,6 +242,27 @@ class _RateMatchState extends State<RateMatch> {
             given: _sent[s.id] ?? 0,
             onSent: (stars) => _onSent(s.id, stars),
             onOpen: widget.onOpen,
+          ),
+        ],
+        if (shown < subjects.length) ...[
+          Divider(height: 1, thickness: 0.5, indent: 72, color: c.line),
+          Tap(
+            onTap: () => setState(() => _all = true),
+            depth: 0.99,
+            label: st('review.showRest', {'count': subjects.length - shown}),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Flexible(
+                    child: T(st('review.showRest', {'count': subjects.length - shown}), weight: FontWeight.w700, color: c.accentText),
+                  ),
+                  const SizedBox(width: 6),
+                  Icon(PhBold.caretDown, size: 14, color: c.accentText),
+                ],
+              ),
+            ),
           ),
         ],
         AnimatedSize(
@@ -280,10 +328,27 @@ class _RateRowState extends State<_RateRow> {
     super.dispose();
   }
 
-  void _rateAll(int n) => setState(() {
-    _overall = n;
-    _parts = {for (final p in widget.subject.parts) p: n};
-  });
+  void _rateAll(int n) {
+    final opens = _overall == 0;
+    setState(() {
+      _overall = n;
+      _parts = {for (final p in widget.subject.parts) p: n};
+    });
+    if (opens) _show();
+  }
+
+  /// What opened under the stars, its button too, brought into sight.
+  Future<void> _show() async {
+    final still = MediaQuery.disableAnimationsOf(context);
+    await Future<void>.delayed(still ? const Duration(milliseconds: 40) : const Duration(milliseconds: 320));
+    if (!mounted) return;
+    await Scrollable.ensureVisible(
+      context,
+      duration: still ? Duration.zero : const Duration(milliseconds: 240),
+      curve: Curves.easeOutCubic,
+      alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+    );
+  }
 
   void _ratePart(String part, int n) => setState(() {
     _parts = {..._parts, part: n};
@@ -341,7 +406,7 @@ class _RateRowState extends State<_RateRow> {
             runSpacing: 4,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              T(s.name, size: 16, weight: FontWeight.w700, maxLines: 1),
+              T(s.name, size: 16, weight: FontWeight.w700, maxLines: 2),
               if (s.organizer) Tag(st('roster.organizer'), tone: c.accentText),
             ],
           ),

@@ -15,6 +15,7 @@ import '../../ui/bits.dart';
 import '../../ui/form.dart';
 import '../../ui/icons.dart';
 import '../../ui/kit.dart';
+import '../../ui/layout.dart';
 import '../../ui/map_picker.dart';
 import '../../ui/venue_card.dart';
 
@@ -57,7 +58,8 @@ class _ManageVenuesScreenState extends ConsumerState<ManageVenuesScreen> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final rows = _rows;
-    final columns = MediaQuery.sizeOf(context).width >= 600 ? 3 : 2;
+    final scale = textScaleOf(context);
+    final columns = columnsFor(MediaQuery.sizeOf(context).width - 40, min: 150 * scale, most: 3);
     return Scaffold(
       appBar: AppBar(title: Text(st('venueDashboard.title'))),
       body: RefreshIndicator.adaptive(
@@ -90,7 +92,7 @@ class _ManageVenuesScreenState extends ConsumerState<ManageVenuesScreen> {
                     crossAxisCount: columns,
                     crossAxisSpacing: 12,
                     mainAxisSpacing: 16,
-                    mainAxisExtent: 268,
+                    mainAxisExtent: 228 + 40 * scale,
                   ),
                   itemCount: rows.length,
                   itemBuilder: (context, i) {
@@ -105,26 +107,24 @@ class _ManageVenuesScreenState extends ConsumerState<ManageVenuesScreen> {
                             child: VenueTile(venue: r.venue, onTap: open),
                           ),
                           const SizedBox(height: 8),
-                          Row(
-                            children: [
-                              Flexible(child: Tag(st('venueDashboard.role.${r.role}'), tone: c.accentText)),
-                              const Spacer(),
-                              Tap(
-                                onTap: open,
-                                label: st('venueDashboard.manage'),
-                                child: Padding(
-                                  padding: const EdgeInsets.all(6),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(PhFill.gear, size: 16, color: c.accentText),
-                                      const SizedBox(width: 4),
-                                      T(st('venueDashboard.manage'), size: 13, weight: FontWeight.w700, color: c.accentText),
-                                    ],
-                                  ),
+                          Ends(
+                            runGap: 0,
+                            start: Tag(st('venueDashboard.role.${r.role}'), tone: c.accentText),
+                            end: Tap(
+                              onTap: open,
+                              label: st('venueDashboard.manage'),
+                              child: Padding(
+                                padding: const EdgeInsets.all(6),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(PhFill.gear, size: 16, color: c.accentText),
+                                    const SizedBox(width: 4),
+                                    T(st('venueDashboard.manage'), size: 13, weight: FontWeight.w700, color: c.accentText),
+                                  ],
                                 ),
                               ),
-                            ],
+                            ),
                           ),
                         ],
                       ),

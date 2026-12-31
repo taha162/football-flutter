@@ -63,20 +63,33 @@ class GlassTabBar extends StatelessWidget {
 
     // Apple's floating tab bar: a capsule of Liquid Glass whose selected tab
     // sits in a lens that slides, stretches and refracts what is under it.
-    return lg.GlassTabBar.bottom(
-      tabs: [for (final t in items) lg.GlassTab(icon: icon(t, false), activeIcon: icon(t, true), label: t.label, semanticLabel: t.label)],
-      selectedIndex: index,
-      onTabSelected: (i) {
-        if (i != index) HapticFeedback.selectionClick();
-        onSelect(i);
-      },
-      selectedIconColor: c.dark ? c.accent : c.pitch,
-      selectedLabelColor: c.dark ? c.accent : c.pitch,
-      unselectedIconColor: c.muted,
-      unselectedLabelColor: c.muted,
-      // The size of the iPhone's own tab labels, in the system font.
-      labelFontSize: 10,
-      textStyle: const TextStyle(fontFamily: Fonts.text, fontWeight: FontWeight.w500, letterSpacing: 0.1),
+    // Its labels keep one size whatever the phone's text size, as the
+    // iPhone's own do: grown, five names run into one another.
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1,
+      // Phone-sized in the middle of a tablet, or of a phone on its side.
+      child: Align(
+        alignment: Alignment.bottomCenter,
+        heightFactor: 1,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480),
+          child: lg.GlassTabBar.bottom(
+            tabs: [for (final t in items) lg.GlassTab(icon: icon(t, false), activeIcon: icon(t, true), label: t.label, semanticLabel: t.label)],
+            selectedIndex: index,
+            onTabSelected: (i) {
+              if (i != index) HapticFeedback.selectionClick();
+              onSelect(i);
+            },
+            selectedIconColor: c.dark ? c.accent : c.pitch,
+            selectedLabelColor: c.dark ? c.accent : c.pitch,
+            unselectedIconColor: c.muted,
+            unselectedLabelColor: c.muted,
+            // The size of the iPhone's own tab labels, in the system font.
+            labelFontSize: 10,
+            textStyle: const TextStyle(fontFamily: Fonts.text, fontWeight: FontWeight.w500, letterSpacing: 0),
+          ),
+        ),
+      ),
     );
   }
 }

@@ -8,6 +8,7 @@ import '../data/models.dart';
 import 'kit.dart';
 import 'match_card.dart';
 import 'icons.dart';
+import 'layout.dart';
 
 /// Days, hours, minutes (or, in the last day, hours, minutes, seconds) until kick-off.
 List<({int v, String l})> countdownUnits(Duration left) {
@@ -127,23 +128,32 @@ class _ScoreboardState extends State<Scoreboard> {
                 children: [
                   Row(
                     children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(999)),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              width: 7,
-                              height: 7,
-                              decoration: BoxDecoration(shape: BoxShape.circle, color: started ? c.danger : c.accent),
+                      Expanded(
+                        child: Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(999)),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  width: 7,
+                                  height: 7,
+                                  decoration: BoxDecoration(shape: BoxShape.circle, color: started ? c.danger : c.accent),
+                                ),
+                                const SizedBox(width: 6),
+                                Flexible(
+                                  child: Whole(
+                                    T(started ? 'بدأت المباراة' : widget.kicker, size: 12, weight: FontWeight.w700, color: Colors.white, maxLines: 1),
+                                  ),
+                                ),
+                              ],
                             ),
-                            const SizedBox(width: 6),
-                            T(started ? 'بدأت المباراة' : widget.kicker, size: 12, weight: FontWeight.w700, color: Colors.white),
-                          ],
+                          ),
                         ),
                       ),
-                      const Spacer(),
+                      const SizedBox(width: 8),
                       Container(
                         width: 34,
                         height: 34,
@@ -164,27 +174,33 @@ class _ScoreboardState extends State<Scoreboard> {
                       child: Directionality(
                         // The clock reads as clocks do: hours, then minutes, then seconds.
                         textDirection: TextDirection.ltr,
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            for (var i = 0; i < units.length; i++) ...[
-                              if (i > 0)
-                                Padding(
-                                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                                  child: Text(
-                                    ':',
-                                    style: TextStyle(
-                                      fontFamily: Fonts.score,
-                                      fontSize: 40,
-                                      height: 1.1,
-                                      fontWeight: FontWeight.w700,
-                                      color: Colors.white.withValues(alpha: 0.28),
+                        child: SizedBox(
+                          width: double.infinity,
+                          child: Whole(
+                            alignment: Alignment.centerLeft,
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                for (var i = 0; i < units.length; i++) ...[
+                                  if (i > 0)
+                                    Padding(
+                                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                                      child: Text(
+                                        ':',
+                                        style: TextStyle(
+                                          fontFamily: Fonts.score,
+                                          fontSize: 40,
+                                          height: 1.1,
+                                          fontWeight: FontWeight.w700,
+                                          color: Colors.white.withValues(alpha: 0.28),
+                                        ),
+                                      ),
                                     ),
-                                  ),
-                                ),
-                              _Unit(value: units[i].v, label: units[i].l, lime: i == units.length - 1),
-                            ],
-                          ],
+                                  _Unit(value: units[i].v, label: units[i].l, lime: i == units.length - 1),
+                                ],
+                              ],
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -192,31 +208,46 @@ class _ScoreboardState extends State<Scoreboard> {
                   const SizedBox(height: 16),
                   Container(height: 1, color: Colors.white.withValues(alpha: 0.09)),
                   const SizedBox(height: 14),
-                  Row(
-                    children: [
-                      Faces(faces: widget.faces, size: 30, ring: const Color(0xFF0F2E1D), matchId: m.id, count: m.confirmedCount),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            T('${m.confirmedCount} من ${m.seats} لاعبين', size: 13, weight: FontWeight.w700, color: Colors.white),
-                            const SizedBox(height: 6),
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(3),
-                              child: LinearProgressIndicator(value: full, minHeight: 4, backgroundColor: Colors.white.withValues(alpha: 0.12), color: c.accent),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      T(
+                  LayoutBuilder(
+                    builder: (context, box) {
+                      final faces = Faces(faces: widget.faces, size: 30, ring: const Color(0xFF0F2E1D), matchId: m.id, count: m.confirmedCount);
+                      final count = T('${m.confirmedCount} من ${m.seats} لاعبين', size: 13, weight: FontWeight.w700, color: Colors.white);
+                      final bar = ClipRRect(
+                        borderRadius: BorderRadius.circular(3),
+                        child: LinearProgressIndicator(value: full, minHeight: 4, backgroundColor: Colors.white.withValues(alpha: 0.12), color: c.accent),
+                      );
+                      final places = T(
                         left > 0 ? (left <= 2 ? 'آخر ${left == 1 ? 'مكان' : 'مكانين'}' : '$left أماكن متاحة') : 'مكتملة',
                         size: 12,
                         weight: FontWeight.w700,
                         color: left > 0 ? c.accent : soft,
-                      ),
-                    ],
+                      );
+                      // A narrow phone, or large text: the bar under the rest, as wide as the card.
+                      if (box.maxWidth < 270 * textScaleOf(context)) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Ends(
+                              start: Wrap(spacing: 10, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [faces, count]),
+                              end: places,
+                            ),
+                            const SizedBox(height: 10),
+                            bar,
+                          ],
+                        );
+                      }
+                      return Row(
+                        children: [
+                          faces,
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [count, const SizedBox(height: 6), bar]),
+                          ),
+                          const SizedBox(width: 12),
+                          places,
+                        ],
+                      );
+                    },
                   ),
                 ],
               ),

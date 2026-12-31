@@ -23,6 +23,7 @@ import '../../ui/icons.dart';
 import '../../ui/kit.dart';
 import '../../ui/soon.dart';
 import '../../core/unread.dart';
+import '../../ui/layout.dart';
 
 SupabaseClient get _db => Supabase.instance.client;
 
@@ -272,9 +273,9 @@ class _PlayerCard extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  children: [
-                    Tap(
+                LayoutBuilder(
+                  builder: (context, box) {
+                    final picture = Tap(
                       onTap: uploading ? null : onPicture,
                       depth: 0.92,
                       label: 'تغيير صورتك الشخصية',
@@ -303,30 +304,37 @@ class _PlayerCard extends ConsumerWidget {
                           ),
                         ],
                       ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          T(name, size: 24, weight: FontWeight.w700, color: Colors.white, maxLines: 1),
-                          if (p?.username != null)
-                            Directionality(
-                              textDirection: TextDirection.ltr,
-                              child: T('@${p!.username}', weight: FontWeight.w600, color: c.accent),
-                            ),
-                          if (numbers?.city != null)
-                            Row(
-                              children: [
-                                Icon(PhFill.mapPin, size: 13, color: Colors.white.withValues(alpha: 0.6)),
-                                const SizedBox(width: 4),
-                                T(numbers!.city!, size: 13, color: Colors.white.withValues(alpha: 0.7)),
-                              ],
-                            ),
-                        ],
-                      ),
-                    ),
-                  ],
+                    );
+                    final who = Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        T(name, size: 24, weight: FontWeight.w700, color: Colors.white, maxLines: 3),
+                        if (p?.username != null)
+                          Directionality(
+                            textDirection: TextDirection.ltr,
+                            child: Whole(T('@${p!.username}', weight: FontWeight.w600, color: c.accent, maxLines: 1)),
+                          ),
+                        if (numbers?.city != null)
+                          Row(
+                            children: [
+                              Icon(PhFill.mapPin, size: 13, color: Colors.white.withValues(alpha: 0.6)),
+                              const SizedBox(width: 4),
+                              T(numbers!.city!, size: 13, color: Colors.white.withValues(alpha: 0.7)),
+                            ],
+                          ),
+                      ],
+                    );
+                    // The name under the picture where there isn't room beside it.
+                    return box.maxWidth < 106 + 150 * textScaleOf(context)
+                        ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [picture, const SizedBox(height: 12), who])
+                        : Row(
+                            children: [
+                              picture,
+                              const SizedBox(width: 16),
+                              Expanded(child: who),
+                            ],
+                          );
+                  },
                 ),
                 if ((p?.positions.isNotEmpty ?? false) || p?.skillLevel != null) ...[
                   const SizedBox(height: 16),
@@ -347,6 +355,7 @@ class _PlayerCard extends ConsumerWidget {
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         for (final (i, n) in [
                           (numbers?.played, 'مباراة لعبتها', '/my-matches'),
@@ -373,7 +382,7 @@ class _PlayerCard extends ConsumerWidget {
                                         color: Colors.white,
                                       ),
                                     ),
-                                    T(n.$2, size: 12, weight: FontWeight.w600, color: Colors.white.withValues(alpha: 0.6)),
+                                    T(n.$2, size: 12, weight: FontWeight.w600, color: Colors.white.withValues(alpha: 0.6), align: TextAlign.center),
                                   ],
                                 ),
                               ),
@@ -504,7 +513,13 @@ class _ThemePicker extends ConsumerWidget {
                       children: [
                         Icon(icon, size: 18, color: mode == m ? c.accentText : c.muted),
                         const SizedBox(width: 6),
-                        T(label, weight: mode == m ? FontWeight.w700 : FontWeight.w600, color: mode == m ? c.ink : c.muted),
+                        // Whole on the narrowest phones too, a little smaller.
+                        Flexible(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: T(label, weight: mode == m ? FontWeight.w700 : FontWeight.w600, color: mode == m ? c.ink : c.muted),
+                          ),
+                        ),
                       ],
                     ),
                   ),

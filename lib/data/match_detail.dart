@@ -1,6 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'models.dart' show isOver;
+import 'models.dart' show isOver, matchPhase;
 
 SupabaseClient get _db => Supabase.instance.client;
 
@@ -105,6 +105,7 @@ class MatchDetail {
   /// Played out: marked completed, or its time has passed (nobody may have
   /// marked it yet). A cancelled match, or a draft, never is.
   bool over([DateTime? now]) => isOver(status, endsAt, now);
+  String phase([DateTime? now]) => matchPhase(status, startsAt, endsAt, now);
 
   /// After this, leaving counts as a late withdrawal.
   DateTime get leaveDeadline => DateTime.parse(startsAt).subtract(Duration(hours: leaveDeadlineHours));

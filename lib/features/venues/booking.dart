@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -22,6 +24,7 @@ import '../../ui/form.dart';
 import '../../ui/glass.dart';
 import '../../ui/icons.dart';
 import '../../ui/kit.dart';
+import '../../ui/layout.dart';
 
 SupabaseClient get _db => Supabase.instance.client;
 
@@ -360,7 +363,10 @@ class _BookScreenState extends ConsumerState<BookScreen> {
                     const SizedBox(height: 8),
                     LayoutBuilder(
                       builder: (context, box) {
-                        final w = (box.maxWidth - 16) / 3;
+                        // Three in a row on a phone; fewer where the longest name, on two lines, needs more room.
+                        final longest = courts.map((f) => lineWidth(context, f.name, size: 17, weight: FontWeight.w800)).reduce(math.max);
+                        final n = columnsFor(box.maxWidth, min: math.max(104 * textScaleOf(context), longest * 0.64 + 30));
+                        final w = (box.maxWidth - 8 * (n - 1)) / n;
                         return Wrap(
                           spacing: 8,
                           runSpacing: 8,
@@ -376,7 +382,7 @@ class _BookScreenState extends ConsumerState<BookScreen> {
                                 },
                                 // A court as a tile: its name large at the bottom, a tick when chosen.
                                 child: SizedBox(
-                                  height: 62,
+                                  height: 62 * textScaleOf(context),
                                   child: Stack(
                                     children: [
                                       Align(
@@ -397,7 +403,7 @@ class _BookScreenState extends ConsumerState<BookScreen> {
                   T(st('booking.date'), weight: FontWeight.w700),
                   const SizedBox(height: 8),
                   SizedBox(
-                    height: 82,
+                    height: 82 * textScaleOf(context),
                     child: ListView.separated(
                       scrollDirection: Axis.horizontal,
                       itemCount: _days.length,
@@ -407,7 +413,7 @@ class _BookScreenState extends ConsumerState<BookScreen> {
                         final parts = d.label.split(' ');
                         return _chip(
                           on: _date == d.date,
-                          width: 66,
+                          width: 66 * textScaleOf(context),
                           label: d.label,
                           onTap: () {
                             setState(() => _date = d.date);
@@ -417,7 +423,7 @@ class _BookScreenState extends ConsumerState<BookScreen> {
                             builder: (context) => Column(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                T(parts.first, muted: true, size: 12, maxLines: 1),
+                                Whole(T(parts.first, muted: true, size: 12, maxLines: 1)),
                                 Text(
                                   parts.length > 1 ? parts[1] : '',
                                   style: TextStyle(
@@ -430,7 +436,7 @@ class _BookScreenState extends ConsumerState<BookScreen> {
                                   ),
                                 ),
                                 // The month in full: the chip is wide enough.
-                                FittedBox(fit: BoxFit.scaleDown, child: T(parts.length > 2 ? parts[2] : '', muted: true, size: 11)),
+                                Whole(T(parts.length > 2 ? parts[2] : '', muted: true, size: 11)),
                               ],
                             ),
                           ),
@@ -649,27 +655,26 @@ class _BookHero extends StatelessWidget {
     final c = context.colors;
     final top = MediaQuery.paddingOf(context).top;
     final dpr = MediaQuery.devicePixelRatioOf(context);
-    return SizedBox(
-      height: 300 + top,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          if (cover != null)
-            CachedNetworkImage(
-              imageUrl: cover!,
-              fit: BoxFit.cover,
-              memCacheWidth: (MediaQuery.sizeOf(context).width * dpr).round(),
-              errorWidget: (_, _, _) => const DecoratedBox(
-                decoration: BoxDecoration(gradient: LinearGradient(colors: night)),
-              ),
-            )
-          else
-            const DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: night),
-              ),
-            ),
-          const DecoratedBox(
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: cover != null
+              ? CachedNetworkImage(
+                  imageUrl: cover!,
+                  fit: BoxFit.cover,
+                  memCacheWidth: (MediaQuery.sizeOf(context).width * dpr).round(),
+                  errorWidget: (_, _, _) => const DecoratedBox(
+                    decoration: BoxDecoration(gradient: LinearGradient(colors: night)),
+                  ),
+                )
+              : const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: night),
+                  ),
+                ),
+        ),
+        const Positioned.fill(
+          child: DecoratedBox(
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
@@ -679,26 +684,25 @@ class _BookHero extends StatelessWidget {
               ),
             ),
           ),
-          PositionedDirectional(
-            start: 20,
-            end: 20,
-            bottom: 52,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                T('حجز ملعب', size: 13, weight: FontWeight.w800, color: c.accent),
-                const SizedBox(height: 2),
-                Text(
-                  name,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontFamily: Fonts.text, fontSize: 30, fontWeight: FontWeight.w800, color: Colors.white, height: 1.3),
-                ),
-              ],
-            ),
+        ),
+        // The name decides the height when it is long, or the text large:
+        // it never reaches the back button.
+        Container(
+          width: double.infinity,
+          constraints: BoxConstraints(minHeight: top + heroHeight(context, 300)),
+          padding: EdgeInsets.fromLTRB(20, top + 8, 20, 52),
+          alignment: AlignmentDirectional.bottomStart,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              T('حجز ملعب', size: 13, weight: FontWeight.w800, color: c.accent),
+              const SizedBox(height: 2),
+              T(name, size: 30, weight: FontWeight.w800, color: Colors.white, height: 1.3, maxLines: 3),
+            ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -861,18 +865,16 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> with LiveScreen
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Row(
-                        children: [
-                          Expanded(child: T(b.venueName, size: 16, weight: FontWeight.w700, maxLines: 1)),
-                          Tag(
-                            st('bookings.status.${b.status}'),
-                            tone: switch (b.status) {
-                              'confirmed' => c.accentText,
-                              'requested' => c.warning,
-                              _ => null,
-                            },
-                          ),
-                        ],
+                      Ends(
+                        start: T(b.venueName, size: 16, weight: FontWeight.w700, maxLines: 2),
+                        end: Tag(
+                          st('bookings.status.${b.status}'),
+                          tone: switch (b.status) {
+                            'confirmed' => c.accentText,
+                            'requested' => c.warning,
+                            _ => null,
+                          },
+                        ),
                       ),
                       const SizedBox(height: 6),
                       Row(

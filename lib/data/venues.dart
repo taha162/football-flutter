@@ -241,7 +241,7 @@ String clockTime(String t) {
   final parts = t.split(':');
   final h = int.tryParse(parts.first) ?? 0;
   final m = parts.length > 1 ? parts[1].padLeft(2, '0') : '00';
-  return '${h % 12 == 0 ? 12 : h % 12}:$m ${h < 12 ? 'ص' : 'م'}';
+  return '${h % 12 == 0 ? 12 : h % 12}:$m\u00A0${h < 12 ? 'ص' : 'م'}';
 }
 
 const weekdayNames = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];

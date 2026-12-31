@@ -19,6 +19,7 @@ import '../../ui/form.dart';
 import '../../ui/glass.dart' show confirmDialog;
 import '../../ui/icons.dart';
 import '../../ui/kit.dart';
+import '../../ui/layout.dart';
 import '../../ui/person.dart';
 import '../../ui/toast.dart';
 import '../../data/deposit.dart' show bookingReceiptUrl;
@@ -431,7 +432,7 @@ class _BookingsTabState extends State<_BookingsTab> {
                               ].join(' · '),
                               muted: true,
                               size: 13,
-                              maxLines: 1,
+                              maxLines: 2,
                             ),
                           ),
                         ],
@@ -1368,25 +1369,10 @@ class _StaffTabState extends State<_StaffTab> {
                   decoration: BoxDecoration(
                     border: i == 0 ? null : Border(top: BorderSide(color: c.line)),
                   ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: PersonTap(
-                          id: s.userId,
-                          name: s.name,
-                          child: Row(
-                            children: [
-                              Avatar(name: s.name, url: publicUrl('avatars', s.avatar), size: 36),
-                              const SizedBox(width: 10),
-                              Expanded(child: T(s.name, maxLines: 1)),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Tag(st('venueDashboard.role.${s.role}'), tone: s.role == 'owner' ? c.accentText : null),
-                      if (widget.owner && s.role != 'owner') ...[
-                        const SizedBox(width: 6),
+                  child: WithButtons(
+                    min: 190,
+                    buttons: [
+                      if (widget.owner && s.role != 'owner')
                         SmallButton(
                           icon: PhBold.userMinus,
                           label: st('venueDashboard.remove'),
@@ -1402,8 +1388,24 @@ class _StaffTabState extends State<_StaffTab> {
                             if (ok && await widget.act(() => VenueActions.removeStaff(widget.venueId, s.userId), 'staff_removed')) await _load();
                           },
                         ),
-                      ],
                     ],
+                    child: PersonTap(
+                      id: s.userId,
+                      name: s.name,
+                      child: Row(
+                        children: [
+                          Avatar(name: s.name, url: publicUrl('avatars', s.avatar), size: 36),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Ends(
+                              runGap: 4,
+                              start: T(s.name, maxLines: 2),
+                              end: Tag(st('venueDashboard.role.${s.role}'), tone: s.role == 'owner' ? c.accentText : null),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
             ],
@@ -1430,11 +1432,8 @@ class _StaffTabState extends State<_StaffTab> {
                 onChanged: (v) => setState(() => _role = v),
               ),
               for (final p in _found ?? const <({String id, String name})>[])
-                Row(
-                  children: [
-                    Expanded(
-                      child: PersonTap(id: p.id, name: p.name, child: T(p.name, maxLines: 1)),
-                    ),
+                WithButtons(
+                  buttons: [
                     SmallButton(
                       icon: PhBold.userPlus,
                       label: st('venueDashboard.addStaff'),
@@ -1447,6 +1446,7 @@ class _StaffTabState extends State<_StaffTab> {
                       },
                     ),
                   ],
+                  child: PersonTap(id: p.id, name: p.name, child: T(p.name, maxLines: 2)),
                 ),
             ],
           ),

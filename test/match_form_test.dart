@@ -122,8 +122,8 @@ void main() {
       expect(days.first.date, '2026-12-06');
       expect(days.first.label, startsWith('اليوم'));
       expect(days[1].label, startsWith('غداً'));
-      expect(clock('06:00'), '6:00 ص');
-      expect(clock('23:30'), '11:30 م');
+      expect(clock('06:00'), '6:00\u00A0ص');
+      expect(clock('23:30'), '11:30\u00A0م');
       expect(baghdadParts('2026-12-31T21:15:00Z'), (day: '2027-01-01', time: '00:15'));
     });
   });

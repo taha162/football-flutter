@@ -18,6 +18,7 @@ import '../../ui/icons.dart';
 import '../../ui/kit.dart';
 import '../../ui/venue_card.dart';
 import '../../core/live.dart';
+import '../../ui/form.dart';
 
 const _allCities = 'كل المدن';
 const _loadError = 'تعذّر تحميل الملاعب حالياً. حاول مرة أخرى.';
@@ -207,7 +208,7 @@ class _VenuesScreenState extends ConsumerState<VenuesScreen> {
                       onChanged: _onSearch,
                       textInputAction: TextInputAction.search,
                       decoration: InputDecoration(
-                        hintText: st('venues.searchPlaceholder'),
+                        hint: Hint(st('venues.searchPlaceholder')),
                         prefixIcon: Icon(PhRegular.magnifyingGlass, color: c.muted),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(999),

@@ -10,6 +10,7 @@ import '../core/text_direction.dart';
 import '../core/theme.dart';
 import 'emoji.dart';
 import 'glass.dart';
+import 'layout.dart';
 
 /// Text in the app's font, with the weights the site uses.
 class T extends StatelessWidget {
@@ -41,19 +42,43 @@ class T extends StatelessWidget {
     final direction = ltr ? TextDirection.ltr : null;
     final side = align ?? (ltr && Directionality.of(context) == TextDirection.rtl ? TextAlign.right : null);
     final overflow = maxLines == null ? null : TextOverflow.ellipsis;
-    // Al-Malab's own emoji show wherever a message does.
-    if (mayHaveOwnEmoji(text)) {
-      return Text.rich(
-        TextSpan(children: emojiSpans(text, size: size, larger: 1)),
-        maxLines: maxLines,
-        overflow: overflow,
-        textDirection: direction,
-        textAlign: side,
-        style: style,
-      );
-    }
-    return Text(text, maxLines: maxLines, overflow: overflow, textDirection: direction, textAlign: side, style: style);
+    // With no limit to its width (in a row), Flutter measures a text that
+    // starts at the right, then lays it out again at exactly that width: on
+    // iPhone a rounding difference drops the last word to a line nobody sees.
+    // Any limit, however far, and it is laid out once.
+    return LimitedBox(
+      maxWidth: 10000,
+      // Al-Malab's own emoji show wherever a message does.
+      child: mayHaveOwnEmoji(text)
+          ? Text.rich(
+              TextSpan(children: emojiSpans(text, size: size, larger: 1)),
+              maxLines: maxLines,
+              overflow: overflow,
+              textDirection: direction,
+              textAlign: side,
+              style: style,
+            )
+          : Text(text, maxLines: maxLines, overflow: overflow, textDirection: direction, textAlign: side, style: style),
+    );
   }
+}
+
+/// How wide [text] is on one line, as [T] writes it (or in another [family]).
+double lineWidth(BuildContext context, String text, {double size = 15, FontWeight weight = FontWeight.w400, String? family}) {
+  final painter = TextPainter(
+    text: TextSpan(
+      text: text,
+      style: DefaultTextStyle.of(context).style.merge(
+        TextStyle(fontFamily: family ?? Fonts.text, fontSize: size, fontWeight: weight, letterSpacing: family == null ? phoneSpacing(text, size) : null),
+      ),
+    ),
+    textDirection: Directionality.of(context),
+    textScaler: MediaQuery.textScalerOf(context),
+    maxLines: 1,
+  )..layout();
+  final width = painter.width;
+  painter.dispose();
+  return width;
 }
 
 /// Something to press, as a system button is: under the finger it dims and
@@ -273,9 +298,11 @@ class PrimaryButton extends StatelessWidget {
         child: Container(
           height: 54,
           alignment: Alignment.center,
+          // Clear of the capsule's round ends.
+          padding: const EdgeInsets.symmetric(horizontal: 18),
           child: busy
               ? SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: c.accentInk))
-              : T(label, weight: FontWeight.w700, size: 16, color: enabled ? c.accentInk : c.muted),
+              : Whole(T(label, weight: FontWeight.w700, size: 16, color: enabled ? c.accentInk : c.muted, maxLines: 1)),
         ),
       ),
     );
