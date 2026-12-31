@@ -228,7 +228,7 @@ class _BookScreenState extends ConsumerState<BookScreen> {
   }
 
   /// The deposit page for the chosen time; the booking is made there once
-  /// the receipt is in and the payment confirmed.
+  /// the receipt has been read.
   Future<void> _payFirst(Quote q, num deposit, String instructions, int deadline) async {
     final v = _venue!;
     final field = _field!, start = '$_date $_time', duration = _duration;
@@ -243,18 +243,7 @@ class _BookScreenState extends ConsumerState<BookScreen> {
         currency: q.currency,
         instructions: instructions.isEmpty ? null : instructions,
         cancelHours: deadline,
-        create: () async {
-          final res = await siteApi('/api/app/booking', {
-            'op': 'request',
-            'field_id': field,
-            'start': start,
-            'duration': duration,
-            'match_id': ?widget.matchId,
-          }, withSession: true);
-          final id = (res.data['data'] as Map?)?['booking_id'] as String?;
-          if (!res.ok || id == null) throw SiteError(res.error ?? 'generic');
-          return id;
-        },
+        slot: (fieldId: field, start: start, minutes: duration, matchId: widget.matchId),
       ),
     );
     if (paid != true || !mounted) return;
@@ -411,7 +400,6 @@ class _BookScreenState extends ConsumerState<BookScreen> {
                       separatorBuilder: (_, _) => const SizedBox(width: 8),
                       itemBuilder: (_, i) {
                         final d = _days[i];
-                        final parts = d.label.split(' ');
                         return _chip(
                           on: _date == d.date,
                           width: 66 * textScaleOf(context),
@@ -424,9 +412,9 @@ class _BookScreenState extends ConsumerState<BookScreen> {
                             builder: (context) => Column(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Whole(T(parts.first, muted: true, size: 12, maxLines: 1)),
+                                Whole(T(d.weekday, muted: true, size: 12, maxLines: 1)),
                                 Text(
-                                  parts.length > 1 ? parts[1] : '',
+                                  d.day,
                                   style: TextStyle(
                                     fontFamily: Fonts.score,
                                     fontFeatures: Fonts.tabular,
@@ -436,8 +424,7 @@ class _BookScreenState extends ConsumerState<BookScreen> {
                                     color: context.colors.ink,
                                   ),
                                 ),
-                                // The month in full: the chip is wide enough.
-                                Whole(T(parts.length > 2 ? parts[2] : '', muted: true, size: 11)),
+                                Whole(T(d.month, muted: true, size: 11)),
                               ],
                             ),
                           ),

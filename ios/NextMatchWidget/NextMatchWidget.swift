@@ -53,7 +53,7 @@ struct NextMatch {
   }
 
   static let sample = NextMatch(
-    id: "", title: "مباراة الجمعة", date: "الجمعة 12 ديسمبر", time: "8:00 م",
+    id: "", title: "مباراة الخميس", date: "الخميس 31/12/2026", time: "8:00 م",
     place: "ملعب الشعب، بغداد", players: "8/10",
     starts: Date().addingTimeInterval(3 * 3600), ends: Date().addingTimeInterval(5 * 3600))
 }

@@ -9,7 +9,6 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show StorageException;
 
-import '../../core/site_api.dart';
 import '../../ui/design_system/swipe_to_confirm.dart';
 import '../../core/errors.dart';
 import '../../core/format.dart';
@@ -35,18 +34,18 @@ class DepositBooking {
     required this.currency,
     this.sendBy,
     this.instructions,
-    this.create,
+    this.slot,
     this.cancelHours,
   });
 
-  /// Empty until [create] makes the booking (a new one, paid on this page).
+  /// Empty for a booking not made yet ([slot]).
   final String id, venueId, venueName, currency;
   final num price, deposit;
   final String? sendBy, instructions;
 
-  /// A booking not made yet: made only once the receipt is in and the
-  /// payment confirmed, so the venue never sees an unpaid one. Its id.
-  final Future<String> Function()? create;
+  /// A booking not made yet: the site makes it once it has read the receipt
+  /// and found it to be one, so the venue never hears of an unpaid one.
+  final BookingSlot? slot;
 
   /// How long before the start it can still be cancelled (the deposit isn't returned).
   final int? cancelHours;
@@ -128,23 +127,16 @@ class _DepositPaymentScreenState extends State<DepositPaymentScreen> {
       _busy = true;
       _error = null;
     });
-    var id = b.id;
-    var made = false;
     try {
-      if (id.isEmpty) {
-        id = await b.create!();
-        made = true;
-      }
+      final slot = b.slot;
       if (_withMethods) {
-        await submitDeposit(id, _receipt!, reference: _reference.text);
+        slot != null ? await bookWithReceipt(slot, _receipt!, reference: _reference.text) : await submitDeposit(b.id, _receipt!, reference: _reference.text);
       } else {
-        await reportDeposit(id, _reference.text);
+        slot != null ? await bookWithReference(slot, _reference.text) : await reportDeposit(b.id, _reference.text);
       }
       HapticFeedback.mediumImpact();
       if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
-      // Made here but the receipt didn't go: the booking is withdrawn, as if never made.
-      if (made) unawaited(siteApi('/api/app/booking', {'op': 'cancel', 'booking_id': id}, withSession: true));
       if (mounted) {
         setState(() {
           _busy = false;
@@ -158,6 +150,7 @@ class _DepositPaymentScreenState extends State<DepositPaymentScreen> {
   Widget build(BuildContext context) {
     final bottom = MediaQuery.paddingOf(context).bottom;
     return Scaffold(
+      extendBody: true,
       appBar: const PageBar(title: 'دفع العربون'),
       body: _loading
           ? ListView(
@@ -229,7 +222,8 @@ class _DepositPaymentScreenState extends State<DepositPaymentScreen> {
       bottomNavigationBar: _loading
           ? null
           // Slid to the end to confirm: a payment isn't a tap away.
-          : _StickyBar(
+          : BottomGlassBar(
+              radius: 39,
               child: SwipeToConfirmSlider(label: 'اسحب لتأكيد الدفع', busy: _busy, onConfirm: _ready && !_busy ? _send : null),
             ),
     );
@@ -788,25 +782,6 @@ class _Card extends StatelessWidget {
         shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(24)),
       ),
       child: child,
-    );
-  }
-}
-
-/// The bar at the bottom holding the confirmation, above the home indicator.
-class _StickyBar extends StatelessWidget {
-  const _StickyBar({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final bottom = MediaQuery.paddingOf(context).bottom;
-    return LiquidGlass(
-      radius: 0,
-      rim: false,
-      shadow: false,
-      backdrop: true,
-      child: Padding(padding: EdgeInsets.fromLTRB(18, 12, 18, bottom > 0 ? bottom : 14), child: child),
     );
   }
 }

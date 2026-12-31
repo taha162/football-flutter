@@ -98,7 +98,8 @@ String notificationText(String type, Map<String, dynamic> p) {
     } else if (v is bool) {
       args[e.key] = v ? 'yes' : 'no';
     } else if (v is String) {
-      args[e.key] = e.key.endsWith('_at') ? formatDateTime(v) : v;
+      // The same words as the notice on the phone: the date itself ("بتاريخ …"), not "today".
+      args[e.key] = e.key.endsWith('_at') ? '${formatDate(v)}، ${formatTime(v)}' : v;
     }
   }
   return st(hasText('notifications.$type') ? 'notifications.$type' : 'notifications.generic', args);

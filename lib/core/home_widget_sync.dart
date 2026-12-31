@@ -14,6 +14,7 @@ import 'package:home_widget/home_widget.dart';
 
 import '../data/models.dart';
 import '../features/opening/opening_look.dart';
+import 'format.dart';
 
 /// Shared between the app and the iPhone widget extension (App Group).
 const widgetAppGroup = 'group.com.almalab.app';
@@ -22,10 +23,7 @@ const widgetAppGroup = 'group.com.almalab.app';
 const _iosWidget = 'NextMatchWidget';
 const androidWidget = 'com.almalab.app.NextMatchWidgetProvider';
 
-const _days = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
-const _months = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
-
-/// What the widget shows. A plain date ("الخميس 12 ديسمبر"), never "today"
+/// What the widget shows. A plain date ("الخميس 31/12/2026"), never "today"
 /// or "tomorrow": the widget may be read a day after it was written. The
 /// start and end are kept in milliseconds (as text, read the same way on both
 /// systems) so the widget can count down and
@@ -50,7 +48,7 @@ Map<String, String?> widgetEntries(MatchCard? next) {
   return {
     'match_id': next.id,
     'match_title': next.title.isEmpty ? 'مباراة' : next.title,
-    'match_date': '${_days[baghdad.weekday % 7]} ${baghdad.day} ${_months[baghdad.month - 1]}',
+    'match_date': formatDate(next.startsAt),
     'match_time': time,
     'match_place': next.place,
     'match_players': '${next.confirmedCount + next.reservedSpots}/${next.totalPlayers}',

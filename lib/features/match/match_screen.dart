@@ -1434,35 +1434,24 @@ class _ActionBar extends StatelessWidget {
       ActionNote() => 150 * textScaleOf(context),
     };
     final under = sides.isNotEmpty && want > MediaQuery.sizeOf(context).width - 24 - 16 - 4 - 64 * sides.length;
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-        // A capsule around the capsule button, 8 all round: their ends follow each other.
-        child: LiquidGlass(
-          radius: under ? 34 : null,
-          child: Padding(
-            padding: const EdgeInsets.all(8),
-            child: under
-                ? Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      main,
-                      const SizedBox(height: 4),
-                      Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: sides),
-                    ],
-                  )
-                : Row(
-                    children: [
-                      Expanded(child: main),
-                      if (sides.isNotEmpty) const SizedBox(width: 4),
-                      ...sides,
-                    ],
-                  ),
-          ),
-        ),
-      ),
+    return BottomGlassBar(
+      child: under
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                main,
+                const SizedBox(height: 4),
+                Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: sides),
+              ],
+            )
+          : Row(
+              children: [
+                Expanded(child: main),
+                if (sides.isNotEmpty) const SizedBox(width: 4),
+                ...sides,
+              ],
+            ),
     );
   }
 }

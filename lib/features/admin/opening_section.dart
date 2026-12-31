@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/errors.dart';
+import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/repository.dart' show dbCode, publicUrl;
 import '../../ui/bits.dart';
@@ -84,10 +85,8 @@ DateTime openingDay(DateTime at, {bool end = false}) {
   return DateTime(b.year, b.month, b.day);
 }
 
-String openingDayText(DateTime d) => '${d.year}/${d.month}/${d.day}';
-
 String openingDates(OpeningLook l) {
-  final from = l.starts == null ? null : openingDayText(openingDay(l.starts!)), to = l.ends == null ? null : openingDayText(openingDay(l.ends!, end: true));
+  final from = l.starts == null ? null : dayMonthYear(openingDay(l.starts!)), to = l.ends == null ? null : dayMonthYear(openingDay(l.ends!, end: true));
   if (from != null && to != null) return 'من $from إلى $to';
   if (from != null) return 'من $from';
   return to != null ? 'حتى $to' : 'دائمًا';
@@ -569,8 +568,8 @@ class _OpeningEditorState extends State<OpeningEditor> {
           spacing: 8,
           runSpacing: 8,
           children: [
-            SmallButton(icon: PhBold.calendar, label: _from == null ? 'من يوم…' : 'من ${openingDayText(_from!)}', onTap: () => _day(end: false)),
-            SmallButton(icon: PhBold.calendar, label: _to == null ? 'إلى يوم…' : 'إلى ${openingDayText(_to!)}', onTap: () => _day(end: true)),
+            SmallButton(icon: PhBold.calendar, label: _from == null ? 'من يوم…' : 'من ${dayMonthYear(_from!)}', onTap: () => _day(end: false)),
+            SmallButton(icon: PhBold.calendar, label: _to == null ? 'إلى يوم…' : 'إلى ${dayMonthYear(_to!)}', onTap: () => _day(end: true)),
             if (_from != null || _to != null)
               SmallButton(
                 icon: PhBold.x,

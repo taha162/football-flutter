@@ -24,6 +24,7 @@ import '../../ui/icons.dart';
 import '../../ui/kit.dart';
 import '../../ui/layout.dart';
 import '../../ui/soon.dart';
+import '../../ui/swipe_to_delete.dart';
 import '../../ui/toast.dart';
 
 SupabaseClient get _db => Supabase.instance.client;
@@ -164,7 +165,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
       if (!ok || !mounted) return;
     }
     final before = _rows ?? const <NotificationRow>[];
-    HapticFeedback.lightImpact();
+    if (r == null) HapticFeedback.lightImpact();
     setState(() {
       _rows = r == null ? [] : [...before.where((x) => x.id != r.id)];
       if (r == null) _more = false;
@@ -263,10 +264,14 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
               SliverEmptyState(icon: PhFill.bell, title: st('notificationsPage.empty'))
             else
               SliverPadding(
-                padding: EdgeInsets.fromLTRB(20, 0, 20, 24 + MediaQuery.paddingOf(context).bottom),
-                sliver: SliverList.separated(
+                padding: EdgeInsets.fromLTRB(20, 0, 20, 16 + MediaQuery.paddingOf(context).bottom),
+                sliver: SliverList.builder(
                   itemCount: rows.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 8),
+                  // Those that stay keep their place when one goes.
+                  findChildIndexCallback: (key) {
+                    final i = rows.indexWhere((r) => ValueKey(r.id) == key);
+                    return i < 0 ? null : i;
+                  },
                   itemBuilder: (_, i) => Rise(
                     key: ValueKey(rows[i].id),
                     index: i % 12,
@@ -295,12 +300,10 @@ class _Item extends StatelessWidget {
     String part(String k) => row.payload[k] is String ? row.payload[k] as String : '';
     final text = broadcast ? '${part('title')}: ${part('body')}' : notificationText(row.type, row.payload);
     final image = broadcast ? publicUrl('broadcasts', part('image').isEmpty ? null : part('image')) : null;
-    // Swiped away either way, or deleted with its cross.
-    return Dismissible(
-      key: ValueKey('swipe${row.id}'),
-      onDismissed: (_) => onDelete(),
-      background: const _Swiped(start: true),
-      secondaryBackground: const _Swiped(start: false),
+    return SwipeToDelete(
+      onDelete: onDelete,
+      label: st('notificationsPage.delete'),
+      gap: 8,
       child: Tap(
         onTap: onTap,
         depth: 0.98,
@@ -356,39 +359,10 @@ class _Item extends StatelessWidget {
                   ],
                 ),
               ),
-              Tap(
-                onTap: onDelete,
-                label: '${st('notificationsPage.delete')}: $text',
-                child: Padding(
-                  padding: const EdgeInsetsDirectional.fromSTEB(12, 2, 0, 12),
-                  child: Icon(PhBold.x, size: 16, color: c.faint),
-                ),
-              ),
             ],
           ),
         ),
       ),
-    );
-  }
-}
-
-/// What shows under a notification being swiped away.
-class _Swiped extends StatelessWidget {
-  const _Swiped({required this.start});
-
-  final bool start;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Container(
-      alignment: start ? AlignmentDirectional.centerStart : AlignmentDirectional.centerEnd,
-      padding: const EdgeInsets.symmetric(horizontal: 22),
-      decoration: ShapeDecoration(
-        color: c.danger.withValues(alpha: 0.14),
-        shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(20)),
-      ),
-      child: Icon(PhFill.trash, size: 22, color: c.danger),
     );
   }
 }

@@ -74,7 +74,7 @@ void main() {
       expect(formatDay('2026-12-05T18:00:00Z', now: now), 'غداً');
       expect(formatDay('2026-12-03T18:00:00Z', now: now), 'أمس');
       // 7 December 2026 is a Monday.
-      expect(formatDay('2026-12-07T18:00:00Z', now: now), 'الاثنين 7 ديسمبر');
+      expect(formatDay('2026-12-07T18:00:00Z', now: now), 'الاثنين 07/12/2026');
       // 22:00 UTC is already the next day in Baghdad.
       expect(formatDay('2026-12-04T22:00:00Z', now: now), 'غداً');
     });
@@ -188,7 +188,7 @@ void main() {
       final e = widgetEntries(m);
       expect(e['match_id'], m.id);
       expect(e['match_title'], 'مباراة الخميس');
-      expect(e['match_date'], 'الخميس 10 ديسمبر');
+      expect(e['match_date'], 'الخميس 10/12/2026');
       expect(e['match_time'], '8:00 م');
       expect(e['match_place'], 'ملعب الشعب');
       expect(e['match_players'], '7/10');

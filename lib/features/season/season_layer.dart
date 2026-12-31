@@ -17,7 +17,7 @@ import '../../core/phone_font.dart';
 import '../../ui/glass_tab_bar.dart';
 import '../opening/opening_look.dart';
 import 'season.dart';
-import 'season_art.dart';
+import 'season_relief.dart';
 import 'season_snow.dart';
 import 'season_stage.dart';
 import 'season_turn.dart';
@@ -41,7 +41,6 @@ class _SeasonLayerState extends State<SeasonLayer> with TickerProviderStateMixin
   Timer? _start, _midnight;
   bool? _still;
   bool _arrived = false;
-  DateTime? _left;
   late final AppLifecycleListener _life;
 
   static bool get _lively => const {SeasonPlace.tabs, SeasonPlace.page}.contains(SeasonPages.place.value);
@@ -53,7 +52,7 @@ class _SeasonLayerState extends State<SeasonLayer> with TickerProviderStateMixin
     SeasonPages.moves.addListener(_moved);
     SeasonPages.place.addListener(_placed);
     GestureBinding.instance.pointerRouter.addGlobalRoute(_touched);
-    _life = AppLifecycleListener(onHide: () => _left = DateTime.now(), onShow: _back);
+    _life = AppLifecycleListener(onShow: _arrive);
   }
 
   @override
@@ -82,6 +81,7 @@ class _SeasonLayerState extends State<SeasonLayer> with TickerProviderStateMixin
   void _touched(PointerEvent e) {
     if (e is! PointerDownEvent) return;
     SeasonTurns.touched(e.position);
+    if (_lively) _stage?.stir();
     final snow = SeasonShelf.snow.value, bar = snow == null ? null : SeasonShelf.onScreen();
     if (bar != null && bar.contains(e.position)) snow!.knock(e.position.dx - bar.left);
   }
@@ -155,7 +155,7 @@ class _SeasonLayerState extends State<SeasonLayer> with TickerProviderStateMixin
       stage.clear();
     } else if (!_lively) {
       stage.quiet();
-    } else if (!_arrived) {
+    } else {
       _arrive();
     }
   });
@@ -167,13 +167,6 @@ class _SeasonLayerState extends State<SeasonLayer> with TickerProviderStateMixin
 
   /// A sheet or a question open over the page isn't snowed on: the show waits for it.
   static bool get _covered => SeasonPages.place.value == SeasonPlace.covered;
-
-  /// Back in the app after a while: as when it opens.
-  void _back() {
-    final left = _left;
-    _left = null;
-    if (left != null && DateTime.now().difference(left) > const Duration(minutes: 5)) _arrive();
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -228,11 +221,11 @@ class SeasonShelf extends StatefulWidget {
   /// The snow while there is some; null on an ordinary day.
   static final ValueNotifier<SeasonSnow?> snow = ValueNotifier(null);
 
-  /// The name's letters, drawn once.
-  static Future<({List<Offset> points, Size size, double step})>? _name;
+  /// The name in snow, made once.
+  static Future<SnowName>? _name;
 
   @visibleForTesting
-  static set name(({List<Offset> points, Size size, double step}) v) => _name = SynchronousFuture(v);
+  static set name(SnowName v) => _name = SynchronousFuture(v);
 
   /// The bar's pill on the screen, while the first pages are in front.
   static Rect? onScreen() {
@@ -295,14 +288,15 @@ class _SeasonShelfState extends State<SeasonShelf> with TickerProviderStateMixin
     final turn = ++_asked;
     // After the app's opening, and once the page itself is up.
     if (Opening.playing) await Opening.over;
-    final name = await (SeasonShelf._name ??= letterPoints(
+    if (!mounted) return;
+    final name = await (SeasonShelf._name ??= SnowName.write(
       'الملعب',
       width: SeasonSnow.nameWidth,
-      most: SeasonSnow.grains,
+      sharp: math.min(MediaQuery.devicePixelRatioOf(context), 3),
       font: PhoneFont.family,
       fallback: PhoneFont.fallback,
     ));
-    if (!mounted || turn != _asked || name.points.isEmpty) return;
+    if (!mounted || turn != _asked || name.pieces.isEmpty) return;
     final snow = SeasonSnow(vsync: this, onFeel: _feel)
       ..word = SeasonPages.tab == 0
       ..write(name);
@@ -341,7 +335,7 @@ class _SeasonShelfState extends State<SeasonShelf> with TickerProviderStateMixin
             child: LayoutBuilder(
               builder: (context, box) {
                 final pill = GlassTabBar.pillIn(box.biggest);
-                snow.fit(pill.size);
+                snow.fit(pill.size, sharp: MediaQuery.devicePixelRatioOf(context));
                 return _SnowTouch(
                   snow: snow,
                   origin: pill.topLeft,

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:image_picker/image_picker.dart';
@@ -88,13 +89,20 @@ Future<String> uploadDepositQr(String venueId, XFile file) => _store('venue-depo
 /// the booking holds its time (/api/app/deposit): not a receipt, or one sent
 /// for another booking, and nothing is kept. Fails with a [SiteError] whose
 /// code names why (receipt_not_a_receipt, receipt_app_screen, receipt_reused…).
-Future<void> submitDeposit(String bookingId, XFile receipt, {String? reference}) async {
-  final res = await siteUpload(
-    '/api/app/deposit',
-    field: 'receipt',
-    file: receipt,
-    fields: {'booking_id': bookingId, if ((reference ?? '').trim().isNotEmpty) 'reference': reference!.trim()},
-  );
+Future<void> submitDeposit(String bookingId, XFile receipt, {String? reference}) => _sendReceipt({'booking_id': bookingId}, receipt, reference);
+
+/// A time to book: what the site needs to make the booking.
+typedef BookingSlot = ({String fieldId, String start, int minutes, String? matchId});
+
+/// The same, for a booking not made yet: the site reads the receipt first and
+/// books only when it is one, so a wrong picture books nothing and tells the
+/// venue nothing.
+Future<void> bookWithReceipt(BookingSlot slot, XFile receipt, {String? reference}) =>
+    _sendReceipt({'field_id': slot.fieldId, 'start': slot.start, 'duration': '${slot.minutes}', 'match_id': ?slot.matchId}, receipt, reference);
+
+Future<void> _sendReceipt(Map<String, String> booking, XFile receipt, String? reference) async {
+  final typed = reference?.trim() ?? '';
+  final res = await siteUpload('/api/app/deposit', field: 'receipt', file: receipt, fields: {...booking, if (typed.isNotEmpty) 'reference': typed});
   if (res.ok) return;
   final reasons = res.data['reasons'];
   // A picture that isn't a receipt: say which kind it was.
@@ -105,6 +113,26 @@ Future<void> submitDeposit(String bookingId, XFile receipt, {String? reference})
 /// The old way, kept for venues without methods: a reference typed in.
 Future<void> reportDeposit(String bookingId, String reference) =>
     _db.rpc('report_booking_deposit', params: {'p_booking_id': bookingId, 'p_reference': reference.trim()});
+
+/// The same, for a booking not made yet: made, then reported. Withdrawn if
+/// the reference isn't taken.
+Future<void> bookWithReference(BookingSlot slot, String reference) async {
+  final res = await siteApi('/api/app/booking', {
+    'op': 'request',
+    'field_id': slot.fieldId,
+    'start': slot.start,
+    'duration': slot.minutes,
+    'match_id': ?slot.matchId,
+  }, withSession: true);
+  final id = (res.data['data'] as Map?)?['booking_id'] as String?;
+  if (!res.ok || id == null) throw SiteError(res.error ?? 'generic');
+  try {
+    await reportDeposit(id, reference);
+  } catch (_) {
+    unawaited(siteApi('/api/app/booking', {'op': 'cancel', 'booking_id': id}, withSession: true));
+    rethrow;
+  }
+}
 
 /// A short-lived link to a receipt (only its sender and the venue's staff may open it).
 Future<String?> receiptUrl(String path) async {
