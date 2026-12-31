@@ -1,8 +1,9 @@
 // What moves over the pages on New Year's days, the same as the site's
-// (src/components/season/season-stage.ts), and kept quiet: a light snow for
-// some seconds as the app opens, and at midnight itself a few small fireworks
-// (one opens as a football) and a little confetti. Then nothing runs. The snow
-// that stays, and is played with, is the tab bar's (season_snow.dart).
+// (src/components/season/season-stage.ts), and kept quiet: snow over the whole
+// screen, near and far, and at midnight itself a few small fireworks (one opens
+// as a football) and a little confetti. The snow falls for as long as somebody
+// is there: a phone left alone is let rest, and the next touch brings it back.
+// What lies, and is played with, is the tab bar's (season_snow.dart).
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -28,7 +29,10 @@ enum _Ink {
 }
 
 class _Flake {
-  double x = 0, y = -10, v = 0, r = 1, light = .5, phase = 0, sway = 0, age = 1;
+  double x = 0, y = 0, v = 0, size = 3, light = .5, near = 0, angle = 0, spin = 0, phase = 0, pace = 1, sway = 0, age = 1;
+
+  /// Which of the clumps it is; null for one too near to be seen sharp.
+  Rect? clump;
 }
 
 class _Rocket {
@@ -86,7 +90,11 @@ class SeasonStage extends ChangeNotifier {
   /// 1, then less on a phone that can't keep up.
   double quality = 1;
 
+  /// How long it snows over a phone nobody touches, in seconds.
+  static const alone = 90.0;
+
   double _clock = 0, _snowUntil = 0, _owed = 0;
+  bool _snowing = false;
   Duration? _last;
   double _slow = 0;
   int _measured = 0;
@@ -101,6 +109,8 @@ class SeasonStage extends ChangeNotifier {
   @visibleForTesting
   ({int flakes, int sparks, int papers, int rockets}) get air =>
       (flakes: _flakes.length, sparks: _sparks.length, papers: _papers.length, rockets: _rockets.length);
+  @visibleForTesting
+  List<Offset> get places => [for (final f in _flakes) Offset(f.x, f.y)];
   bool get running => _ticker.isActive;
 
   /// The show stands still (a sheet is open over it), then goes on from there.
@@ -109,40 +119,57 @@ class SeasonStage extends ChangeNotifier {
   double _between(double a, double b) => a + _random.nextDouble() * (b - a);
 
   // ---- Snow ------------------------------------------------------------------
-  int get _most => ((size.width * size.height / 15000).clamp(14, 44) * quality).round();
+  int get _most => ((size.width * size.height / 3500).clamp(60, 210) * quality).round();
 
   _Flake _addFlake() {
-    final near = _random.nextDouble();
+    // Most are far, small and slow; a few pass right in front of the eye.
+    final near = math.pow(_random.nextDouble(), 1.9).toDouble(), close = near > .9;
     final f = _Flake()
-      ..x = _between(-.03, 1.03) * size.width
-      ..v = 17 + near * 23
-      ..r = .9 + near * 1.6
-      ..light = .24 + near * .32
+      ..x = _between(-.06, 1.06) * size.width
+      ..y = _between(-46, -14)
+      ..near = near
+      ..clump = close ? null : SeasonArt.clumps[_random.nextInt(SeasonArt.clumps.length)]
+      ..v = 20 + 46 * near + _between(-4, 4)
+      ..size = close ? _between(11, 19) : 2.4 + 6.4 * near + _between(-.4, .7)
+      ..light = close ? _between(.16, .28) : .42 + .5 * math.min(1, near * 1.6)
+      ..angle = _between(0, 6.3)
+      ..spin = _between(-.8, .8)
       ..phase = _between(0, 6.3)
-      ..sway = _between(5, 13);
+      ..pace = _between(.6, 1.3)
+      ..sway = _between(5, 12) * (.6 + near);
     _flakes.add(f);
     return f;
   }
 
   void _snow(double dt) {
-    if (_clock <= _snowUntil) {
+    final over = _clock > _snowUntil;
+    if (!over) {
       // They come in one after another, never a curtain.
-      _owed += dt * _most / 20;
+      _owed = math.min(_owed + dt * _most / 14, 6);
       while (_owed >= 1) {
         _owed -= 1;
         if (_flakes.length < _most) _addFlake();
       }
     }
+    // The wind turns slowly, and takes the near ones further.
+    final wind = 9 * math.sin(_clock * .13) + 6 * math.sin(_clock * .31 + 1.7);
     for (final f in _flakes) {
       f
         ..age += dt
-        ..phase += dt * .9
-        ..x += (4 * math.sin(_clock * .2) + math.sin(f.phase) * f.sway) * dt
-        ..y += f.v * dt;
-      // Once its time is up what is left melts where it is.
-      if (_clock > _snowUntil) f.light -= dt * .16;
+        ..phase += dt * f.pace
+        ..angle += f.spin * dt
+        ..x += (wind * (.35 + f.near) + math.sin(f.phase) * f.sway) * dt
+        ..y += f.v * (1 + .16 * math.sin(f.phase * 1.7)) * dt;
+      // Out on one side, in on the other.
+      if (f.x < -24) {
+        f.x = size.width + 20;
+      } else if (f.x > size.width + 24) {
+        f.x = -20;
+      }
+      // Once it is over what is left melts where it is.
+      if (over) f.light -= dt * .22;
     }
-    _flakes.removeWhere((f) => f.y > size.height || f.light <= 0);
+    _flakes.removeWhere((f) => f.y > size.height + 12 || f.light <= 0);
   }
 
   // ---- Fireworks ---------------------------------------------------------------
@@ -253,12 +280,15 @@ class SeasonStage extends ChangeNotifier {
   bool get _busy => _events.isNotEmpty || _flakes.isNotEmpty || _rockets.isNotEmpty || _sparks.isNotEmpty || _papers.isNotEmpty || _clock <= _snowUntil;
 
   void _tick(Duration elapsed) {
+    // Snow is slow: a screen that shows more frames than it needs gets fewer, a phone that falls behind half.
+    final last = _last, show = _rockets.isNotEmpty || _sparks.isNotEmpty || _papers.isNotEmpty;
+    if (last != null && !show && elapsed - last < Duration(milliseconds: quality < 1 ? 30 : 12)) return;
     final spent = _last == null ? 16.0 : (elapsed - _last!).inMicroseconds / 1000;
     _last = elapsed;
     if (spent < 250) {
       _slow += spent;
       if (++_measured == 45) {
-        if (_slow / _measured > 25 && quality > .35) quality *= .55;
+        if (_slow / _measured > (quality < 1 ? 38 : 25) && quality > .35) quality *= .55;
         _measured = 0;
         _slow = 0;
       }
@@ -290,31 +320,37 @@ class SeasonStage extends ChangeNotifier {
     _wake();
   }
 
-  /// As the app opens: a light snow that thins out by itself.
+  /// It snows, from now on: over all of the screen at once, as if it had been
+  /// falling already.
   void arrive() {
     if (!look.has(SeasonEffect.snow)) return;
-    _snowUntil = _clock + 14;
-    _wake();
-    for (var i = 0; i < _most * .7; i++) {
-      // It was falling already: flakes show in their places, not from the top one by one.
+    final already = _snowing;
+    _snowing = true;
+    stir();
+    while (!already && _flakes.length < _most * .9) {
       _addFlake()
-        ..y = _between(0, .8) * size.height
-        ..age = _between(-1.5, 0);
+        ..y = _between(0, 1) * size.height
+        ..age = _between(-1.6, 0);
     }
+  }
+
+  /// Somebody is there: it goes on.
+  void stir() {
+    if (!_snowing) return;
+    _snowUntil = math.max(_snowUntil, _clock + alone);
+    _wake();
   }
 
   /// Nothing new; what is in the air lands or melts.
   void quiet() {
+    _snowing = false;
     _events = [];
     _snowUntil = math.min(_snowUntil, _clock);
   }
 
   /// The new year begins.
   void midnight() {
-    if (look.has(SeasonEffect.snow)) {
-      _snowUntil = _clock + 14;
-      _wake();
-    }
+    stir();
     if (look.has(SeasonEffect.fireworks)) {
       for (var i = 0; i < 6; i++) {
         _after(i * 1.15 + _between(0, .2), () => _rocket(i));
@@ -356,10 +392,16 @@ class SeasonStage extends ChangeNotifier {
     }
     _sprites.draw(canvas, SeasonArt.atlas, blend: dark ? BlendMode.plus : null);
     _paintPapers(canvas, dark);
-    // White is not seen on a white page: there it falls in a cold blue.
-    final tint = dark ? 0xFFFFFF : 0x86A9C4;
+    // White is not seen on a white page: there it falls in a cold shade.
+    final tint = dark ? 0xFFFFFF : 0xA6BCCC;
     for (final f in _flakes) {
-      if (f.age > 0) _sprites.add(SeasonArt.flake, f.x, f.y, f.r * 2.6, seasonInk(tint, f.light * math.min(1, f.age)));
+      if (f.age <= 0) continue;
+      final light = f.light * math.min(1, f.age);
+      if (f.clump case final clump?) {
+        _sprites.add(clump, f.x, f.y, f.size, seasonInk(tint, light), f.angle);
+      } else {
+        _sprites.add(SeasonArt.halo, f.x, f.y, f.size * 1.3, seasonInk(tint, light));
+      }
     }
     _sprites.draw(canvas, SeasonArt.atlas);
   }

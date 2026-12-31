@@ -4,10 +4,12 @@ import 'dart:math' as math;
 import 'dart:ui' show Clip, PictureRecorder;
 
 import 'package:al_malab/core/texts.dart';
+import 'package:al_malab/core/format.dart';
 import 'package:al_malab/core/theme.dart';
 import 'package:al_malab/features/admin/season_section.dart';
 import 'package:al_malab/features/season/season.dart';
 import 'package:al_malab/features/season/season_layer.dart';
+import 'package:al_malab/features/season/season_relief.dart';
 import 'package:al_malab/features/season/season_snow.dart';
 import 'package:al_malab/features/season/season_stage.dart';
 import 'package:al_malab/features/season/season_turn.dart';
@@ -156,19 +158,31 @@ void main() {
       return s;
     }
 
-    testWidgets('opening the app: a light snow, no fireworks, then nothing runs', (tester) async {
+    testWidgets('opening the app: snow over all of the screen, for as long as somebody is there', (tester) async {
       final s = stage(tester, SeasonEffect.values);
       expect(s.running, isFalse);
       s.arrive();
-      // It was snowing already, and never more than a few.
-      expect(s.air.flakes, inInclusiveRange(10, 22));
-      var most = 0;
-      for (var i = 0; i < 14; i++) {
-        await play(tester, s, 1, dark: i.isEven);
-        most = math.max(most, s.air.flakes);
+      // It was snowing already: at the top, in the middle and at the foot alike.
+      expect(s.air.flakes, inInclusiveRange(80, 95));
+      List<int> thirds() => [for (var i = 0; i < 3; i++) s.places.where((p) => p.dy >= i * 844 / 3 && p.dy < (i + 1) * 844 / 3).length];
+      expect(thirds(), everyElement(greaterThan(12)));
+      for (var i = 0; i < 60; i++) {
+        await play(tester, s, 1, dark: i.isEven, every: 30);
+        expect(s.air.flakes, inInclusiveRange(60, 95));
       }
-      expect(most, lessThanOrEqualTo(22));
+      expect(thirds(), everyElement(greaterThan(8)));
       expect((s.air.sparks, s.air.papers), (0, 0));
+      // A touch: it goes on. Left alone, it is let rest.
+      s.stir();
+      await play(tester, s, 60, every: 60);
+      expect(s.air.flakes, greaterThan(50));
+      await play(tester, s, 40, every: 60);
+      expect((s.air, s.running), ((flakes: 0, sparks: 0, papers: 0, rockets: 0), false));
+      s.stir();
+      expect(s.running, isTrue);
+      await play(tester, s, 10, every: 60);
+      expect(s.air.flakes, greaterThan(30));
+      s.quiet();
       await play(tester, s, 6);
       expect((s.air, s.running), ((flakes: 0, sparks: 0, papers: 0, rockets: 0), false));
     });
@@ -219,14 +233,16 @@ void main() {
   });
 
   // Three bars and a dot, standing in for the letters.
-  final name = (
-    points: [
-      for (final x in const [0.0, 40.0, 80.0])
-        for (var i = 0; i < 80; i++) Offset(x + i % 4 * 2, (i ~/ 4) * 2),
-      const Offset(60, 42),
-    ],
+  final name = SnowName(
     size: const Size(90, 42),
-    step: 2.0,
+    pieces: [
+      for (final at in [
+        for (final x in const [0.0, 40.0, 80.0])
+          for (var i = 0; i < 80; i++) Offset(x + i % 4 * 2, (i ~/ 4) * 2),
+        const Offset(60, 42),
+      ])
+        (from: Rect.zero, at: at, mass: 1.0, beside: const <int>[]),
+    ],
   );
 
   group('the snow on the bar', () {
@@ -251,7 +267,7 @@ void main() {
     testWidgets('it falls into the name, moves on, then rests', (tester) async {
       final snow = snowOf(tester);
       expect(snow.count.home, 0);
-      await run(tester, snow, 7);
+      await run(tester, snow, 9);
       expect(snow.count, (home: 241, held: 0, astray: 0));
       expect(snow.running, isTrue);
       await run(tester, snow, 80);
@@ -551,7 +567,7 @@ void main() {
       await open(tester, on: today());
       final snow = SeasonShelf.snow.value!, bar = SeasonShelf.onScreen()!;
       expect(snow.word, isTrue);
-      for (var i = 0; i < 400; i++) {
+      for (var i = 0; i < 500; i++) {
         await tester.pump(const Duration(milliseconds: 20));
       }
       expect(snow.count.home, 241);
@@ -616,7 +632,7 @@ void main() {
           home: const SeasonEditor(),
         ),
       );
-      Finder day(DateTime d) => find.textContaining('${d.year}/${d.month}/${d.day}');
+      Finder day(DateTime d) => find.textContaining(dayMonthYear(d));
       final now = DateTime.now();
       expect(day(seasonDays(now).from), findsOneWidget);
       expect(day(seasonDays(now).to), findsOneWidget);
