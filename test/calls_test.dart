@@ -3,10 +3,12 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:al_malab/core/calls.dart';
+import 'package:al_malab/core/peer_link.dart';
 import 'package:al_malab/core/system_call.dart';
 import 'package:al_malab/core/texts.dart';
 import 'package:al_malab/core/theme.dart';
 import 'package:al_malab/features/calls/call_overlay.dart';
+import 'package:al_malab/features/calls/group_call_bar.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -20,15 +22,39 @@ CallEngine _engine(CallPhase phase, {CallNote? note, bool minimized = false}) =>
   ..durationAtEnd = note == CallNote.ended ? 125 : null
   ..connectedAt = phase == CallPhase.active ? DateTime.now().subtract(const Duration(seconds: 75)) : null;
 
-Widget _app(CallEngine engine, {TargetPlatform platform = TargetPlatform.iOS}) => ProviderScope(
+/// A group's call with [others] besides this member.
+CallEngine _groupEngine(CallPhase phase, {int others = 7, Set<String> talking = const {}}) => CallEngine()
+  ..phase = phase
+  ..ringing = phase == CallPhase.outgoing
+  ..talking = talking
+  ..connectedAt = phase == CallPhase.active ? DateTime.now().subtract(const Duration(seconds: 75)) : null
+  ..group = CallGroup(
+    conversationId: 'g1',
+    title: 'خماسي الجمعة مال شباب الحي الأزرق',
+    by: 'أحمد',
+    people: [
+      const CallPerson(id: 'me', name: 'أحمد', me: true, joined: true, muted: false),
+      for (var i = 0; i < others; i++)
+        CallPerson(
+          id: 'p$i',
+          name: 'لاعب باسم طويل جداً $i',
+          me: false,
+          joined: i != 1,
+          muted: i == 2,
+          link: i == 1 ? null : (i == 3 ? LinkState.reconnecting : LinkState.connected),
+        ),
+    ],
+  );
+
+Widget _app(CallEngine engine, {TargetPlatform platform = TargetPlatform.iOS, Widget page = const SizedBox.expand()}) => ProviderScope(
   overrides: [callProvider.overrideWith((ref) => engine)],
   child: MaterialApp(
     theme: buildTheme(Palette.light).copyWith(platform: platform),
     locale: const Locale('ar'),
     supportedLocales: const [Locale('ar')],
     localizationsDelegates: GlobalMaterialLocalizations.delegates,
-    home: const Scaffold(
-      body: Stack(fit: StackFit.expand, children: [SizedBox.expand(), CallOverlay()]),
+    home: Scaffold(
+      body: Stack(fit: StackFit.expand, children: [page, const CallOverlay()]),
     ),
   ),
 );
@@ -44,6 +70,7 @@ void main() {
     expect(noteFor('user_blocked'), CallNote.blocked);
     expect(noteFor('rate_limited'), CallNote.rateLimited);
     expect(noteFor('conversation_locked'), CallNote.unavailable);
+    expect(noteFor('call_full'), CallNote.full);
     expect(noteFor('anything else'), CallNote.error);
     for (final n in CallNote.values) {
       expect(hasText('calls.note.${n.name}'), isTrue, reason: n.name);
@@ -73,6 +100,69 @@ void main() {
         expect(tester.takeException(), isNull, reason: '$size ${engine.phase}');
       }
     }
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets("a group's call shows everyone on it, on a small phone and an iPad", (tester) async {
+    addTearDown(tester.view.reset);
+    final cases = <(CallEngine Function(), List<String>)>[
+      (
+        () => _groupEngine(CallPhase.incoming),
+        [
+          st('calls.groupIncoming', {'name': 'أحمد'}),
+          st('calls.accept'),
+        ],
+      ),
+      (() => _groupEngine(CallPhase.outgoing, others: 1), [st('calls.groupRinging'), st('calls.you')]),
+      (
+        () => _groupEngine(CallPhase.active, talking: {'p0'}),
+        ['1:15', st('calls.you'), st('calls.personRinging'), st('calls.personReconnecting'), 'لاعب باسم طويل جداً 6'],
+      ),
+      (() => _groupEngine(CallPhase.active, others: 3), [st('calls.hangUp')]),
+    ];
+    for (final size in const [Size(320, 568), Size(390, 844), Size(1024, 1366)]) {
+      tester.view.physicalSize = size * 2;
+      tester.view.devicePixelRatio = 2;
+      for (final (make, shows) in cases) {
+        final engine = make();
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpWidget(_app(engine));
+        await tester.pump(const Duration(milliseconds: 300));
+        for (final text in shows) {
+          expect(find.textContaining(text), findsWidgets, reason: '$size ${engine.phase} $text');
+        }
+        expect(tester.takeException(), isNull, reason: '$size ${engine.phase}');
+      }
+    }
+    expect(find.bySemanticsLabel(RegExp(st('calls.personMuted'))), findsWidgets);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('the conversation shows the call going on, with the way in, until this member is on it', (tester) async {
+    var joined = 0;
+    Widget bar(CallEngine engine, int on) => _app(
+      engine,
+      page: Column(
+        children: [GroupCallBar(key: ValueKey(on), conversationId: 'g1', onJoin: () => joined++, debugOn: on)],
+      ),
+    );
+    await tester.pumpWidget(bar(CallEngine(), 0));
+    expect(find.text(st('calls.groupOngoing')), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(bar(CallEngine(), 3));
+    expect(find.text('3 أشخاص في المكالمة'), findsOneWidget);
+    await tester.tap(find.text(st('calls.join')));
+    await tester.pump(const Duration(seconds: 1));
+    expect(joined, 1);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(bar(_groupEngine(CallPhase.active)..minimized = true, 3));
+    expect(find.text(st('calls.groupOngoing')), findsNothing);
+    // Another call: it can't be joined on top of it.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(bar(_engine(CallPhase.active, minimized: true), 3));
+    await tester.tap(find.text(st('calls.join')));
+    await tester.pump(const Duration(seconds: 1));
+    expect(joined, 1);
     await tester.pumpWidget(const SizedBox());
   });
 

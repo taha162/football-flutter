@@ -20,6 +20,7 @@ import '../../core/site_api.dart';
 import '../../core/texts.dart';
 import '../../core/theme.dart';
 import '../../core/unread.dart';
+import '../calls/group_call_bar.dart';
 import 'conversation_options.dart';
 import 'message_menu.dart';
 import 'message_tile.dart';
@@ -76,6 +77,62 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with SingleTickerProvid
 
   /// The message being answered (swiped), shown above the composer.
   ChatMessage? _replyTo;
+
+  /// One's own message being changed, in the place it was written; and what
+  /// was being written there, which comes back after it.
+  ChatMessage? _editing;
+  String _draft = '';
+
+  void _startEdit(ChatMessage m) {
+    if (_editing == null) _draft = _input.text;
+    setState(() {
+      _editing = m;
+      _replyTo = null;
+      _error = null;
+    });
+    _write(m.body);
+    _focus.requestFocus();
+  }
+
+  void _stopEdit() {
+    if (_editing == null) return;
+    setState(() => _editing = null);
+    _write(_draft);
+    _draft = '';
+  }
+
+  void _write(String text) => _input.value = TextEditingValue(
+    text: text,
+    selection: TextSelection.collapsed(offset: text.length),
+  );
+
+  void _replaceMessage(int id, ChatMessage Function(ChatMessage) change) =>
+      setState(() => _messages = [for (final x in _messages ?? const <ChatMessage>[]) x.id == id ? change(x) : x]);
+
+  /// The new text shows at once; if it couldn't be saved the message is as it
+  /// was, and the text is back in the bar to try again.
+  Future<void> _saveEdit() async {
+    final m = _editing;
+    final text = _input.text.trim();
+    if (m == null || text.isEmpty) return;
+    _stopEdit();
+    if (text == m.body) return;
+    HapticFeedback.lightImpact();
+    _replaceMessage(m.id, (x) => x.edited(text));
+    try {
+      await Supabase.instance.client.rpc('edit_message', params: {'p_message_id': m.id, 'p_body': text});
+    } catch (e) {
+      if (!mounted) return;
+      HapticFeedback.heavyImpact();
+      _replaceMessage(m.id, (x) => x.deleted ? x : m);
+      // Not over something else begun meanwhile.
+      if (_editing == null && _input.text == _draft) {
+        _startEdit(m);
+        _write(text);
+      }
+      setState(() => _error = dbCode(e));
+    }
+  }
 
   /// A group's own photo.
   String? _photo;
@@ -364,23 +421,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with SingleTickerProvid
       await Clipboard.setData(ClipboardData(text: m.body));
       if (mounted) showToast(context, 'نُسخ النص', tone: Tone.success);
     } else if (chosen == 'edit') {
-      final text = await askInAlert(
-        context,
-        title: st('messages.edit'),
-        placeholder: st('messages.placeholder'),
-        initial: m.body,
-        saveLabel: st('messages.save'),
-        cancel: st('messages.cancel'),
-        maxLength: 4000,
-        required: true,
-      );
-      if (text == null || text == m.body) return;
-      try {
-        await Supabase.instance.client.rpc('edit_message', params: {'p_message_id': m.id, 'p_body': text});
-        if (mounted) setState(() => _messages = [for (final x in _messages ?? const <ChatMessage>[]) x.id == m.id ? x.edited(text) : x]);
-      } catch (e) {
-        if (mounted) setState(() => _error = dbCode(e));
-      }
+      _startEdit(m);
     } else if (chosen == 'delete') {
       final ok = await confirmDialog(
         context,
@@ -393,7 +434,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with SingleTickerProvid
       if (!ok) return;
       try {
         await Supabase.instance.client.rpc('delete_message', params: {'p_message_id': m.id});
-        if (mounted) setState(() => _messages = [for (final x in _messages ?? const <ChatMessage>[]) x.id == m.id ? x.removed() : x]);
+        if (mounted) _replaceMessage(m.id, (x) => x.removed());
       } catch (e) {
         if (mounted) setState(() => _error = dbCode(e));
       }
@@ -555,6 +596,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with SingleTickerProvid
       }
       _messages = list;
     });
+    // Deleted from another phone while its text was being changed here.
+    if (m.deleted && _editing?.id == m.id) _stopEdit();
     if (p.eventType == PostgresChangeEvent.insert && m.senderId != _me) {
       _markSeen();
       _fetchNames([m]);
@@ -763,10 +806,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with SingleTickerProvid
     final c = context.colors;
     final list = _messages;
     return PopScope(
-      // Android's back puts the panel away first.
-      canPop: !_emoji || isApple(context),
+      // Android's back puts the panel away first, then leaves the change.
+      canPop: (!_emoji && _editing == null) || isApple(context),
       onPopInvokedWithResult: (gone, _) {
-        if (!gone) _closeEmoji();
+        if (!gone) _emoji ? _closeEmoji() : _stopEdit();
       },
       child: Scaffold(
         // The room under the messages is made below: for the keyboard, or the
@@ -788,6 +831,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with SingleTickerProvid
                 size: GlassBack.size,
                 onTap: () => ref.read(callProvider).start(widget.conversationId, _peer!),
               ),
+            if (_kind == 'group' && !_locked)
+              GlassIconButton(
+                icon: PhFill.phone,
+                label: st('calls.groupCall'),
+                size: GlassBack.size,
+                onTap: () => ref.read(callProvider).joinGroup(widget.conversationId, title: _name, photoUrl: publicUrl('group-photos', _photo)),
+              ),
             if (_kind == 'group')
               GlassIconButton(
                 icon: PhBold.info,
@@ -800,6 +850,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with SingleTickerProvid
         ),
         body: Column(
           children: [
+            if (_kind == 'group' && !_locked)
+              GroupCallBar(
+                conversationId: widget.conversationId,
+                onJoin: () => ref.read(callProvider).joinGroup(widget.conversationId, title: _name, photoUrl: publicUrl('group-photos', _photo)),
+              ),
             Expanded(
               child: list == null
                   ? (_error != null
@@ -868,6 +923,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with SingleTickerProvid
                             SwipeToReply(
                               enabled: !m.deleted && !m.call && !_locked,
                               onReply: () {
+                                _stopEdit();
                                 setState(() => _replyTo = m);
                                 _focus.requestFocus();
                               },
@@ -949,7 +1005,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with SingleTickerProvid
       : ChatComposer(
           controller: _input,
           sending: _sending,
-          onSend: _send,
+          onSend: _editing == null ? _send : _saveEdit,
           onAttach: _attach,
           onRecord: _startRecording,
           recording: _recorder != null,
@@ -960,6 +1016,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with SingleTickerProvid
           focusNode: _focus,
           replyTo: _replyTo == null ? null : (name: _senderName(_replyTo!), text: messageSnippet(_replyTo!)),
           onCancelReply: () => setState(() => _replyTo = null),
+          editing: _editing?.body,
+          onCancelEdit: _stopEdit,
           emojiOpen: _emoji,
           onEmoji: () => _emoji ? _backToKeyboard() : _openEmoji(),
         );
@@ -984,6 +1042,8 @@ class ChatComposer extends StatelessWidget {
     this.focusNode,
     this.replyTo,
     this.onCancelReply,
+    this.editing,
+    this.onCancelEdit,
     this.emojiOpen = false,
     this.onEmoji,
   });
@@ -998,6 +1058,11 @@ class ChatComposer extends StatelessWidget {
   /// The message being answered: a strip above the bar, with a ×.
   final ({String name, String text})? replyTo;
   final VoidCallback? onCancelReply;
+
+  /// The text of the message being changed, as it was: the strip says so, and
+  /// the bar saves instead of sending.
+  final String? editing;
+  final VoidCallback? onCancelEdit;
 
   final TextEditingController controller;
   final bool sending, recording;
@@ -1102,6 +1167,11 @@ class ChatComposer extends StatelessWidget {
                       child: CircularProgressIndicator(strokeWidth: 2, color: c.accentText),
                     ),
                   )
+                : editing != null
+                ? KeyedSubtree(
+                    key: const ValueKey('save'),
+                    child: round(icon: PhBold.check, label: st('messages.save'), onTap: hasText ? onSend : null, tint: c.accent, ink: c.accentInk),
+                  )
                 : hasText
                 ? Transform.flip(
                     // The arrow points the way the text runs (leftward in Arabic).
@@ -1146,14 +1216,24 @@ class ChatComposer extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(width: 8),
-          Builder(
-            builder: (source) => round(icon: PhBold.plus, label: st('messages.attach'), onTap: sending ? null : () => onAttach(source)),
-          ),
+          // Only the text of a message can be changed.
+          if (editing == null) ...[
+            const SizedBox(width: 8),
+            Builder(
+              builder: (source) => round(icon: PhBold.plus, label: st('messages.attach'), onTap: sending ? null : () => onAttach(source)),
+            ),
+          ],
         ],
       );
     }
-    final r = replyTo;
+    final r = replyTo, e = editing;
+    final strip = progress != null || recording
+        ? null
+        : e != null
+        ? _Strip(key: const ValueKey('editing'), icon: PhBold.pencilSimple, title: 'تعديل الرسالة', text: e, cancel: 'إلغاء التعديل', onCancel: onCancelEdit)
+        : r != null
+        ? _Strip(key: const ValueKey('reply'), title: 'الرد على ${r.name}', text: r.text, cancel: 'إلغاء الرد', onCancel: onCancelReply)
+        : null;
     return SafeArea(
       top: false,
       child: Padding(
@@ -1161,44 +1241,13 @@ class ChatComposer extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (r != null && progress == null && !recording)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: LiquidGlass(
-                  radius: 18,
-                  shadow: false,
-                  child: Padding(
-                    padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 4, 8),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 3,
-                          height: 34,
-                          decoration: ShapeDecoration(
-                            color: c.accent,
-                            shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(2)),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              T('الرد على ${r.name}', size: 12, weight: FontWeight.w700, color: c.accentText, maxLines: 1),
-                              T(r.text, size: 13, muted: true, maxLines: 1),
-                            ],
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: 'إلغاء الرد',
-                          onPressed: onCancelReply,
-                          icon: Icon(PhBold.x, size: 18, color: c.muted),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
+            // It rises out of the bar, and sinks back into it.
+            AnimatedSize(
+              duration: MediaQuery.of(context).disableAnimations ? Duration.zero : const Duration(milliseconds: 200),
+              curve: Motion.easeOut,
+              alignment: Alignment.bottomCenter,
+              child: strip ?? const SizedBox(width: double.infinity),
+            ),
             // One floating dock of glass holding the whole bar.
             LiquidGlass(
               radius: 30,
@@ -1241,6 +1290,60 @@ class ChatComposer extends StatelessWidget {
           border: InputBorder.none,
           enabledBorder: InputBorder.none,
           focusedBorder: InputBorder.none,
+        ),
+      ),
+    );
+  }
+}
+
+/// Over the bar while answering a message or changing one: which, and a × to leave it.
+class _Strip extends StatelessWidget {
+  const _Strip({super.key, this.icon, required this.title, required this.text, required this.cancel, required this.onCancel});
+
+  final IconData? icon;
+  final String title, text, cancel;
+  final VoidCallback? onCancel;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: LiquidGlass(
+        radius: 18,
+        shadow: false,
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 4, 8),
+          child: Row(
+            children: [
+              if (icon != null)
+                Icon(icon, size: 20, color: c.accentText)
+              else
+                Container(
+                  width: 3,
+                  height: 34,
+                  decoration: ShapeDecoration(
+                    color: c.accent,
+                    shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(2)),
+                  ),
+                ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    T(title, size: 12, weight: FontWeight.w700, color: c.accentText, maxLines: 1),
+                    T(text, size: 13, muted: true, maxLines: 1),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: cancel,
+                onPressed: onCancel,
+                icon: Icon(PhBold.x, size: 18, color: c.muted),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -1639,16 +1742,11 @@ class _ChatHeader extends StatelessWidget implements PreferredSizeWidget {
     final tight = MediaQuery.sizeOf(context).width < 340;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: c.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
-      child: LiquidGlass(
-        radius: 0,
-        rim: false,
-        shadow: false,
-        backdrop: true,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: c.line)),
-          ),
-          child: Padding(
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          const Positioned.fill(child: TopFade()),
+          Padding(
             padding: EdgeInsetsDirectional.fromSTEB(tight ? 8 : 12, top + 8, tight ? 8 : 12, 10),
             child: Row(
               children: [
@@ -1681,7 +1779,7 @@ class _ChatHeader extends StatelessWidget implements PreferredSizeWidget {
               ],
             ),
           ),
-        ),
+        ],
       ),
     );
   }

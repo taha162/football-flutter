@@ -137,7 +137,7 @@ class PushService : FirebaseMessagingService() {
             "nameCaller" to caller,
             "appName" to "الملعب",
             "avatar" to data["avatar"].orEmpty(),
-            "handle" to "مكالمة صوتية",
+            "handle" to if (data["group"] == "1") "مكالمة جماعية" else "مكالمة صوتية",
             "type" to 0,
             "duration" to 45000,
             "extra" to hashMapOf<String, Any?>("callerId" to data["caller_id"], "conversationId" to data["conversation_id"]),

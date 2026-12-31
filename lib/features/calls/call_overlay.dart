@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/calls.dart';
+import '../../core/peer_link.dart';
 import '../../core/texts.dart';
 import '../../core/theme.dart';
 import '../../ui/glass.dart';
@@ -14,7 +15,8 @@ String _clock(int seconds) => '${seconds ~/ 60}:${(seconds % 60).toString().padL
 
 /// The call over every screen: ringing, calling, talking (with its time,
 /// mute, speaker and hang up), or minimized to a glass pill at the top while
-/// the member uses the app; how it ended, for a moment.
+/// the member uses the app; how it ended, for a moment. In a group's call,
+/// everyone on it.
 class CallOverlay extends ConsumerStatefulWidget {
   const CallOverlay({super.key});
 
@@ -43,9 +45,12 @@ class _CallOverlayState extends ConsumerState<CallOverlay> {
     }
     if (call.phase == CallPhase.idle) return const SizedBox.shrink();
     final seconds = call.connectedAt == null ? 0 : DateTime.now().difference(call.connectedAt!).inSeconds;
+    final group = call.group;
+    // In a group's call, once there is someone to show besides the group itself.
+    final people = group == null || call.phase == CallPhase.incoming || call.phase == CallPhase.ended ? const <CallPerson>[] : group.people;
     final status = switch (call.phase) {
-      CallPhase.incoming => st('calls.incoming'),
-      CallPhase.outgoing => call.ringing ? st('calls.ringing') : st('calls.calling'),
+      CallPhase.incoming => group == null ? st('calls.incoming') : (group.by == null ? st('calls.groupCall') : st('calls.groupIncoming', {'name': group.by})),
+      CallPhase.outgoing => call.ringing ? st(group == null ? 'calls.ringing' : 'calls.groupRinging') : st('calls.calling'),
       CallPhase.connecting => st('calls.connecting'),
       CallPhase.active => call.reconnecting ? st('calls.reconnecting') : _clock(seconds),
       CallPhase.ended =>
@@ -54,7 +59,8 @@ class _CallOverlayState extends ConsumerState<CallOverlay> {
             : st('calls.note.${call.note?.name ?? 'ended'}'),
       CallPhase.idle => '',
     };
-    final name = (call.peer?.name.isNotEmpty ?? false) ? call.peer!.name : st('calls.someone');
+    final known = group == null ? call.peer?.name ?? '' : group.title;
+    final name = known.trim().isEmpty ? st(group == null ? 'calls.someone' : 'calls.groupCall') : known;
 
     if (call.minimized && call.phase != CallPhase.incoming && call.phase != CallPhase.ended) {
       return Positioned(
@@ -117,19 +123,28 @@ class _CallOverlayState extends ConsumerState<CallOverlay> {
                         : GlassIconButton(icon: PhBold.caretDown, label: st('calls.minimize'), onDark: true, onTap: () => call.setMinimized(true)),
                   ),
                 ),
-                const Spacer(),
-                _PulseRings(
-                  active: call.phase == CallPhase.incoming || call.phase == CallPhase.outgoing || call.phase == CallPhase.connecting,
-                  child: Container(
-                    padding: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(color: Colors.white.withValues(alpha: 0.25), width: 2),
+                if (people.isEmpty) ...[
+                  const Spacer(),
+                  _PulseRings(
+                    active: call.phase == CallPhase.incoming || call.phase == CallPhase.outgoing || call.phase == CallPhase.connecting,
+                    child: Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white.withValues(alpha: 0.25), width: 2),
+                      ),
+                      child: group != null && group.photoUrl == null
+                          ? Container(
+                              width: 112,
+                              height: 112,
+                              decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.12), shape: BoxShape.circle),
+                              child: const Icon(PhFill.usersThree, size: 50, color: Colors.white),
+                            )
+                          : Avatar(name: name, url: group == null ? call.peer?.avatarUrl : group.photoUrl, size: 112),
                     ),
-                    child: Avatar(name: name, url: call.peer?.avatarUrl, size: 112),
                   ),
-                ),
-                const SizedBox(height: 18),
+                  const SizedBox(height: 18),
+                ],
                 T(name, size: 26, weight: FontWeight.w700, color: Colors.white, align: TextAlign.center, maxLines: 2),
                 const SizedBox(height: 6),
                 Semantics(
@@ -140,7 +155,12 @@ class _CallOverlayState extends ConsumerState<CallOverlay> {
                     style: TextStyle(fontFamily: Fonts.score, fontFeatures: Fonts.tabular, fontSize: 20, color: Colors.white.withValues(alpha: 0.8)),
                   ),
                 ),
-                const Spacer(flex: 2),
+                if (people.isEmpty)
+                  const Spacer(flex: 2)
+                else
+                  Expanded(
+                    child: _People(people: people, talking: call.talking, muted: call.muted),
+                  ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
                   child: switch (call.phase) {
@@ -184,6 +204,134 @@ class _CallOverlayState extends ConsumerState<CallOverlay> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Everyone on a group's call: a lime ring around who is speaking, a crossed
+/// microphone on who is muted, and a word under who is still ringing or whose
+/// connection is being made (again).
+class _People extends StatelessWidget {
+  const _People({required this.people, required this.talking, required this.muted});
+
+  final List<CallPerson> people;
+  final Set<String> talking;
+
+  /// This member's own microphone.
+  final bool muted;
+
+  @override
+  Widget build(BuildContext context) {
+    // Those on it first, this member last among them; the ones still ringing after.
+    int order(CallPerson p) => !p.joined ? 2 : (p.me ? 1 : 0);
+    final list = [
+      for (final at in const [0, 1, 2]) ...people.where((p) => order(p) == at),
+    ];
+    return LayoutBuilder(
+      builder: (context, box) {
+        final columns = list.length > 4 ? 3 : 2;
+        final width = box.maxWidth.clamp(0.0, 440.0) - 32;
+        final small = list.length > 6 || box.maxHeight < 330;
+        return Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(vertical: 20),
+            child: Semantics(
+              container: true,
+              label: st('calls.people'),
+              child: SizedBox(
+                width: width,
+                child: Wrap(
+                  alignment: WrapAlignment.center,
+                  runSpacing: 18,
+                  children: [
+                    for (final p in list)
+                      SizedBox(
+                        key: ValueKey(p.id),
+                        width: width / columns,
+                        child: _Person(person: p, speaking: talking.contains(p.id), muted: p.me ? muted : p.muted, size: small ? 58 : 76),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _Person extends StatelessWidget {
+  const _Person({required this.person, required this.speaking, required this.muted, required this.size});
+
+  final CallPerson person;
+  final bool speaking, muted;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = person;
+    final word = p.me
+        ? null
+        : !p.joined
+        ? st('calls.personRinging')
+        : switch (p.link) {
+            LinkState.connected => null,
+            LinkState.reconnecting => st('calls.personReconnecting'),
+            _ => st('calls.personConnecting'),
+          };
+    final name = p.name.trim().isEmpty ? st('calls.someone') : p.name;
+    return Semantics(
+      container: true,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: speaking ? const Color(0xFFB8F23F) : Colors.white.withValues(alpha: 0.14), width: 3),
+                ),
+                child: Opacity(
+                  opacity: word == null ? 1 : 0.5,
+                  child: ExcludeSemantics(
+                    child: Avatar(name: name, url: p.avatarUrl, size: size),
+                  ),
+                ),
+              ),
+              if (p.joined && muted)
+                PositionedDirectional(
+                  bottom: -2,
+                  end: -2,
+                  child: Container(
+                    width: 28,
+                    height: 28,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF22302A),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: const Color(0xFF0E2419), width: 2),
+                    ),
+                    child: Icon(PhFill.microphoneSlash, size: 14, color: Colors.white, semanticLabel: st('calls.personMuted')),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: T(p.me ? st('calls.you') : name, size: 14, weight: FontWeight.w600, color: Colors.white, align: TextAlign.center, maxLines: 1),
+          ),
+          if (word != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: T(word, size: 12, color: Colors.white.withValues(alpha: 0.65), align: TextAlign.center, maxLines: 1),
+            ),
+        ],
       ),
     );
   }
