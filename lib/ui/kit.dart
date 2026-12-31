@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/phone_font.dart';
 import '../core/theme.dart';
 import 'glass.dart';
 
@@ -28,7 +30,14 @@ class T extends StatelessWidget {
       maxLines: maxLines,
       overflow: maxLines == null ? null : TextOverflow.ellipsis,
       textAlign: align,
-      style: TextStyle(fontFamily: Fonts.text, fontSize: size, fontWeight: weight, color: color ?? (muted ? c.muted : c.ink), height: height),
+      style: TextStyle(
+        fontFamily: Fonts.text,
+        fontSize: size,
+        fontWeight: weight,
+        color: color ?? (muted ? c.muted : c.ink),
+        height: height,
+        letterSpacing: phoneSpacing(text, size),
+      ),
     );
   }
 }
@@ -364,36 +373,88 @@ class _RiseState extends State<Rise> with SingleTickerProviderStateMixin {
 }
 
 /// Nothing here yet: an icon, a line, and what to do.
+///
+/// As a page (or the rest of one) it sits in the middle of the room between
+/// the bars, on any screen, and scrolls when the room is short (a small phone
+/// with the keyboard up, large text). In a list it is as tall as its words,
+/// in the middle of the width; see [SliverEmptyState] for the rest of a list.
 class EmptyState extends StatelessWidget {
-  const EmptyState({super.key, required this.icon, required this.title, this.body});
+  const EmptyState({super.key, required this.icon, required this.title, this.body, this.action});
 
   final IconData icon;
   final String title;
   final String? body;
 
+  /// What to do about it: a button under the words.
+  final Widget? action;
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    // Scrolls when there isn't room (a small phone with the keyboard up).
-    return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 48),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 72,
-            height: 72,
-            decoration: ShapeDecoration(
-              color: c.accent.withValues(alpha: 0.2),
-              shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(24)),
-            ),
-            child: Icon(icon, size: 36, color: c.accentText),
+    final words = Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 440),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 48),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 72,
+                height: 72,
+                decoration: ShapeDecoration(
+                  color: c.accent.withValues(alpha: 0.2),
+                  shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(24)),
+                ),
+                child: Icon(icon, size: 36, color: c.accentText),
+              ),
+              const SizedBox(height: 14),
+              T(title, size: 18, weight: FontWeight.w700, align: TextAlign.center),
+              if (body != null) ...[const SizedBox(height: 6), T(body!, muted: true, align: TextAlign.center)],
+              if (action != null) ...[const SizedBox(height: 18), action!],
+            ],
           ),
-          const SizedBox(height: 14),
-          T(title, size: 18, weight: FontWeight.w700, align: TextAlign.center),
-          if (body != null) ...[const SizedBox(height: 6), T(body!, muted: true, align: TextAlign.center)],
-        ],
+        ),
       ),
     );
+    return LayoutBuilder(
+      builder: (context, box) {
+        if (!box.hasBoundedHeight) return words;
+        final bars = MediaQuery.paddingOf(context);
+        return SingleChildScrollView(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: box.maxHeight),
+            child: Padding(
+              padding: EdgeInsets.only(top: bars.top, bottom: bars.bottom),
+              child: words,
+            ),
+          ),
+        );
+      },
+    );
   }
+}
+
+/// An [EmptyState] in a page that scrolls: in the middle of the room left
+/// under what is above it.
+class SliverEmptyState extends StatelessWidget {
+  const SliverEmptyState({super.key, required this.icon, required this.title, this.body, this.action});
+
+  final IconData icon;
+  final String title;
+  final String? body;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) => SliverLayoutBuilder(
+    builder: (context, box) {
+      final left = box.viewportMainAxisExtent - box.precedingScrollExtent - MediaQuery.paddingOf(context).bottom;
+      return SliverToBoxAdapter(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: math.max(0, left)),
+          child: EmptyState(icon: icon, title: title, body: body, action: action),
+        ),
+      );
+    },
+  );
 }

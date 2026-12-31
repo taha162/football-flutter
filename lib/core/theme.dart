@@ -1,5 +1,8 @@
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPageTransitionsBuilder, CupertinoTextThemeData, NoDefaultCupertinoThemeData;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:material_ui/material_ui.dart';
+
+import 'phone_font.dart';
 
 /// The two palettes from the site's brand (the lime of the logo, the pitch's
 /// green), the same values as the React Native app. Light by default, dark
@@ -141,7 +144,8 @@ class Palette extends ThemeExtension<Palette> {
 }
 
 /// Text is in the phone's own font (San Francisco on iPhone, the system
-/// font on Android); Barlow Condensed is kept for the scoreboard's numbers.
+/// font on Android), which the theme's text styles name (core/phone_font.dart);
+/// Barlow Condensed is kept for the scoreboard's numbers.
 abstract final class Fonts {
   static const String? text = null;
   static const score = 'BarlowCondensed';
@@ -191,7 +195,18 @@ ThemeData buildTheme(Palette p) {
     seedColor: p.pitch,
     brightness: p.brightness,
   ).copyWith(primary: p.pitch, onPrimary: Colors.white, secondary: p.accent, onSecondary: p.accentInk, surface: p.surface, onSurface: p.ink, error: p.danger);
-  final base = ThemeData(useMaterial3: true, colorScheme: scheme, brightness: p.brightness, fontFamily: Fonts.text);
+  // No spacing between letters: Material's own pulls Arabic's joins apart.
+  final type = Typography.material2021(platform: defaultTargetPlatform, colorScheme: scheme);
+  final base = ThemeData(
+    useMaterial3: true,
+    colorScheme: scheme,
+    brightness: p.brightness,
+    typography: type.copyWith(
+      englishLike: type.englishLike.apply(letterSpacingFactor: 0),
+      dense: type.dense.apply(letterSpacingFactor: 0),
+      tall: type.tall.apply(letterSpacingFactor: 0),
+    ),
+  );
   return base.copyWith(
     scaffoldBackgroundColor: p.bg,
     // Apple's own controls (alerts, pickers) in the app's font and colours.
@@ -199,8 +214,8 @@ ThemeData buildTheme(Palette p) {
       brightness: p.brightness,
       primaryColor: p.dark ? p.accent : p.pitch,
       textTheme: CupertinoTextThemeData(
-        textStyle: TextStyle(fontFamily: Fonts.text, fontSize: 16, color: p.ink),
-        actionTextStyle: TextStyle(fontFamily: Fonts.text, fontSize: 16, color: p.info),
+        textStyle: TextStyle(fontFamily: PhoneFont.family, fontFamilyFallback: PhoneFont.fallback, fontSize: 16, color: p.ink),
+        actionTextStyle: TextStyle(fontFamily: PhoneFont.family, fontFamilyFallback: PhoneFont.fallback, fontSize: 16, color: p.info),
       ),
     ),
     extensions: [p],
@@ -210,9 +225,16 @@ ThemeData buildTheme(Palette p) {
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: true,
-      titleTextStyle: TextStyle(fontFamily: Fonts.text, fontWeight: FontWeight.w700, fontSize: 17, color: p.ink),
+      titleTextStyle: TextStyle(
+        fontFamily: PhoneFont.family,
+        fontFamilyFallback: PhoneFont.fallback,
+        fontWeight: FontWeight.w700,
+        fontSize: 17,
+        letterSpacing: 0,
+        color: p.ink,
+      ),
     ),
-    textTheme: base.textTheme.apply(bodyColor: p.ink, displayColor: p.ink, fontFamily: Fonts.text),
+    textTheme: base.textTheme.apply(bodyColor: p.ink, displayColor: p.ink, fontFamily: PhoneFont.family, fontFamilyFallback: PhoneFont.fallback),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: p.surface,

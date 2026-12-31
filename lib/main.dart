@@ -11,6 +11,7 @@ import 'features/opening/opening_look.dart';
 import 'features/opening/opening_screen.dart';
 import 'features/welcome/welcome_screen.dart';
 import 'core/config.dart';
+import 'core/phone_font.dart';
 import 'core/texts.dart';
 import 'core/net.dart';
 
@@ -20,7 +21,7 @@ Future<void> main() async {
   // once on iPhone. Android draws the same glass without shaders (below).
   await lg.LiquidGlassWidgets.initialize(enablePerformanceMonitor: false, warmUpMode: _android ? lg.GlassWarmUpMode.never : lg.GlassWarmUpMode.auto);
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-  await Texts.load();
+  await Future.wait([Texts.load(), PhoneFont.load()]);
   await Welcome.load();
   await Opening.load();
   await _start();

@@ -1,6 +1,7 @@
 import AVFoundation
 import AudioToolbox
 import CallKit
+import CoreText
 import Flutter
 import PushKit
 import Security
@@ -119,6 +120,9 @@ import flutter_callkit_incoming
     }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "MalaabAlert") {
       MalaabAlert.register(with: registrar)
+    }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "MalaabFont") {
+      MalaabFont.register(with: registrar)
     }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "MalaabVideo") {
       MalaabVideo.register(with: registrar)
@@ -297,13 +301,18 @@ final class MalaabAlert: NSObject, FlutterPlugin {
     }
     let title = args["title"] as? String
     let message = args["message"] as? String
+    // The app is Arabic whatever the iPhone's language: the title and the
+    // message start from the right, and the way out is the button on the right.
+    UIView.appearance(whenContainedInInstancesOf: [UIAlertController.self]).semanticContentAttribute = .forceRightToLeft
     let alert = UIAlertController(title: title, message: (message?.isEmpty ?? true) ? nil : message, preferredStyle: .alert)
+    if #available(iOS 17.0, *) { alert.traitOverrides.layoutDirection = .rightToLeft }
     let field = args["field"] as? [String: Any]
     if let field = field {
       alert.addTextField { text in
         text.text = field["text"] as? String
         text.placeholder = field["placeholder"] as? String
         text.clearButtonMode = .whileEditing
+        text.textAlignment = .right
       }
     }
     var answered = false
@@ -329,6 +338,103 @@ final class MalaabAlert: NSObject, FlutterPlugin {
     var top = window?.rootViewController
     while let presented = top?.presentedViewController, !presented.isBeingDismissed { top = presented }
     return top
+  }
+}
+
+/// The iPhone's own Arabic letters for the app's text (the channel
+/// «malaab/font»). Flutter finds the system font for Latin letters but falls
+/// back to an old one (Geeza Pro) for Arabic, so the app's Arabic looked
+/// unlike the rest of the phone. This hands the app the font the phone itself
+/// writes Arabic with, read from the phone each time and kept nowhere.
+final class MalaabFont: NSObject, FlutterPlugin {
+  static func register(with registrar: FlutterPluginRegistrar) {
+    let channel = FlutterMethodChannel(name: "malaab/font", binaryMessenger: registrar.messenger())
+    registrar.addMethodCallDelegate(MalaabFont(), channel: channel)
+  }
+
+  func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    guard call.method == "load" else {
+      result(FlutterMethodNotImplemented)
+      return
+    }
+    let system = UIFont.systemFont(ofSize: 14)
+    DispatchQueue.global(qos: .userInitiated).async {
+      let arabic = MalaabFont.arabic(in: system)
+      DispatchQueue.main.async {
+        guard let arabic = arabic else {
+          result(nil)
+          return
+        }
+        result(["family": system.familyName, "arabic": FlutterStandardTypedData(bytes: arabic)])
+      }
+    }
+  }
+
+  /// The font CoreText writes Arabic with inside [system], as a font file.
+  private static func arabic(in system: UIFont) -> Foundation.Data? {
+    let sample = "الملعب" as CFString
+    let font = CTFontCreateForString(system as CTFont, sample, CFRange(location: 0, length: CFStringGetLength(sample)))
+    guard let tags = CTFontCopyAvailableTables(font, []) else { return nil }
+    var tables = [(tag: UInt32, data: Foundation.Data)]()
+    for i in 0..<CFArrayGetCount(tags) {
+      // The array holds the tags themselves, not objects.
+      let tag = UInt32(truncatingIfNeeded: UInt(bitPattern: CFArrayGetValueAtIndex(tags, i)))
+      if let data = CTFontCopyTable(font, tag, []) { tables.append((tag, data as Foundation.Data)) }
+    }
+    guard !tables.isEmpty, tables.count < 4096 else { return nil }
+    return fontFile(tables.sorted { $0.tag < $1.tag })
+  }
+
+  /// A font file (sfnt) made of its [tables], sorted by tag.
+  private static func fontFile(_ tables: [(tag: UInt32, data: Foundation.Data)]) -> Foundation.Data {
+    func padded(_ length: Int) -> Int { (length + 3) & ~3 }
+    var header = Foundation.Data()
+    func put16(_ value: Int) { header.append(contentsOf: [UInt8(value >> 8 & 0xff), UInt8(value & 0xff)]) }
+    func put32(_ value: UInt32) { for shift in [24, 16, 8, 0] as [UInt32] { header.append(UInt8(value >> shift & 0xff)) } }
+
+    let count = tables.count
+    var power = 1
+    var log = 0
+    while power * 2 <= count {
+      power *= 2
+      log += 1
+    }
+    let cff = tables.contains { $0.tag == 0x4346_4620 || $0.tag == 0x4346_4632 }  // «CFF » or «CFF2»
+    put32(cff ? 0x4F54_544F : 0x0001_0000)
+    put16(count)
+    put16(power * 16)
+    put16(log)
+    put16(count * 16 - power * 16)
+
+    var offset = 12 + count * 16
+    for table in tables {
+      put32(table.tag)
+      put32(checksum(table.data))
+      put32(UInt32(offset))
+      put32(UInt32(table.data.count))
+      offset += padded(table.data.count)
+    }
+    var file = header
+    file.reserveCapacity(offset)
+    for table in tables {
+      file.append(table.data)
+      file.append(contentsOf: [UInt8](repeating: 0, count: padded(table.data.count) - table.data.count))
+    }
+    return file
+  }
+
+  private static func checksum(_ data: Foundation.Data) -> UInt32 {
+    data.withUnsafeBytes { (bytes: UnsafeRawBufferPointer) in
+      var sum: UInt32 = 0
+      var i = 0
+      while i < bytes.count {
+        var word: UInt32 = 0
+        for j in 0..<4 { word = word << 8 | (i + j < bytes.count ? UInt32(bytes[i + j]) : 0) }
+        sum = sum &+ word
+        i += 4
+      }
+      return sum
+    }
   }
 }
 
