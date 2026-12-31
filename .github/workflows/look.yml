@@ -1,0 +1,77 @@
+# Temporary: the app on a virtual iPhone, in pictures (tool/look).
+# They are printed in the log, small, as text.
+name: Look on iPhone
+
+on:
+  push:
+    branches: [claude/busy-ritchie-yvn46q]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: look-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  look:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Newest Xcode on the runner
+        run: |
+          XCODE=$(ls -d /Applications/Xcode*.app | sort -V | tail -n 1)
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+      - name: Start the virtual iPhone
+        run: |
+          xcrun simctl list devices available | grep -E "^--|iPhone" | tail -n 30
+          SIM=$(xcrun simctl list devices available -j | python3 -c "
+          import json, re, sys
+          all = json.load(sys.stdin)['devices']
+          found = [(tuple(map(int, re.findall(r'\d+', os_))), 'Pro' in d['name'], d['name'], d['udid']) for os_, ds in all.items() if 'iOS' in os_ for d in ds if d['name'].startswith('iPhone') and 'Max' not in d['name']]
+          best = sorted(found)[-1]
+          print(best[2:], best[0], file=sys.stderr)
+          print(best[3])")
+          echo "SIM=$SIM" >> "$GITHUB_ENV"
+          xcrun simctl boot "$SIM"
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          channel: stable
+          flutter-version: 3.50.1
+          cache: true
+      - run: flutter pub get
+      - run: flutter build ios --simulator --debug -t tool/look/iphone_look.dart
+      - name: Look
+        run: |
+          OUT="$RUNNER_TEMP/look"; mkdir -p "$OUT"
+          python3 tool/look/server.py "$OUT" > "$OUT/said.txt" 2>&1 &
+          xcrun simctl bootstatus "$SIM" -b > /dev/null
+          xcrun simctl ui "$SIM" appearance dark
+          xcrun simctl status_bar "$SIM" override --time 9:41 --batteryLevel 100 || true
+          APP=build/ios/iphonesimulator/Runner.app
+          xcrun simctl install "$SIM" "$APP"
+          xcrun simctl privacy "$SIM" grant microphone com.almalab.app
+          for part in bars snow; do
+            rm -f "$OUT/done"; echo $part > "$OUT/part"
+            xcrun simctl launch --terminate-running-process "$SIM" com.almalab.app
+            for i in $(seq 150); do [ -f "$OUT/done" ] && break; sleep 1; done
+            [ -f "$OUT/done" ] || { echo "$part did not finish"; xcrun simctl io "$SIM" screenshot "$OUT/stuck-$part.png"; }
+          done
+          cat "$OUT/said.txt"
+      - name: The app's crashes, if any
+        if: always()
+        run: ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i runner | head; f=$(ls -t ~/Library/Logs/DiagnosticReports/Runner* 2>/dev/null | head -n 1); [ -z "$f" ] || head -c 6000 "$f"
+      - name: The pictures
+        if: always()
+        run: |
+          cd "$RUNNER_TEMP/look"
+          for f in *.png; do
+            n="${f%.png}"
+            sips -Z 1240 -s format jpeg -s formatOptions 60 "$f" --out "$n.jpg" > /dev/null
+            echo "=====BEGIN $n"
+            base64 -b 3000 -i "$n.jpg"
+            echo "=====END"
+          done
+
