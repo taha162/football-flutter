@@ -23,20 +23,44 @@
 <p id="facts"></p>
 <p>1: with three pixels</p><div class="box" data-three></div>
 <p>2: without</p><div class="box"></div>
-<p>3: as it is used</p><div class="box real" data-three data-own></div>
-<p>4: in a message, then the bare code</p>
+<p>3: as measured</p><div class="box" data-measured></div>
+<p>4: as it is used</p><div class="box real" data-measured data-own></div>
+<p>5: in a message, then the bare code</p>
 <div><span class="bubble">مبروك الفوز <img class="in" src="/cup.webp" /> خوش لعبة <span class="em">😂</span> هلا</span></div>
 <div><span class="bubble" id="raw"></span></div>
 <script>
   const cup = "🏆" + String.fromCodePoint(0xe01a0 + 18), joy = "😂" + String.fromCodePoint(0xe01a0);
   const say = "هلا بيك " + cup + " حجي نلعب اليوم الساعة 8 بملعب الزهور " + joy + " وجيب وياك الكرة";
   raw.textContent = say;
+  let boxSide = null;
+  function sideOfBox() {
+    if (boxSide !== null) return boxSide;
+    const look = "position:fixed;top:0;left:0;visibility:hidden;margin:0;padding:0;border:0;font:16px/20px monospace;white-space:pre-wrap;word-break:break-all;";
+    const text = document.createElement("span");
+    const probe = document.createElement("textarea");
+    text.style.cssText = look;
+    probe.style.cssText = `${look}height:0;min-height:0;overflow:hidden`;
+    text.textContent = probe.value = "88888888";
+    document.body.append(text, probe);
+    const width = text.getBoundingClientRect().width + 1;
+    boxSide = 0;
+    for (let side = 0; side <= 5; side++) {
+      probe.style.width = `${width + side * 2}px`;
+      if (probe.scrollHeight >= 40) continue;
+      boxSide = side;
+      break;
+    }
+    text.remove();
+    probe.remove();
+    return boxSide;
+  }
   for (const box of document.querySelectorAll(".box")) {
     const area = document.createElement("textarea");
     area.value = say;
     const over = document.createElement("div"), text = document.createElement("div");
     over.className = "over";
     text.className = "text" + ("three" in box.dataset ? " three" : "");
+    if ("measured" in box.dataset) text.style.marginInline = `${sideOfBox()}px`;
     for (const part of say.split(new RegExp(`(${cup}|${joy})`, "u"))) {
       if ("own" in box.dataset && (part === cup || part === joy)) {
         const own = document.createElement("span");
@@ -51,6 +75,7 @@
     over.append(text);
     box.append(area, over);
   }
-  facts.textContent = `callout ${CSS.supports("-webkit-touch-callout", "none")} · ${navigator.userAgent.match(/Version\S*/)} · ${innerWidth}`;
+  facts.textContent = `measured ${sideOfBox()} · ${navigator.userAgent.match(/Version\S*/)} · ${navigator.userAgent.match(/OS [\d_]+/)} · ${innerWidth}`;
+  fetch("/say?" + encodeURIComponent(facts.textContent));
 </script>
 </html>

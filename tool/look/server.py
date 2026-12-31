@@ -16,6 +16,8 @@ class Look(http.server.BaseHTTPRequestHandler):
             subprocess.run(["xcrun", "simctl", "ui", "booted", part[1], part[2]], capture_output=True)
         elif part[0] == "say":
             print("SAY", urllib.parse.unquote_plus(path.query), flush=True)
+        elif part[0] == "part":
+            body = open(f"{OUT}/part", "rb").read()
         elif part[0] == "done":
             open(f"{OUT}/done", "w").close()
         else:
