@@ -19,6 +19,7 @@ import '../../ui/form.dart';
 import '../../ui/glass.dart' show confirmDialog;
 import '../../ui/icons.dart';
 import '../../ui/kit.dart';
+import '../../ui/person.dart';
 import '../../ui/toast.dart';
 import '../../data/deposit.dart' show bookingReceiptUrl;
 import '../../ui/media_player.dart' show openImage;
@@ -551,7 +552,15 @@ class StaffRow extends StatelessWidget {
           runSpacing: 6,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            T(b.kind == 'block' ? st('bookings.blocked') : (b.requester ?? b.customerName ?? st('bookings.walkIn')), weight: FontWeight.w700, size: 16),
+            PersonTap(
+              id: b.kind == 'block' ? null : b.requesterId,
+              name: b.requester ?? '',
+              child: T(
+                b.kind == 'block' ? st('bookings.blocked') : (b.requester ?? b.customerName ?? st('bookings.walkIn')),
+                weight: FontWeight.w700,
+                size: 16,
+              ),
+            ),
             Tag(
               st('bookings.status.${b.status}'),
               tone: switch (b.status) {
@@ -1361,9 +1370,20 @@ class _StaffTabState extends State<_StaffTab> {
                   ),
                   child: Row(
                     children: [
-                      Avatar(name: s.name, url: publicUrl('avatars', s.avatar), size: 36),
-                      const SizedBox(width: 10),
-                      Expanded(child: T(s.name, maxLines: 1)),
+                      Expanded(
+                        child: PersonTap(
+                          id: s.userId,
+                          name: s.name,
+                          child: Row(
+                            children: [
+                              Avatar(name: s.name, url: publicUrl('avatars', s.avatar), size: 36),
+                              const SizedBox(width: 10),
+                              Expanded(child: T(s.name, maxLines: 1)),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
                       Tag(st('venueDashboard.role.${s.role}'), tone: s.role == 'owner' ? c.accentText : null),
                       if (widget.owner && s.role != 'owner') ...[
                         const SizedBox(width: 6),
@@ -1412,7 +1432,9 @@ class _StaffTabState extends State<_StaffTab> {
               for (final p in _found ?? const <({String id, String name})>[])
                 Row(
                   children: [
-                    Expanded(child: T(p.name, maxLines: 1)),
+                    Expanded(
+                      child: PersonTap(id: p.id, name: p.name, child: T(p.name, maxLines: 1)),
+                    ),
                     SmallButton(
                       icon: PhBold.userPlus,
                       label: st('venueDashboard.addStaff'),

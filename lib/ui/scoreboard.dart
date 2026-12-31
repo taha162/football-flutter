@@ -194,7 +194,7 @@ class _ScoreboardState extends State<Scoreboard> {
                   const SizedBox(height: 14),
                   Row(
                     children: [
-                      Faces(faces: widget.faces, size: 30, ring: const Color(0xFF0F2E1D)),
+                      Faces(faces: widget.faces, size: 30, ring: const Color(0xFF0F2E1D), matchId: m.id, count: m.confirmedCount),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Column(

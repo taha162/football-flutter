@@ -21,6 +21,8 @@ import '../../ui/fading_header.dart';
 import '../../ui/glass.dart';
 import '../../ui/icons.dart';
 import '../../ui/kit.dart';
+import '../../ui/person.dart';
+import '../../ui/score.dart';
 import '../../ui/match_card.dart' show night;
 
 const positions = ['goalkeeper', 'defender', 'midfielder', 'forward'];
@@ -577,9 +579,19 @@ class _Page extends ConsumerWidget {
                 ),
                 child: Row(
                   children: [
-                    Avatar(name: r.person.name, url: publicUrl('avatars', r.person.avatarPath), size: 36),
-                    const SizedBox(width: 10),
-                    Expanded(child: T(r.person.name, weight: FontWeight.w600, maxLines: 1)),
+                    Expanded(
+                      child: PersonTap(
+                        id: r.userId,
+                        name: r.person.name,
+                        child: Row(
+                          children: [
+                            Avatar(name: r.person.name, url: publicUrl('avatars', r.person.avatarPath), size: 36),
+                            const SizedBox(width: 10),
+                            Expanded(child: T(r.person.name, weight: FontWeight.w600, maxLines: 1)),
+                          ],
+                        ),
+                      ),
+                    ),
                     SmallButton(
                       icon: PhBold.check,
                       label: st('roster.approve'),
@@ -602,25 +614,30 @@ class _Page extends ConsumerWidget {
           if (page.isOrganizer && page.waitlist.isNotEmpty) ...[
             T(st('roster.waitlist', {'count': page.waitlist.length}), weight: FontWeight.w700),
             for (var i = 0; i < page.waitlist.length; i++)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                decoration: ShapeDecoration(
-                  color: c.surface2,
-                  shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(14)),
-                ),
-                child: Row(
-                  children: [
-                    SizedBox(
-                      width: 22,
-                      child: Text(
-                        '${i + 1}',
-                        style: TextStyle(fontFamily: Fonts.score, fontFeatures: Fonts.tabular, fontWeight: FontWeight.w700, fontSize: 18, color: c.muted),
+              PersonTap(
+                id: page.waitlist[i].person.id,
+                name: page.waitlist[i].person.name,
+                depth: 0.99,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: ShapeDecoration(
+                    color: c.surface2,
+                    shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(14)),
+                  ),
+                  child: Row(
+                    children: [
+                      SizedBox(
+                        width: 22,
+                        child: Text(
+                          '${i + 1}',
+                          style: TextStyle(fontFamily: Fonts.score, fontFeatures: Fonts.tabular, fontWeight: FontWeight.w700, fontSize: 18, color: c.muted),
+                        ),
                       ),
-                    ),
-                    Avatar(name: page.waitlist[i].person.name, url: publicUrl('avatars', page.waitlist[i].person.avatarPath), size: 30),
-                    const SizedBox(width: 10),
-                    Expanded(child: T(page.waitlist[i].person.name, maxLines: 1)),
-                  ],
+                      Avatar(name: page.waitlist[i].person.name, url: publicUrl('avatars', page.waitlist[i].person.avatarPath), size: 30),
+                      const SizedBox(width: 10),
+                      Expanded(child: T(page.waitlist[i].person.name, maxLines: 1)),
+                    ],
+                  ),
                 ),
               ),
           ],
@@ -759,26 +776,32 @@ class _Hero extends StatelessWidget {
           ),
           if (m.organizer != null) ...[
             const SizedBox(height: 14),
-            Row(
-              children: [
-                Avatar(name: m.organizer!.name, url: publicUrl('avatars', m.organizer!.avatarPath), size: 28),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Text.rich(
-                    TextSpan(
-                      style: TextStyle(fontFamily: Fonts.text, color: Colors.white.withValues(alpha: 0.75), fontSize: 14),
-                      children: [
-                        TextSpan(text: '${st('matchDetail.organizedBy')} '),
-                        TextSpan(
-                          text: m.organizer!.name,
-                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
-                        ),
-                        if (m.teamName != null) TextSpan(text: ' · ${m.teamName}'),
-                      ],
+            PersonTap(
+              id: m.organizer!.id,
+              name: m.organizer!.name,
+              child: Row(
+                children: [
+                  Avatar(name: m.organizer!.name, url: publicUrl('avatars', m.organizer!.avatarPath), size: 28),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text.rich(
+                      TextSpan(
+                        style: TextStyle(fontFamily: Fonts.text, color: Colors.white.withValues(alpha: 0.75), fontSize: 14),
+                        children: [
+                          TextSpan(text: '${st('matchDetail.organizedBy')} '),
+                          TextSpan(
+                            text: m.organizer!.name,
+                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+                          ),
+                          if (m.teamName != null) TextSpan(text: ' · ${m.teamName}'),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-              ],
+                  const SizedBox(width: 4),
+                  Icon(PhRegular.caretLeft, size: 13, color: Colors.white.withValues(alpha: 0.5)),
+                ],
+              ),
             ),
           ],
         ],
@@ -856,7 +879,7 @@ class _ResultBoard extends StatelessWidget {
   final MatchResult? result;
   final String home, away;
   final bool teamMatch;
-  final List<({String name, int goals})> scorers;
+  final List<({String id, String name, int goals})> scorers;
 
   @override
   Widget build(BuildContext context) {
@@ -873,36 +896,42 @@ class _ResultBoard extends StatelessWidget {
           if (r == null)
             T(st('result.none'), color: Colors.white.withValues(alpha: 0.75), align: TextAlign.center)
           else ...[
-            Row(
-              children: [
-                Expanded(
-                  child: T(home, weight: FontWeight.w700, color: Colors.white70, align: TextAlign.center, maxLines: 2),
-                ),
-                Flexible(
-                  flex: 2,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Directionality(
-                      textDirection: TextDirection.ltr,
-                      child: Text(
-                        '${r.home} – ${r.away}',
-                        semanticsLabel: '$home ${r.home}، $away ${r.away}',
-                        style: const TextStyle(
-                          fontFamily: Fonts.score,
-                          fontFeatures: Fonts.tabular,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 58,
-                          height: 1.1,
-                          color: Colors.white,
-                        ),
+            // A half for each team, its name over its goals: even on both
+            // sides, whatever the names' lengths or the screen's width.
+            Semantics(
+              label: '$home ${r.home}، $away ${r.away}',
+              excludeSemantics: true,
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: T(home, weight: FontWeight.w700, color: Colors.white70, align: TextAlign.center, maxLines: 2),
                       ),
-                    ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: T(away, weight: FontWeight.w700, color: Colors.white70, align: TextAlign.center, maxLines: 2),
+                      ),
+                    ],
                   ),
-                ),
-                Expanded(
-                  child: T(away, weight: FontWeight.w700, color: Colors.white70, align: TextAlign.center, maxLines: 2),
-                ),
-              ],
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Center(child: ScoreFigure(r.home, size: 64, color: r.home > r.away ? c.accent : Colors.white)),
+                      ),
+                      Container(
+                        width: 16,
+                        height: 5,
+                        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.35), borderRadius: BorderRadius.circular(3)),
+                      ),
+                      Expanded(
+                        child: Center(child: ScoreFigure(r.away, size: 64, color: r.away > r.home ? c.accent : Colors.white)),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: 10),
             Tag(st('result.status.${r.status}'), tone: r.status == 'confirmed' ? c.accent : (r.status == 'disputed' ? c.danger : c.warning)),
@@ -929,12 +958,16 @@ class _ResultBoard extends StatelessWidget {
             for (final s in scorers)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 2),
-                child: Row(
-                  children: [
-                    Icon(PhFill.soccerBall, size: 14, color: c.accent),
-                    const SizedBox(width: 6),
-                    T(s.goals > 1 ? '${s.name} × ${s.goals}' : s.name, color: Colors.white),
-                  ],
+                child: PersonTap(
+                  id: s.id,
+                  name: s.name,
+                  child: Row(
+                    children: [
+                      Icon(PhFill.soccerBall, size: 14, color: c.accent),
+                      const SizedBox(width: 6),
+                      Flexible(child: T(s.goals > 1 ? '${s.name} × ${s.goals}' : s.name, color: Colors.white)),
+                    ],
+                  ),
                 ),
               ),
           ],
@@ -965,38 +998,44 @@ class _Roster extends StatelessWidget {
         children: [
           if (rows.isEmpty) Padding(padding: const EdgeInsets.all(16), child: T(st('roster.empty'), muted: true)),
           for (var i = 0; i < rows.length; i++)
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                border: i == 0 ? null : Border(top: BorderSide(color: c.line)),
-              ),
-              child: Row(
-                children: [
-                  Avatar(name: rows[i].person.name, url: publicUrl('avatars', rows[i].person.avatarPath), size: 42),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        T(rows[i].person.name.isEmpty ? st('messages.deletedUser') : rows[i].person.name, weight: FontWeight.w600),
-                        const SizedBox(height: 4),
-                        Wrap(
-                          spacing: 4,
-                          runSpacing: 4,
-                          children: [
-                            if (rows[i].userId == organizerId) Tag(st('roster.organizer'), tone: c.accentText),
-                            if (rows[i].position != null) Tag(st('enums.position.${rows[i].position}')),
-                            if (rows[i].teamSide != null) Tag(st('roster.side.${rows[i].teamSide}'), tone: c.info),
-                            if (rows[i].promoted) Tag(st('roster.fromWaitlist'), tone: c.warning),
-                            if (showPayment && rows[i].paymentStatus != 'unpaid') Tag(st('roster.payment.${rows[i].paymentStatus}'), tone: c.success),
-                            if (rows[i].attendance != null)
-                              Tag(st('roster.attendance.${rows[i].attendance}'), tone: rows[i].attendance == 'no_show' ? c.danger : null),
-                          ],
-                        ),
-                      ],
+            PersonTap(
+              id: rows[i].userId,
+              name: rows[i].person.name,
+              depth: 0.99,
+              child: Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  border: i == 0 ? null : Border(top: BorderSide(color: c.line)),
+                ),
+                child: Row(
+                  children: [
+                    Avatar(name: rows[i].person.name, url: publicUrl('avatars', rows[i].person.avatarPath), size: 42),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          T(rows[i].person.name.isEmpty ? st('messages.deletedUser') : rows[i].person.name, weight: FontWeight.w600),
+                          const SizedBox(height: 4),
+                          Wrap(
+                            spacing: 4,
+                            runSpacing: 4,
+                            children: [
+                              if (rows[i].userId == organizerId) Tag(st('roster.organizer'), tone: c.accentText),
+                              if (rows[i].position != null) Tag(st('enums.position.${rows[i].position}')),
+                              if (rows[i].teamSide != null) Tag(st('roster.side.${rows[i].teamSide}'), tone: c.info),
+                              if (rows[i].promoted) Tag(st('roster.fromWaitlist'), tone: c.warning),
+                              if (showPayment && rows[i].paymentStatus != 'unpaid') Tag(st('roster.payment.${rows[i].paymentStatus}'), tone: c.success),
+                              if (rows[i].attendance != null)
+                                Tag(st('roster.attendance.${rows[i].attendance}'), tone: rows[i].attendance == 'no_show' ? c.danger : null),
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                    if (rows[i].person.name.isNotEmpty) ...[const SizedBox(width: 8), Icon(PhRegular.caretLeft, size: 16, color: c.faint)],
+                  ],
+                ),
               ),
             ),
         ],
@@ -1079,9 +1118,19 @@ class _OrganizerTools extends StatelessWidget {
           for (final i in page.invitations)
             Row(
               children: [
-                Avatar(name: i.person.name, url: publicUrl('avatars', i.person.avatarPath), size: 30),
-                const SizedBox(width: 10),
-                Expanded(child: T(i.person.name, maxLines: 1)),
+                Expanded(
+                  child: PersonTap(
+                    id: i.person.id,
+                    name: i.person.name,
+                    child: Row(
+                      children: [
+                        Avatar(name: i.person.name, url: publicUrl('avatars', i.person.avatarPath), size: 30),
+                        const SizedBox(width: 10),
+                        Expanded(child: T(i.person.name, maxLines: 1)),
+                      ],
+                    ),
+                  ),
+                ),
                 SmallButton(
                   icon: PhBold.x,
                   label: st('organizer.revoke'),
@@ -1190,9 +1239,19 @@ class _InviteBoxState extends State<_InviteBox> {
         for (final p in _found ?? const <Person>[])
           Row(
             children: [
-              Avatar(name: p.name, url: publicUrl('avatars', p.avatarPath), size: 34),
-              const SizedBox(width: 10),
-              Expanded(child: T(p.name, maxLines: 1)),
+              Expanded(
+                child: PersonTap(
+                  id: p.id,
+                  name: p.name,
+                  child: Row(
+                    children: [
+                      Avatar(name: p.name, url: publicUrl('avatars', p.avatarPath), size: 34),
+                      const SizedBox(width: 10),
+                      Expanded(child: T(p.name, maxLines: 1)),
+                    ],
+                  ),
+                ),
+              ),
               SmallButton(
                 icon: _sent.contains(p.id) ? PhBold.check : PhBold.paperPlaneRight,
                 label: _sent.contains(p.id) ? '✓' : st('organizer.sendInvite'),

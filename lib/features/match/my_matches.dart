@@ -118,17 +118,18 @@ class _MyMatchesScreenState extends ConsumerState<MyMatchesScreen> with LiveScre
         if (rows == null && _error == null)
           for (var i = 0; i < 3; i++) const Skeleton(height: 132, radius: 24)
         else if (rows != null && rows.isEmpty)
-          Column(
-            children: [
-              EmptyState(icon: PhFill.calendar, title: _past ? st('myMatches.emptyPast') : st('myMatches.emptyUpcoming')),
-              Wrap(
-                spacing: 8,
-                children: [
-                  SmallButton(icon: PhBold.magnifyingGlass, label: st('myMatches.find'), tone: ButtonTone.accent, onTap: () => context.go('/matches')),
-                  SmallButton(icon: PhBold.plus, label: st('myMatches.create'), onTap: () => context.push('/new-match')),
-                ],
-              ),
-            ],
+          EmptyState(
+            icon: PhFill.calendar,
+            title: _past ? st('myMatches.emptyPast') : st('myMatches.emptyUpcoming'),
+            action: Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                SmallButton(icon: PhBold.magnifyingGlass, label: st('myMatches.find'), tone: ButtonTone.accent, onTap: () => context.go('/matches')),
+                SmallButton(icon: PhBold.plus, label: st('myMatches.create'), onTap: () => context.push('/new-match')),
+              ],
+            ),
           )
         else
           for (final (i, x) in (rows ?? const <({MatchCard match, String role})>[]).indexed)

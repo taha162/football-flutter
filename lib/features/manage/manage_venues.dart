@@ -81,10 +81,7 @@ class _ManageVenuesScreenState extends ConsumerState<ManageVenuesScreen> {
                 sliver: SliverList.list(children: const [Skeleton(height: 220, radius: 22), SizedBox(height: 14), Skeleton(height: 220, radius: 22)]),
               )
             else if (rows.isEmpty)
-              SliverFillRemaining(
-                hasScrollBody: false,
-                child: EmptyState(icon: PhFill.court, title: st('venueDashboard.empty')),
-              )
+              SliverEmptyState(icon: PhFill.court, title: st('venueDashboard.empty'))
             else
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 40),

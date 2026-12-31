@@ -218,9 +218,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                 ),
               )
             else if (rows.isEmpty)
-              SliverToBoxAdapter(
-                child: EmptyState(icon: PhFill.bell, title: st('notificationsPage.empty')),
-              )
+              SliverEmptyState(icon: PhFill.bell, title: st('notificationsPage.empty'))
             else
               SliverPadding(
                 padding: EdgeInsets.fromLTRB(20, 0, 20, 24 + MediaQuery.paddingOf(context).bottom),

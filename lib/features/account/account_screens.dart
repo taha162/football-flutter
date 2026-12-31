@@ -20,6 +20,7 @@ import '../../ui/form.dart';
 import '../../ui/glass.dart';
 import '../../ui/icons.dart';
 import '../../ui/kit.dart';
+import '../../ui/person.dart';
 import '../../ui/resend_button.dart';
 import '../auth/account_flow.dart' show CodeField;
 
@@ -483,9 +484,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   for (final b in _blocked)
                     Row(
                       children: [
-                        Avatar(name: b.name, url: publicUrl('avatars', b.avatar), size: 40),
-                        const SizedBox(width: 12),
-                        Expanded(child: T(b.name, maxLines: 1)),
+                        Expanded(
+                          child: PersonTap(
+                            id: b.id,
+                            name: b.name,
+                            child: Row(
+                              children: [
+                                Avatar(name: b.name, url: publicUrl('avatars', b.avatar), size: 40),
+                                const SizedBox(width: 12),
+                                Expanded(child: T(b.name, maxLines: 1)),
+                              ],
+                            ),
+                          ),
+                        ),
                         TextButton(
                           onPressed: () async {
                             await _rpc('unblock_user', {'p_user_id': b.id});

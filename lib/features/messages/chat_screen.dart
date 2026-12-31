@@ -24,6 +24,7 @@ import 'swipe_to_reply.dart';
 import '../../data/models.dart';
 import '../../data/repository.dart';
 import '../../ui/kit.dart';
+import '../../ui/person.dart';
 import '../../ui/link_text.dart';
 import '../../ui/bits.dart';
 import '../../ui/glass.dart';
@@ -640,6 +641,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                                 mine: mine,
                                 tick: _tickOf(m),
                                 name: showName ? (_names[m.senderId] ?? st('messages.deletedUser')) : null,
+                                nameId: _names[m.senderId] == null ? null : m.senderId,
                                 quote: _quoteOf(m.replyToId, list),
                               ),
                             ),
@@ -995,11 +997,14 @@ class _Stamp extends StatelessWidget {
 }
 
 class ChatBubble extends StatelessWidget {
-  const ChatBubble({super.key, required this.message, required this.mine, this.name, this.quote, this.tick});
+  const ChatBubble({super.key, required this.message, required this.mine, this.name, this.nameId, this.quote, this.tick});
 
   final ChatMessage message;
   final bool mine;
   final String? name;
+
+  /// Whose name it is: a tap on it opens their page.
+  final String? nameId;
 
   /// One's own message's ticks (null for others' messages).
   final Tick? tick;
@@ -1205,7 +1210,15 @@ class ChatBubble extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      if (name != null) T(name!, size: 12, weight: FontWeight.w700, color: c.accentText),
+                      if (name != null)
+                        PersonTap(
+                          id: nameId,
+                          name: name!,
+                          child: Padding(
+                            padding: const EdgeInsetsDirectional.only(end: 16, bottom: 2),
+                            child: T(name!, size: 13, weight: FontWeight.w700, color: c.accentText),
+                          ),
+                        ),
                       if (quote != null)
                         Container(
                           margin: const EdgeInsets.only(bottom: 6, top: 2),

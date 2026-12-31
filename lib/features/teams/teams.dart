@@ -24,7 +24,9 @@ import '../../ui/form.dart';
 import '../../ui/glass.dart';
 import '../../ui/icons.dart';
 import '../../ui/kit.dart';
+import '../../ui/person.dart';
 import '../../ui/report.dart';
+import '../../ui/score.dart';
 import '../../ui/soon.dart';
 
 SupabaseClient get _db => Supabase.instance.client;
@@ -438,9 +440,7 @@ class _TeamScreenState extends ConsumerState<TeamScreen> with LiveScreen<TeamScr
         ],
       );
     } else if (page.team == null) {
-      body = Center(
-        child: EmptyState(icon: PhFill.usersThree, title: st('errors.team_not_found')),
-      );
+      body = EmptyState(icon: PhFill.usersThree, title: st('errors.team_not_found'));
     } else {
       final team = page.team!;
       final mine = page.members.where((m) => m.userId == me).firstOrNull;
@@ -666,18 +666,11 @@ class _TeamScreenState extends ConsumerState<TeamScreen> with LiveScreen<TeamScr
                                       if (m.result != null)
                                         Padding(
                                           padding: const EdgeInsetsDirectional.only(end: 8),
-                                          child: Directionality(
-                                            textDirection: TextDirection.ltr,
-                                            child: Text(
-                                              '${m.result!['home_score']}–${m.result!['away_score']}',
-                                              style: TextStyle(
-                                                fontFamily: Fonts.score,
-                                                fontFeatures: Fonts.tabular,
-                                                fontSize: 18,
-                                                fontWeight: FontWeight.w700,
-                                                color: c.ink,
-                                              ),
-                                            ),
+                                          child: Score(
+                                            home: (m.result!['home_score'] as num?)?.toInt() ?? 0,
+                                            away: (m.result!['away_score'] as num?)?.toInt() ?? 0,
+                                            size: 18,
+                                            color: c.ink,
                                           ),
                                         ),
                                       T(formatDay(m.startsAt), muted: true, size: 12),
@@ -1053,7 +1046,7 @@ class _ManageTeamScreenState extends ConsumerState<ManageTeamScreen> {
   List<Member> _members = const [];
   ({
     List<({String id, String userId, String? position, String? message, String name, String? avatar})> requests,
-    List<({String id, String name})> invitations,
+    List<({String id, String name, String? personId})> invitations,
     List<Recruitment> recruitment,
   })?
   _extra;
@@ -1286,7 +1279,11 @@ class _ManageTeamScreenState extends ConsumerState<ManageTeamScreen> {
                           ),
                           child: Row(
                             children: [
-                              Avatar(name: m.name, url: publicUrl('avatars', m.avatar), size: 38),
+                              PersonTap(
+                                id: m.userId,
+                                name: m.name,
+                                child: Avatar(name: m.name, url: publicUrl('avatars', m.avatar), size: 38),
+                              ),
                               const SizedBox(width: 12),
                               Expanded(child: T(m.name, weight: FontWeight.w600, maxLines: 1)),
                               Tag(st('teamManage.role.${m.role}'), tone: m.role == 'player' ? null : c.accentText),
@@ -1322,9 +1319,19 @@ class _ManageTeamScreenState extends ConsumerState<ManageTeamScreen> {
             for (final p in _found ?? const <({String id, String name, String? avatar})>[])
               Row(
                 children: [
-                  Avatar(name: p.name, url: publicUrl('avatars', p.avatar), size: 34),
-                  const SizedBox(width: 10),
-                  Expanded(child: T(p.name)),
+                  Expanded(
+                    child: PersonTap(
+                      id: p.id,
+                      name: p.name,
+                      child: Row(
+                        children: [
+                          Avatar(name: p.name, url: publicUrl('avatars', p.avatar), size: 34),
+                          const SizedBox(width: 10),
+                          Expanded(child: T(p.name)),
+                        ],
+                      ),
+                    ),
+                  ),
                   SmallButton(
                     icon: PhBold.userPlus,
                     label: st('teamManage.sendInvite'),
@@ -1340,7 +1347,9 @@ class _ManageTeamScreenState extends ConsumerState<ManageTeamScreen> {
             for (final i in extra.invitations)
               Row(
                 children: [
-                  Expanded(child: T(st('teamManage.invited', {'name': i.name}), muted: true)),
+                  Expanded(
+                    child: PersonTap(id: i.personId, name: i.name, child: T(st('teamManage.invited', {'name': i.name}), muted: true)),
+                  ),
                   SmallButton(icon: PhBold.x, label: st('teamManage.revoke'), onTap: () => _act(() => TeamActions.revoke(i.id), 'invitation_revoked')),
                 ],
               ),

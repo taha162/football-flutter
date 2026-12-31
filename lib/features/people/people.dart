@@ -419,15 +419,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
         children: const [Skeleton(height: 260, radius: 30), SizedBox(height: 14), Skeleton(height: 120, radius: 22)],
       );
     } else if (p == null) {
-      body = Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (_message != null) Notice(_message!.text, tone: _message!.tone),
-            const EmptyState(icon: PhFill.userCircle, title: 'لم نجد هذا اللاعب'),
-          ],
-        ),
-      );
+      body = EmptyState(icon: PhFill.userCircle, title: 'لم نجد هذا اللاعب', body: _message?.text);
     } else {
       final me = ref.watch(authProvider.select((a) => a.userId));
       final self = p['id'] == me;

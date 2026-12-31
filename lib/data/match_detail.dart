@@ -247,11 +247,11 @@ Future<MatchPage?> loadMatchPage(String id, String userId) async {
 }
 
 /// Goals per player, the most first.
-List<({String name, int goals})> scorers(List<MatchEvent> events) {
-  final by = <String, ({String name, int goals})>{};
+List<({String id, String name, int goals})> scorers(List<MatchEvent> events) {
+  final by = <String, ({String id, String name, int goals})>{};
   for (final e in events.where((e) => e.type == 'goal')) {
     final was = by[e.userId];
-    by[e.userId] = (name: e.name, goals: (was?.goals ?? 0) + 1);
+    by[e.userId] = (id: e.userId, name: e.name, goals: (was?.goals ?? 0) + 1);
   }
   return by.values.toList()..sort((a, b) => b.goals.compareTo(a.goals));
 }

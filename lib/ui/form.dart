@@ -334,13 +334,16 @@ class FormPage extends StatelessWidget {
         // A tap outside the fields puts the keyboard away.
         onTap: () => FocusScope.of(context).unfocus(),
         behavior: HitTestBehavior.translucent,
-        child: ListView(
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: padding.copyWith(top: padding.top + MediaQuery.paddingOf(context).top + kToolbarHeight),
-          children: [
-            for (var i = 0; i < children.length; i++) ...[if (i > 0) SizedBox(height: gap), children[i]],
-          ],
-        ),
+        // Only an empty state: it takes the whole page, in the middle.
+        child: children.length == 1 && children.single is EmptyState
+            ? children.single
+            : ListView(
+                keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                padding: padding.copyWith(top: padding.top + MediaQuery.paddingOf(context).top + kToolbarHeight),
+                children: [
+                  for (var i = 0; i < children.length; i++) ...[if (i > 0) SizedBox(height: gap), children[i]],
+                ],
+              ),
       ),
     );
   }

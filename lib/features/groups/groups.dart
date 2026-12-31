@@ -19,6 +19,7 @@ import '../../ui/image_editor.dart';
 import '../../ui/media_player.dart';
 import '../../ui/icons.dart';
 import '../../ui/kit.dart';
+import '../../ui/person.dart';
 
 SupabaseClient get _db => Supabase.instance.client;
 
@@ -98,7 +99,12 @@ class _FriendPickerState extends State<FriendPicker> {
                           ),
                           child: Row(
                             children: [
-                              Avatar(name: f.name, url: publicUrl('avatars', f.avatar), size: 40),
+                              // The row picks them; the picture opens their page.
+                              PersonTap(
+                                id: f.id,
+                                name: f.name,
+                                child: Avatar(name: f.name, url: publicUrl('avatars', f.avatar), size: 40),
+                              ),
                               const SizedBox(width: 12),
                               Expanded(
                                 child: Column(
@@ -433,7 +439,11 @@ class _GroupInfoScreenState extends ConsumerState<GroupInfoScreen> {
                       ),
                       child: Row(
                         children: [
-                          Avatar(name: m.name, url: publicUrl('avatars', m.avatar), size: 40),
+                          PersonTap(
+                            id: m.id,
+                            name: m.name,
+                            child: Avatar(name: m.name, url: publicUrl('avatars', m.avatar), size: 40),
+                          ),
                           const SizedBox(width: 12),
                           Expanded(child: T(m.id == me ? '${m.name} (${st('groups.you')})' : m.name, weight: FontWeight.w600, maxLines: 1)),
                           if (m.role == 'admin') ...[Tag(st('groups.admin'), tone: c.accentText), const SizedBox(width: 4)],

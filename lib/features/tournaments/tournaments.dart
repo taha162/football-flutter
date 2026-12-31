@@ -21,6 +21,7 @@ import '../../ui/glass.dart';
 import '../../ui/icons.dart';
 import '../../ui/kit.dart';
 import '../../ui/report.dart';
+import '../../ui/score.dart';
 import '../teams/teams.dart' show TeamLogo;
 
 const _gold = Color(0xFFFFCE54);
@@ -395,10 +396,17 @@ class FixtureList extends StatelessWidget {
                             ),
                             child: Column(
                               children: [
-                                Directionality(
-                                  textDirection: TextDirection.ltr,
-                                  child: Text(
-                                    f.homeScore != null && f.awayScore != null ? '${f.homeScore} – ${f.awayScore}' : 'VS',
+                                if (f.homeScore != null && f.awayScore != null)
+                                  Score(
+                                    home: f.homeScore!,
+                                    away: f.awayScore!,
+                                    size: 22,
+                                    color: done ? Colors.white : c.muted,
+                                    semantics: '${team(f.home, f.isBye)} ${f.homeScore}، ${team(f.away, f.isBye)} ${f.awayScore}',
+                                  )
+                                else
+                                  Text(
+                                    'VS',
                                     style: TextStyle(
                                       fontFamily: Fonts.score,
                                       fontFeatures: Fonts.tabular,
@@ -407,7 +415,6 @@ class FixtureList extends StatelessWidget {
                                       color: done ? Colors.white : c.muted,
                                     ),
                                   ),
-                                ),
                                 if (f.homePens != null)
                                   T(
                                     '(${f.homePens}–${f.awayPens} ${st('tournament.pens')})',
@@ -725,9 +732,7 @@ class _TournamentScreenState extends ConsumerState<TournamentScreen> with LiveSc
         ],
       );
     } else if (page.tournament == null) {
-      body = Center(
-        child: EmptyState(icon: PhFill.trophy, title: st('errors.tournament_not_found')),
-      );
+      body = EmptyState(icon: PhFill.trophy, title: st('errors.tournament_not_found'));
     } else {
       final t = page.tournament!;
       final organizer = me == t.organizerId;
