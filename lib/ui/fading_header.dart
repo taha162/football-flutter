@@ -7,8 +7,8 @@ import 'bits.dart';
 import 'glass.dart';
 
 /// Over the photo the bar is clear (the back button floats on it); once the
-/// page scrolls past the photo the bar turns to glass with the venue's name,
-/// so nothing scrolls under the back button or the clock. For pages that
+/// page scrolls past the photo the page melts away under the venue's name,
+/// so nothing is read under the back button or the clock. For pages that
 /// open on a photo or a dark board (a venue, a match).
 class FadingHeaderScaffold extends StatefulWidget {
   const FadingHeaderScaffold({super.key, required this.body, this.title, this.bottom, this.actions = const [], this.darkTop = true, this.actionsFor});
@@ -76,23 +76,7 @@ class FadingHeaderScaffoldScaffoldState extends State<FadingHeaderScaffold> {
                 opacity: _t,
                 child: Text(widget.title!, maxLines: 1, overflow: TextOverflow.ellipsis),
               ),
-        flexibleSpace: _t == 0
-            ? null
-            : Opacity(
-                opacity: _t,
-                child: LiquidGlass(
-                  radius: 0,
-                  rim: false,
-                  shadow: false,
-                  backdrop: true,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      border: Border(bottom: BorderSide(color: c.line)),
-                    ),
-                    child: const SizedBox.expand(),
-                  ),
-                ),
-              ),
+        flexibleSpace: _t == 0 ? null : Opacity(opacity: _t, child: const TopFade()),
       ),
       body: NotificationListener<ScrollNotification>(onNotification: _onScroll, child: widget.body),
       bottomNavigationBar: widget.bottom,

@@ -61,7 +61,7 @@ class _ManageVenuesScreenState extends ConsumerState<ManageVenuesScreen> {
     final scale = textScaleOf(context);
     final columns = columnsFor(MediaQuery.sizeOf(context).width - 40, min: 150 * scale, most: 3);
     return Scaffold(
-      appBar: AppBar(title: Text(st('venueDashboard.title'))),
+      appBar: PageBar(title: st('venueDashboard.title')),
       body: RefreshIndicator.adaptive(
         onRefresh: _load,
         child: CustomScrollView(

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/theme.dart';
+import 'bits.dart' show PageBar;
 import 'design_system/turf_ball_switch.dart';
 import 'glass.dart';
 import 'icons.dart';
@@ -323,27 +324,9 @@ class FormPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     return Scaffold(
       extendBodyBehindAppBar: true,
-      appBar: AppBar(
-        title: Text(title),
-        backgroundColor: Colors.transparent,
-        surfaceTintColor: Colors.transparent,
-        actions: actions,
-        flexibleSpace: LiquidGlass(
-          radius: 0,
-          backdrop: true,
-          shadow: false,
-          rim: false,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              border: Border(bottom: BorderSide(color: c.line.withValues(alpha: 0.8), width: 0.5)),
-            ),
-            child: const SizedBox.expand(),
-          ),
-        ),
-      ),
+      appBar: PageBar(title: title, actions: actions),
       body: GestureDetector(
         // A tap outside the fields puts the keyboard away.
         onTap: () => FocusScope.of(context).unfocus(),

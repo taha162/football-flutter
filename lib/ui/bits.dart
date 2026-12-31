@@ -91,9 +91,12 @@ Future<void> _openMap(BuildContext context, double lat, double lng, {String? nam
 
 /// A titled part of a page.
 class Section extends StatelessWidget {
-  const Section({super.key, required this.title, required this.children, this.index = 0});
+  const Section({super.key, required this.title, required this.children, this.index = 0, this.action});
 
   final String title;
+
+  /// A button at the end of the title's line.
+  final Widget? action;
   final List<Widget> children;
   final int index;
 
@@ -103,11 +106,56 @@ class Section extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Semantics(header: true, child: T(title, size: 19, weight: FontWeight.w700)),
+        if (action == null)
+          Semantics(header: true, child: T(title, size: 19, weight: FontWeight.w700))
+        else
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            runSpacing: 6,
+            children: [
+              Semantics(header: true, child: T(title, size: 19, weight: FontWeight.w700)),
+              action!,
+            ],
+          ),
         for (final c in children) ...[const SizedBox(height: 10), c],
       ],
     ),
   );
+}
+
+/// Short facts side by side, each with its icon; one that doesn't fit goes to
+/// the next line whole, so no separator is left hanging at the end of a line.
+class Facts extends StatelessWidget {
+  const Facts(this.facts, {super.key, this.size = 14});
+
+  final List<(IconData, String)> facts;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Wrap(
+      spacing: 14,
+      runSpacing: 5,
+      children: [
+        for (final (icon, text) in facts)
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: EdgeInsets.only(top: MediaQuery.textScalerOf(context).scale(size) * 0.22),
+                child: Icon(icon, size: size + 2, color: c.faint),
+              ),
+              const SizedBox(width: 5),
+              Flexible(child: T(text, muted: true, size: size)),
+            ],
+          ),
+      ],
+    );
+  }
 }
 
 /// A card: a flat fill, no border and no shadow.
@@ -395,50 +443,125 @@ class GlassBack extends StatelessWidget {
   );
 }
 
-/// A page's sections (or a list's filters): pills that scroll sideways on
-/// a small phone; the chosen one dark.
-class PillTabs<V> extends StatelessWidget {
-  const PillTabs({super.key, required this.tabs, required this.value, required this.onChanged});
+/// A page's bar: the round glass button back, the title, and the page melting
+/// away under them (see [TopFade]).
+class PageBar extends StatelessWidget implements PreferredSizeWidget {
+  const PageBar({super.key, required this.title, this.actions = const []});
 
-  final List<(V, String)> tabs;
-  final V value;
-  final ValueChanged<V> onChanged;
+  final String title;
+  final List<Widget> actions;
+
+  @override
+  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final back = ModalRoute.canPopOf(context) ?? false;
+    return AppBar(
+      title: Text(title),
+      backgroundColor: Colors.transparent,
+      surfaceTintColor: Colors.transparent,
+      automaticallyImplyLeading: false,
+      leadingWidth: GlassBack.width,
+      leading: back ? GlassBack(onTap: () => Navigator.of(context).maybePop(), onDark: c.dark) : null,
+      actions: actions.isEmpty ? null : [...actions, const SizedBox(width: GlassBack.inset)],
+      flexibleSpace: const TopFade(),
+    );
+  }
+}
+
+/// A page's sections (or a list's filters): pills that scroll sideways on
+/// a small phone; the chosen one dark. They run out to the screen's edges
+/// ([bleed]: the page's own margin), never cut short beside it, and the
+/// chosen one comes into view.
+class PillTabs<V> extends StatefulWidget {
+  const PillTabs({super.key, required this.tabs, required this.value, required this.onChanged, this.bleed = 20});
+
+  final List<(V, String)> tabs;
+  final V value;
+  final ValueChanged<V> onChanged;
+  final double bleed;
+
+  @override
+  State<PillTabs<V>> createState() => _PillTabsState<V>();
+}
+
+class _PillTabsState<V> extends State<PillTabs<V>> {
+  final _chosen = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    _show(Duration.zero);
+  }
+
+  @override
+  void didUpdateWidget(PillTabs<V> old) {
+    super.didUpdateWidget(old);
+    if (old.value != widget.value) _show(MediaQuery.of(context).disableAnimations ? Duration.zero : const Duration(milliseconds: 260));
+  }
+
+  void _show(Duration duration) => WidgetsBinding.instance.addPostFrameCallback((_) {
+    final at = _chosen.currentContext;
+    // Only its own row moves, never the page around it.
+    if (!mounted || at == null || !at.mounted) return;
+    final row = Scrollable.maybeOf(at, axis: Axis.horizontal);
+    final box = at.findRenderObject();
+    if (row == null || box == null) return;
+    row.position.ensureVisible(box, alignment: 0.5, duration: duration, curve: Motion.easeOut);
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final tabs = widget.tabs;
     return SizedBox(
       height: 44,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(vertical: 1),
-        itemCount: tabs.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 8),
-        itemBuilder: (context, i) {
-          final (key, label) = tabs[i];
-          final on = key == value;
-          return Semantics(
-            selected: on,
-            button: true,
-            child: Tap(
-              onTap: () {
-                HapticFeedback.selectionClick();
-                onChanged(key);
-              },
-              child: LiquidGlass(
-                radius: null,
-                tint: on ? c.ink : null,
-                tintStrength: 0.9,
-                interactive: true,
-                child: Container(
-                  alignment: Alignment.center,
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: T(label, weight: FontWeight.w700, color: on ? c.bg : c.ink),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final width = box.maxWidth + 2 * widget.bleed;
+          return OverflowBox(minWidth: width, maxWidth: width, child: _row(context, tabs));
+        },
+      ),
+    );
+  }
+
+  Widget _row(BuildContext context, List<(V, String)> tabs) {
+    final c = context.colors;
+    final value = widget.value;
+    final onChanged = widget.onChanged;
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: EdgeInsets.symmetric(vertical: 1, horizontal: widget.bleed),
+      child: Row(
+        children: [
+          for (final (i, (key, label)) in tabs.indexed) ...[
+            if (i > 0) const SizedBox(width: 8),
+            Semantics(
+              key: key == value ? _chosen : null,
+              selected: key == value,
+              button: true,
+              child: Tap(
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  onChanged(key);
+                },
+                child: LiquidGlass(
+                  radius: null,
+                  tint: key == value ? c.ink : null,
+                  tintStrength: 0.9,
+                  interactive: true,
+                  child: Container(
+                    height: 42,
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: T(label, weight: FontWeight.w700, color: key == value ? c.bg : c.ink),
+                  ),
                 ),
               ),
             ),
-          );
-        },
+          ],
+        ],
       ),
     );
   }

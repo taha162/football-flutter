@@ -121,6 +121,9 @@ import flutter_callkit_incoming
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "MalaabAlert") {
       MalaabAlert.register(with: registrar)
     }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "MalaabGlass") {
+      MalaabGlass.register(with: registrar)
+    }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "MalaabFont") {
       MalaabFont.register(with: registrar)
     }
@@ -339,6 +342,50 @@ final class MalaabAlert: NSObject, FlutterPlugin {
     while let presented = top?.presentedViewController, !presented.isBeingDismissed { top = presented }
     return top
   }
+}
+
+/// Apple's own Liquid Glass behind the app's sheets and menus (the view
+/// «malaab/glass», asked for on iOS 26 or later): the system's effect, which
+/// bends and lights what is behind it; Flutter draws the words over it. It
+/// follows Reduce Transparency and Increase Contrast by itself.
+final class MalaabGlass: NSObject, FlutterPlatformViewFactory {
+  static func register(with registrar: FlutterPluginRegistrar) {
+    registrar.register(MalaabGlass(), withId: "malaab/glass")
+  }
+
+  func createArgsCodec() -> FlutterMessageCodec & NSObjectProtocol {
+    FlutterStandardMessageCodec.sharedInstance()
+  }
+
+  func create(withFrame frame: CGRect, viewIdentifier viewId: Int64, arguments args: Any?) -> FlutterPlatformView {
+    MalaabGlassView(frame: frame, args: args as? [String: Any] ?? [:])
+  }
+}
+
+final class MalaabGlassView: NSObject, FlutterPlatformView {
+  private let glass: UIVisualEffectView
+
+  init(frame: CGRect, args: [String: Any]) {
+    glass = UIVisualEffectView(frame: frame)
+    super.init()
+    glass.isUserInteractionEnabled = false
+    glass.overrideUserInterfaceStyle = (args["dark"] as? Bool ?? false) ? .dark : .light
+    let radius = args["radius"] as? Double
+    #if compiler(>=6.2)
+    if #available(iOS 26.0, *) {
+      glass.cornerConfiguration = radius.map { .corners(radius: .fixed($0)) } ?? .capsule()
+      glass.effect = UIGlassEffect()
+      return
+    }
+    #endif
+    // Older systems have no Liquid Glass (the app draws its own there): a plain material.
+    glass.effect = UIBlurEffect(style: .systemMaterial)
+    glass.layer.cornerRadius = radius ?? 22
+    glass.layer.cornerCurve = .continuous
+    glass.clipsToBounds = true
+  }
+
+  func view() -> UIView { glass }
 }
 
 /// The iPhone's own Arabic letters for the app's text (the channel
