@@ -235,39 +235,50 @@ class GlassIconButton extends StatelessWidget {
 
 /// The top of a page under its bar, as iOS 26 has it: no block of glass and
 /// no line; what scrolls up melts into the page's own colour, and only the
-/// round buttons are glass. It reaches a little past the bar.
+/// round buttons are glass. Behind the clock and the title it is the page's
+/// colour whole, so nothing is read through them; it melts just below.
 class TopFade extends StatelessWidget {
   const TopFade({super.key});
 
-  static const _reach = 14.0;
+  /// Where it starts to melt (from the bar's lower edge) and how far past the bar it goes.
+  static const _inside = 14.0, _reach = 18.0;
 
   @override
   Widget build(BuildContext context) {
     final bg = context.colors.bg;
     return IgnorePointer(
-      child: Stack(
-        clipBehavior: Clip.none,
-        fit: StackFit.expand,
-        children: [
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: -_reach,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    for (final a in const [0.98, 0.96, 0.86, 0.56, 0.2, 0.0]) bg.withValues(alpha: a),
-                  ],
-                  stops: const [0, 0.5, 0.68, 0.83, 0.94, 1],
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final height = box.maxHeight + _reach;
+          final from = ((box.maxHeight - _inside) / height).clamp(0.0, 1.0);
+          return Stack(
+            clipBehavior: Clip.none,
+            fit: StackFit.expand,
+            children: [
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                bottom: -_reach,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        for (final a in const [1.0, 1.0, 0.86, 0.54, 0.22, 0.06, 0.0]) bg.withValues(alpha: a),
+                      ],
+                      stops: [
+                        0,
+                        for (final t in const [0.0, 0.25, 0.45, 0.65, 0.82, 1.0]) from + (1 - from) * t,
+                      ],
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ),
-        ],
+            ],
+          );
+        },
       ),
     );
   }
