@@ -7,6 +7,7 @@ library;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/site_api.dart';
+import 'booking_rules.dart';
 import 'models.dart';
 
 SupabaseClient get _db => Supabase.instance.client;
@@ -148,7 +149,8 @@ class StaffBooking {
       depositCheckNotes = [for (final n in (j['deposit_check_notes'] as List?) ?? const []) n.toString()],
       field = (j['field'] as Map?)?['name'] as String?,
       requester = (j['requester'] as Map?)?['display_name'] as String?,
-      requesterId = j['requested_by'] as String?;
+      requesterId = j['requested_by'] as String?,
+      deletable = j.containsKey('venue_removed_at') && j['venue_removed_at'] == null;
 
   final String id, fieldId, kind, status, startsAt, endsAt, currency;
   final String? expiresAt, customerNote, customerName, decisionNote, matchId, depositStatus, depositReference, field, requester, requesterId;
@@ -158,6 +160,12 @@ class StaffBooking {
   final List<String> depositCheckNotes;
   final num price;
   final num? depositAmount;
+
+  /// The database can delete bookings (migration 0070), and this one is still in the venue's records.
+  final bool deletable;
+
+  bool removable([DateTime? now]) =>
+      deletable && bookingRemovable(status: status, endsAt: endsAt, expiresAt: expiresAt, depositStatus: depositStatus, now: now);
 }
 
 /// The venues the member runs, with their role.
@@ -225,11 +233,36 @@ Future<VenueBookings> loadVenueBookings(String venueId, String date) async {
   final refunds = [for (final b in r[1]) StaffBooking(b)];
   final day = [
     for (final b in r[2])
-      if (onBaghdadDay(b['starts_at'] as String, date)) StaffBooking(b),
+      if (b['venue_removed_at'] == null && onBaghdadDay(b['starts_at'] as String, date)) StaffBooking(b),
   ];
   final ids = {...pending, ...day, ...refunds}.map((b) => b.id).toList();
   final convs = ids.isEmpty ? const <Map<String, dynamic>>[] : await _db.from('conversations').select('id, booking_id').inFilter('booking_id', ids);
   return (pending: pending, refunds: refunds, day: day, conversations: {for (final c in convs) c['booking_id'] as String: c['id'] as String});
+}
+
+typedef PastBookings = ({List<StaffBooking> rows, bool more, Map<String, String> conversations});
+
+/// What is over, the latest first; deposits to give back have their own list.
+Future<PastBookings> loadPastBookings(String venueId, int limit) async {
+  final now = DateTime.now().toUtc().toIso8601String();
+  final data = await _db
+      .from('bookings')
+      .select(_booking)
+      .eq('venue_id', venueId)
+      .or('ends_at.lte."$now",status.in.(rejected,cancelled,expired)')
+      .or('deposit_status.is.null,deposit_status.neq.refund_due')
+      .order('starts_at', ascending: false)
+      .order('id', ascending: false)
+      .limit(limit + 1);
+  final rows = [
+    for (final b in data.take(limit))
+      // An admin still reads the ones the venue deleted.
+      if (b['venue_removed_at'] == null) StaffBooking(b),
+  ];
+  final convs = rows.isEmpty
+      ? const <Map<String, dynamic>>[]
+      : await _db.from('conversations').select('id, booking_id').inFilter('booking_id', [for (final b in rows) b.id]);
+  return (rows: rows, more: data.length > limit, conversations: {for (final c in convs) c['booking_id'] as String: c['id'] as String});
 }
 
 typedef VenueReport = ({int requests, int confirmed, int rejected, int cancelled, num hours, int noShowRate, num value});
@@ -420,6 +453,15 @@ abstract final class VenueActions {
       _site({'op': 'cancel', 'booking_id': booking, if (reason != null && reason.isNotEmpty) 'reason': reason});
 
   static Future<void> refunded(String booking) => _db.rpc('mark_deposit_refunded', params: {'p_booking_id': booking});
+
+  /// Takes bookings that are over out of the venue's records: one, or all of them.
+  static Future<void> removeBookings(String venue, [String? booking]) => _db.rpc(
+    'venue_remove_bookings',
+    params: {
+      'p_venue_id': venue,
+      'p_ids': booking == null ? null : [booking],
+    },
+  );
 
   static Future<void> outcome(String booking, String status) => _db.rpc('mark_booking_outcome', params: {'p_booking_id': booking, 'p_status': status});
 

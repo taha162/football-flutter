@@ -3,13 +3,15 @@ import 'dart:async';
 import '../../core/chat_types.dart';
 
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/format.dart';
-import '../../data/repository.dart' show publicUrl;
+import '../../core/errors.dart';
+import '../../data/repository.dart' show dbCode, publicUrl;
 import '../../ui/link_text.dart' show openLink;
 import '../../core/links.dart';
 import '../../core/session.dart';
@@ -22,6 +24,7 @@ import '../../ui/icons.dart';
 import '../../ui/kit.dart';
 import '../../ui/layout.dart';
 import '../../ui/soon.dart';
+import '../../ui/toast.dart';
 
 SupabaseClient get _db => Supabase.instance.client;
 
@@ -147,6 +150,40 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     }();
   }
 
+  /// Deletes one, or (without one) all of them: gone from the list at once,
+  /// and back with a word if the database couldn't.
+  Future<void> _delete([NotificationRow? r]) async {
+    if (r == null) {
+      final ok = await confirmDialog(
+        context,
+        title: st('notificationsPage.clearTitle'),
+        body: st('notificationsPage.clearNote'),
+        confirm: st('notificationsPage.clear'),
+        destructive: true,
+      );
+      if (!ok || !mounted) return;
+    }
+    final before = _rows ?? const <NotificationRow>[];
+    HapticFeedback.lightImpact();
+    setState(() {
+      _rows = r == null ? [] : [...before.where((x) => x.id != r.id)];
+      if (r == null) _more = false;
+    });
+    try {
+      await _db.rpc(
+        'delete_notifications',
+        params: {
+          'p_ids': r == null ? null : [r.id],
+        },
+      );
+      if (mounted && _rows!.isEmpty && r != null) await _load();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _rows = before);
+      showToast(context, errorText(dbCode(e)), tone: Tone.danger);
+    }
+  }
+
   void _open(NotificationRow r) {
     final href = notificationHref(r.type, r.payload);
     // The admins' web address: opened as any link (the app's own screen for the site's pages).
@@ -186,10 +223,17 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                 child: Ends(
                   runGap: 0,
                   start: Semantics(header: true, child: T(st('notificationsPage.title'), size: 30, weight: FontWeight.w700)),
-                  end: TextButton.icon(
-                    onPressed: () => context.push('/settings'),
-                    icon: Icon(PhRegular.gear, size: 18, color: c.accentText),
-                    label: T(st('notificationsPage.preferences'), color: c.accentText, weight: FontWeight.w600),
+                  end: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (rows != null && rows.isNotEmpty)
+                        TextButton.icon(
+                          onPressed: _delete,
+                          icon: Icon(PhRegular.trash, size: 18, color: c.danger),
+                          label: T(st('notificationsPage.clear'), color: c.danger, weight: FontWeight.w600),
+                        ),
+                      GlassIconButton(icon: PhRegular.gear, label: st('notificationsPage.preferences'), size: 40, onTap: () => context.push('/settings')),
+                    ],
                   ),
                 ),
               ),
@@ -226,7 +270,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                   itemBuilder: (_, i) => Rise(
                     key: ValueKey(rows[i].id),
                     index: i % 12,
-                    child: _Item(row: rows[i], onTap: () => _open(rows[i])),
+                    child: _Item(row: rows[i], onTap: () => _open(rows[i]), onDelete: () => _delete(rows[i])),
                   ),
                 ),
               ),
@@ -238,10 +282,10 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
 }
 
 class _Item extends StatelessWidget {
-  const _Item({required this.row, required this.onTap});
+  const _Item({required this.row, required this.onTap, required this.onDelete});
 
   final NotificationRow row;
-  final VoidCallback onTap;
+  final VoidCallback onTap, onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -251,64 +295,100 @@ class _Item extends StatelessWidget {
     String part(String k) => row.payload[k] is String ? row.payload[k] as String : '';
     final text = broadcast ? '${part('title')}: ${part('body')}' : notificationText(row.type, row.payload);
     final image = broadcast ? publicUrl('broadcasts', part('image').isEmpty ? null : part('image')) : null;
-    return Tap(
-      onTap: onTap,
-      depth: 0.98,
-      label: unread ? '${st('notificationsPage.new')}: $text' : text,
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: unread ? c.accent.withValues(alpha: 0.10) : c.surface,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: unread ? c.accent.withValues(alpha: 0.4) : c.line),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: ShapeDecoration(
-                color: unread ? c.accent : c.surface2,
-                shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(14)),
+    // Swiped away either way, or deleted with its cross.
+    return Dismissible(
+      key: ValueKey('swipe${row.id}'),
+      onDismissed: (_) => onDelete(),
+      background: const _Swiped(start: true),
+      secondaryBackground: const _Swiped(start: false),
+      child: Tap(
+        onTap: onTap,
+        depth: 0.98,
+        label: unread ? '${st('notificationsPage.new')}: $text' : text,
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: unread ? c.accent.withValues(alpha: 0.10) : c.surface,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: unread ? c.accent.withValues(alpha: 0.4) : c.line),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: ShapeDecoration(
+                  color: unread ? c.accent : c.surface2,
+                  shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+                child: Icon(notificationIcon(row.type), size: 21, color: unread ? c.accentInk : c.muted),
               ),
-              child: Icon(notificationIcon(row.type), size: 21, color: unread ? c.accentInk : c.muted),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (broadcast) ...[
-                    // The admins' own title and text.
-                    T(part('title'), weight: FontWeight.w700),
-                    const SizedBox(height: 2),
-                    T(part('body'), color: c.muted),
-                  ] else
-                    T(text, weight: unread ? FontWeight.w600 : FontWeight.w400),
-                  if (image != null) ...[
-                    const SizedBox(height: 10),
-                    ClipRSuperellipse(
-                      borderRadius: BorderRadius.circular(14),
-                      child: AspectRatio(
-                        aspectRatio: 2,
-                        child: CachedNetworkImage(
-                          imageUrl: image,
-                          fit: BoxFit.cover,
-                          memCacheWidth: 900,
-                          errorWidget: (_, _, _) => ColoredBox(color: c.surface2),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (broadcast) ...[
+                      // The admins' own title and text.
+                      T(part('title'), weight: FontWeight.w700),
+                      const SizedBox(height: 2),
+                      T(part('body'), color: c.muted),
+                    ] else
+                      T(text, weight: unread ? FontWeight.w600 : FontWeight.w400),
+                    if (image != null) ...[
+                      const SizedBox(height: 10),
+                      ClipRSuperellipse(
+                        borderRadius: BorderRadius.circular(14),
+                        child: AspectRatio(
+                          aspectRatio: 2,
+                          child: CachedNetworkImage(
+                            imageUrl: image,
+                            fit: BoxFit.cover,
+                            memCacheWidth: 900,
+                            errorWidget: (_, _, _) => ColoredBox(color: c.surface2),
+                          ),
                         ),
                       ),
-                    ),
+                    ],
+                    const SizedBox(height: 4),
+                    T(formatListTime(row.createdAt), size: 12, color: c.faint),
                   ],
-                  const SizedBox(height: 4),
-                  T(formatListTime(row.createdAt), size: 12, color: c.faint),
-                ],
+                ),
               ),
-            ),
-          ],
+              Tap(
+                onTap: onDelete,
+                label: '${st('notificationsPage.delete')}: $text',
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(12, 2, 0, 12),
+                  child: Icon(PhBold.x, size: 16, color: c.faint),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
+    );
+  }
+}
+
+/// What shows under a notification being swiped away.
+class _Swiped extends StatelessWidget {
+  const _Swiped({required this.start});
+
+  final bool start;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      alignment: start ? AlignmentDirectional.centerStart : AlignmentDirectional.centerEnd,
+      padding: const EdgeInsets.symmetric(horizontal: 22),
+      decoration: ShapeDecoration(
+        color: c.danger.withValues(alpha: 0.14),
+        shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(20)),
+      ),
+      child: Icon(PhFill.trash, size: 22, color: c.danger),
     );
   }
 }

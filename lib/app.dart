@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'core/calls.dart';
 import 'core/home_widget_sync.dart';
 import 'core/live_hub.dart';
 import 'core/push.dart';
@@ -178,7 +179,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/friends',
-        builder: (_, _) => const Readable(child: FriendsScreen()),
+        builder: (_, s) => Readable(child: FriendsScreen(adding: s.extra == 'add')),
       ),
       GoRoute(
         path: '/player/:id',
@@ -353,7 +354,7 @@ class _Tabs extends ConsumerWidget {
     return BackdropGroup(
       child: Scaffold(
         extendBody: true,
-        body: Readable(child: shell),
+        body: SeasonReach(child: Readable(child: shell)),
         bottomNavigationBar: SeasonShelf(
           child: GlassTabBar(
             items: items,
@@ -444,6 +445,7 @@ class _MalaabAppState extends ConsumerState<MalaabApp> {
         unawaited(Opening.refresh());
         unawaited(Seasons.refresh());
         if (ref.read(authProvider).userId != null) unawaited(refreshPushRegistration());
+        ref.read(callProvider).resumed();
         _askToRate();
       },
     );

@@ -56,10 +56,7 @@ Future<bool> registerForPush() async {
     // The first time, the phone asks the member: they may take their time.
     final token = await _channel.invokeMethod<String>('token').timeout(const Duration(minutes: 3));
     if (token == null || token.isEmpty) return false;
-    await Supabase.instance.client.rpc(
-      'register_push_device',
-      params: {'p_token': token, 'p_platform': defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android'},
-    );
+    await _register(token, defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android');
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_tokenKey, token);
     _registeredAt = DateTime.now();
@@ -75,12 +72,25 @@ Future<bool> registerForPush() async {
   return ok;
 }
 
+/// Says too that this app can join a group's call, so the site rings the phone
+/// for one (migration 0072; a database from before it only knows the two).
+Future<void> _register(String token, String platform) async {
+  final db = Supabase.instance.client;
+  final params = <String, dynamic>{'p_token': token, 'p_platform': platform};
+  try {
+    await db.rpc('register_push_device', params: {...params, 'p_group_calls': true});
+  } on PostgrestException catch (e) {
+    if (e.code != 'PGRST202') rethrow;
+    await db.rpc('register_push_device', params: params);
+  }
+}
+
 /// iPhone: the PushKit token calls ring through with the app closed (the
 /// site's VoIP push, migration 0054). It can come before or after sign-in.
 Future<void> _registerVoip(String? token) async {
   if (token == null || token.length < 20 || Supabase.instance.client.auth.currentSession == null) return;
   try {
-    await Supabase.instance.client.rpc('register_push_device', params: {'p_token': token, 'p_platform': 'ios_voip'});
+    await _register(token, 'ios_voip');
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_voipKey, token);
   } catch (_) {}

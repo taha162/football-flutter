@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/services.dart';
@@ -239,7 +241,7 @@ class _ManageVenueScreenState extends ConsumerState<ManageVenueScreen> with Live
               'profile' => _ProfileTab(key: ValueKey('profile$_version'), venue: v, deposit: data.deposit, act: _act, reload: _load, say: _say),
               'staff' => _StaffTab(venueId: v.id, owner: data.role == 'owner', act: _act, tick: _tick),
               'reports' => _ReportsTab(venueId: v.id, currency: v.currency),
-              _ => _BookingsTab(venue: v, act: _act, tick: _tick),
+              _ => _BookingsTab(venue: v, canManage: canManage, act: _act, tick: _tick),
             },
           ),
         ),
@@ -283,9 +285,12 @@ class _Alert extends StatelessWidget {
 /// Requests to answer, deposits to give back, a day's calendar by court, and
 /// recording a booking by hand.
 class _BookingsTab extends StatefulWidget {
-  const _BookingsTab({required this.venue, required this.act, this.tick});
+  const _BookingsTab({required this.venue, required this.canManage, required this.act, this.tick});
 
   final ManagedVenue venue;
+
+  /// The owner and managers: they alone delete past bookings.
+  final bool canManage;
   final StaffAct act;
 
   /// The dashboard's live changes.
@@ -296,9 +301,12 @@ class _BookingsTab extends StatefulWidget {
 }
 
 class _BookingsTabState extends State<_BookingsTab> {
+  static const _pastStep = 20;
   final _days = comingDays(30);
   late String _date = _days.first.date;
   VenueBookings? _data;
+  PastBookings? _past;
+  int _pastShown = _pastStep;
   String? _error;
   late String _field = widget.venue.fields.where((f) => f.active).firstOrNull?.id ?? '';
   String _time = '20:00', _kind = 'manual';
@@ -322,6 +330,7 @@ class _BookingsTabState extends State<_BookingsTab> {
   }
 
   Future<void> _load() async {
+    unawaited(_loadPast());
     try {
       final d = await loadVenueBookings(widget.venue.id, _date);
       if (mounted) {
@@ -333,6 +342,26 @@ class _BookingsTabState extends State<_BookingsTab> {
     } catch (e) {
       if (mounted) setState(() => _error = errorText(dbCode(e)));
     }
+  }
+
+  Future<void> _loadPast() async {
+    try {
+      final p = await loadPastBookings(widget.venue.id, _pastShown);
+      if (mounted) setState(() => _past = p);
+    } catch (_) {
+      // The rest of the page says when the bookings can't be read.
+    }
+  }
+
+  Future<void> _clearPast() async {
+    final ok = await confirmDialog(
+      context,
+      title: st('bookings.clearVenueTitle'),
+      body: st('bookings.clearVenueNote'),
+      confirm: st('bookings.clear'),
+      destructive: true,
+    );
+    if (ok) await _run(() => VenueActions.removeBookings(widget.venue.id), 'bookings_cleared');
   }
 
   Future<bool> _run(Future<void> Function() run, String success) async {
@@ -347,7 +376,13 @@ class _BookingsTabState extends State<_BookingsTab> {
     final data = _data;
     if (data == null) return _error != null ? Notice(_error!) : const Skeleton(height: 200, radius: 22);
     final courts = widget.venue.fields.where((f) => f.active).toList();
-    Widget row(StaffBooking b) => StaffRow(booking: b, conversation: data.conversations[b.id], act: _run);
+    final past = _past;
+    Widget row(StaffBooking b) => StaffRow(
+      booking: b,
+      conversation: data.conversations[b.id] ?? past?.conversations[b.id],
+      act: _run,
+      onDelete: widget.canManage ? () => _run(() => VenueActions.removeBookings(widget.venue.id, b.id), 'booking_deleted') : null,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -365,46 +400,55 @@ class _BookingsTabState extends State<_BookingsTab> {
           children: [
             SizedBox(
               height: 66,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: 14,
-                separatorBuilder: (_, _) => const SizedBox(width: 8),
-                itemBuilder: (context, i) {
-                  final d = _days[i];
-                  final on = d.date == _date;
-                  return Semantics(
-                    selected: on,
-                    button: true,
-                    label: d.label,
-                    excludeSemantics: true,
-                    child: Tap(
-                      onTap: () {
-                        HapticFeedback.selectionClick();
-                        setState(() => _date = d.date);
-                        _load();
-                      },
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 160),
-                        width: 62,
-                        decoration: BoxDecoration(
-                          color: on ? c.ink : c.surface,
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(color: on ? c.ink : c.line),
-                        ),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            T(d.label.split(' ').first, size: 11, color: on ? c.bg : c.muted, maxLines: 1),
-                            Text(
-                              '${int.parse(d.date.substring(8))}',
-                              style: TextStyle(fontFamily: Fonts.score, fontFeatures: Fonts.tabular, fontSize: 22, height: 1.1, color: on ? c.accent : c.ink),
-                            ),
-                          ],
+              child: Bleed(
+                child: ListView.separated(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  scrollDirection: Axis.horizontal,
+                  itemCount: 14,
+                  separatorBuilder: (_, _) => const SizedBox(width: 8),
+                  itemBuilder: (context, i) {
+                    final d = _days[i];
+                    final on = d.date == _date;
+                    return Semantics(
+                      selected: on,
+                      button: true,
+                      label: d.label,
+                      excludeSemantics: true,
+                      child: Tap(
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          setState(() => _date = d.date);
+                          _load();
+                        },
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 160),
+                          width: 62,
+                          decoration: BoxDecoration(
+                            color: on ? c.ink : c.surface,
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(color: on ? c.ink : c.line),
+                          ),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              T(d.label.split(' ').first, size: 11, color: on ? c.bg : c.muted, maxLines: 1),
+                              Text(
+                                '${int.parse(d.date.substring(8))}',
+                                style: TextStyle(
+                                  fontFamily: Fonts.score,
+                                  fontFeatures: Fonts.tabular,
+                                  fontSize: 22,
+                                  height: 1.1,
+                                  color: on ? (c.dark ? c.bg : c.accent) : c.ink,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
-                    ),
-                  );
-                },
+                    );
+                  },
+                ),
               ),
             ),
             for (final f in courts)
@@ -519,6 +563,28 @@ class _BookingsTabState extends State<_BookingsTab> {
             ],
           ),
         ],
+        if (past != null) ...[
+          const SizedBox(height: 22),
+          Section(
+            title: st('venueDashboard.pastBookings'),
+            action: widget.canManage && past.rows.any((b) => b.removable())
+                ? SmallButton(icon: PhBold.trash, label: st('bookings.clear'), tone: ButtonTone.danger, onTap: _clearPast)
+                : null,
+            children: [
+              if (past.rows.isEmpty) T(st('venueDashboard.noPast'), muted: true),
+              for (final b in past.rows) row(b),
+              if (past.more)
+                WideButton(
+                  icon: PhBold.caretDown,
+                  label: st('venueDashboard.morePast'),
+                  onTap: () {
+                    _pastShown += _pastStep;
+                    _loadPast();
+                  },
+                ),
+            ],
+          ),
+        ],
       ],
     );
   }
@@ -527,9 +593,12 @@ class _BookingsTabState extends State<_BookingsTab> {
 /// One booking, for the venue's staff: answer it, the deposit, the outcome,
 /// cancelling, the customer's chat.
 class StaffRow extends StatelessWidget {
-  const StaffRow({super.key, required this.booking, this.conversation, required this.act, this.now});
+  const StaffRow({super.key, required this.booking, this.conversation, required this.act, this.onDelete, this.now});
 
   final StaffBooking booking;
+
+  /// Deletes it from the venue's records once it is over (the owner and managers).
+  final VoidCallback? onDelete;
   final String? conversation;
   final StaffAct act;
   final DateTime? now;
@@ -580,15 +649,12 @@ class StaffRow extends StatelessWidget {
               ),
           ],
         ),
-        T(
-          [
-            ?b.field,
-            '${formatDateTime(b.startsAt)} – ${formatTime(b.endsAt)}',
-            if (b.kind != 'block') formatPrice(b.price, b.currency),
-            if (deposit != null && showDeposit) st('bookings.depositAmount', {'amount': deposit}),
-          ].join(' · '),
-          muted: true,
-        ),
+        Facts([
+          (PhRegular.clock, '${formatDateTime(b.startsAt)} – ${formatTime(b.endsAt)}'),
+          if (b.field != null) (PhRegular.court, b.field!),
+          if (b.kind != 'block') (PhRegular.money, formatPrice(b.price, b.currency)),
+          if (deposit != null && showDeposit) (PhRegular.receipt, st('bookings.depositAmount', {'amount': deposit})),
+        ]),
         if (b.status == 'requested' && b.depositStatus == 'pending' && b.expiresAt != null)
           T(st('bookings.staffPending', {'amount': deposit ?? '', 'time': formatTime(b.expiresAt!)})),
         if (b.status == 'requested' && b.depositStatus == 'reported')
@@ -657,6 +723,21 @@ class StaffRow extends StatelessWidget {
                 },
               ),
             if (conversation != null) SmallButton(icon: PhBold.chatCircle, label: st('bookings.message'), onTap: () => context.push('/chat/$conversation')),
+            if (onDelete != null && b.removable(now))
+              SmallButton(
+                icon: PhBold.trash,
+                label: st('bookings.delete'),
+                onTap: () async {
+                  final ok = await confirmDialog(
+                    context,
+                    title: st('bookings.deleteTitle'),
+                    body: st('bookings.deleteVenueNote'),
+                    confirm: st('bookings.delete'),
+                    destructive: true,
+                  );
+                  if (ok) onDelete!();
+                },
+              ),
           ],
         ),
       ],

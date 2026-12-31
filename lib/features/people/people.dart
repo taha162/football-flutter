@@ -63,10 +63,28 @@ class FriendRow {
   final String relation;
 }
 
+/// The member's friends and the requests between them and others.
+Future<List<FriendRow>> myFriends() async {
+  final data = await _db.rpc('my_friends');
+  return [
+    for (final p in (data as List? ?? const []).whereType<Map>())
+      FriendRow(
+        id: p['user_id'] as String,
+        name: p['display_name'] as String? ?? '',
+        username: p['username'] as String?,
+        avatar: p['avatar_path'] as String?,
+        relation: p['relation'] as String? ?? 'none',
+      ),
+  ];
+}
+
 /// Friends, as the site's «الأصدقاء»: find someone by @username, answer the
 /// requests that came in, see those sent, and the friends themselves.
 class FriendsScreen extends ConsumerStatefulWidget {
-  const FriendsScreen({super.key});
+  const FriendsScreen({super.key, this.adding = false});
+
+  /// Opened to add someone: the box for their username is ready to type in.
+  final bool adding;
 
   @override
   ConsumerState<FriendsScreen> createState() => _FriendsScreenState();
@@ -95,20 +113,8 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> with LiveScreen<F
 
   Future<void> _load() async {
     try {
-      final data = await _db.rpc('my_friends');
-      if (!mounted) return;
-      setState(
-        () => _people = [
-          for (final p in (data as List? ?? const []).whereType<Map>())
-            FriendRow(
-              id: p['user_id'] as String,
-              name: p['display_name'] as String? ?? '',
-              username: p['username'] as String?,
-              avatar: p['avatar_path'] as String?,
-              relation: p['relation'] as String? ?? 'none',
-            ),
-        ],
-      );
+      final people = await myFriends();
+      if (mounted) setState(() => _people = people);
     } catch (e) {
       if (mounted) {
         setState(() {
@@ -192,6 +198,7 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> with LiveScreen<F
       children: [
         TextField(
           controller: _query,
+          autofocus: widget.adding,
           textDirection: TextDirection.ltr,
           keyboardType: TextInputType.visiblePassword,
           autocorrect: false,

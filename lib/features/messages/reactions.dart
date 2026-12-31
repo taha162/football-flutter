@@ -218,6 +218,7 @@ class _ReactionBarState extends State<ReactionBar> {
       child: LiquidGlass(
         radius: null,
         backdrop: true,
+        native: true,
         child: Padding(
           padding: const EdgeInsets.all(6),
           child: Listener(

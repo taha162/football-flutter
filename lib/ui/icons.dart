@@ -17,6 +17,9 @@ abstract final class PhRegular {
   static const calendarBlank = IconData(0xe10a, fontFamily: 'Phosphor');
   static const pushPin = IconData(0xe3e2, fontFamily: 'Phosphor');
   static const trash = IconData(0xe4a6, fontFamily: 'Phosphor');
+  static const user = IconData(0xe4c2, fontFamily: 'Phosphor');
+  static const phone = IconData(0xe3b8, fontFamily: 'Phosphor');
+  static const receipt = IconData(0xe3ec, fontFamily: 'Phosphor');
   static const usersThree = IconData(0xe68e, fontFamily: 'Phosphor');
   static const calendar = IconData(0xe108, fontFamily: 'Phosphor');
   static const calendarCheck = IconData(0xe712, fontFamily: 'Phosphor');
@@ -55,6 +58,7 @@ abstract final class PhRegular {
 }
 
 abstract final class PhFill {
+  static const trash = IconData(0xe4a6, fontFamily: 'PhosphorFill');
   static const court = IconData(0xee36, fontFamily: 'PhosphorFill');
   static const eye = IconData(0xe220, fontFamily: 'PhosphorFill');
   static const receipt = IconData(0xe3ec, fontFamily: 'PhosphorFill');

@@ -1,6 +1,8 @@
+import 'dart:io' show Platform;
 import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart' show PlatformViewHitTestBehavior;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -15,6 +17,14 @@ bool isApple(BuildContext context) => switch (Theme.of(context).platform) {
   TargetPlatform.iOS || TargetPlatform.macOS => true,
   _ => false,
 };
+
+/// Apple's own Liquid Glass (UIGlassEffect) can be drawn by the phone: an
+/// iPhone or iPad on iOS 26 or later. `Version 26.1 (Build 23B85)`.
+final bool nativeGlass = () {
+  if (kIsWeb || defaultTargetPlatform != TargetPlatform.iOS || !Platform.isIOS) return false;
+  final major = RegExp(r'\d+').firstMatch(Platform.operatingSystemVersion)?.group(0);
+  return (int.tryParse(major ?? '') ?? 0) >= 26;
+}();
 
 /// Liquid Glass on every phone: iPhone's own look, imitated on Android.
 bool useGlass(BuildContext context) => true;
@@ -62,6 +72,7 @@ class LiquidGlass extends StatelessWidget {
     this.interactive = false,
     this.tintStrength = 0.45,
     this.backdrop = false,
+    this.native = false,
   });
 
   final Widget child;
@@ -95,6 +106,11 @@ class LiquidGlass extends StatelessWidget {
   /// Blurs what is behind it: for glass that floats over moving content.
   final bool backdrop;
 
+  /// The phone's own Liquid Glass where it has it (iOS 26 on), for what pops
+  /// up over the page: sheets, menus. It bends and lights what is behind it
+  /// as the system's do; elsewhere the drawn glass.
+  final bool native;
+
   @override
   Widget build(BuildContext context) {
     if (!visible) return const SizedBox.shrink();
@@ -103,6 +119,30 @@ class LiquidGlass extends StatelessWidget {
     // buttons, sheets, alerts); the content itself (cards, rows, buttons in a
     // page) is opaque. Floating glass is the real thing (refraction and rim
     // light, by shader); the rest is a plain surface.
+    if (backdrop && native && nativeGlass) {
+      return Stack(
+        fit: StackFit.passthrough,
+        children: [
+          Positioned.fill(
+            child: IgnorePointer(
+              child: UiKitView(
+                key: ValueKey(c.dark),
+                viewType: 'malaab/glass',
+                hitTestBehavior: PlatformViewHitTestBehavior.transparent,
+                creationParams: {'radius': radius, 'dark': c.dark},
+                creationParamsCodec: const StandardMessageCodec(),
+              ),
+            ),
+          ),
+          radius == null
+              ? ClipPath(
+                  clipper: const ShapeBorderClipper(shape: StadiumBorder()),
+                  child: child,
+                )
+              : ClipRSuperellipse(borderRadius: BorderRadius.circular(radius!), child: child),
+        ],
+      );
+    }
     if (backdrop) {
       return LayoutBuilder(
         builder: (context, box) {
@@ -193,8 +233,59 @@ class GlassIconButton extends StatelessWidget {
   }
 }
 
+/// The top of a page under its bar, as iOS 26 has it: no block of glass and
+/// no line; what scrolls up melts into the page's own colour, and only the
+/// round buttons are glass. Behind the clock and the title it is the page's
+/// colour whole, so nothing is read through them; it melts just below.
+class TopFade extends StatelessWidget {
+  const TopFade({super.key});
+
+  /// Where it starts to melt (from the bar's lower edge) and how far past the bar it goes.
+  static const _inside = 14.0, _reach = 18.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final bg = context.colors.bg;
+    return IgnorePointer(
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final height = box.maxHeight + _reach;
+          final from = ((box.maxHeight - _inside) / height).clamp(0.0, 1.0);
+          return Stack(
+            clipBehavior: Clip.none,
+            fit: StackFit.expand,
+            children: [
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                bottom: -_reach,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        for (final a in const [1.0, 1.0, 0.86, 0.54, 0.22, 0.06, 0.0]) bg.withValues(alpha: a),
+                      ],
+                      stops: [
+                        0,
+                        for (final t in const [0.0, 0.25, 0.45, 0.65, 0.82, 1.0]) from + (1 - from) * t,
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
 /// The bar at the top of a list page, as on iOS: invisible over the large
-/// title, then glass with the small title once the page scrolls under it.
+/// title, then the small title once the page scrolls up and melts under it.
 class SliverGlassBar extends StatelessWidget {
   const SliverGlassBar({super.key, required this.title, this.actions = const [], this.leading});
 
@@ -236,29 +327,13 @@ class _GlassBarDelegate extends SliverPersistentHeaderDelegate {
   @override
   Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
     final c = context.colors;
-    // Follows the finger: the glass and the small title fade in over the
+    // Follows the finger: the fade and the small title come in over the
     // first few points of scrolling, and back out as the page returns to the top.
     final t = (shrinkOffset / _rest).clamp(0.0, 1.0);
     return Stack(
       fit: StackFit.expand,
       children: [
-        if (t > 0)
-          Opacity(
-            opacity: t,
-            child: LiquidGlass(
-              radius: 0,
-              shadow: false,
-              rim: false,
-              backdrop: true,
-              // A hairline under the bar, as iOS draws it.
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  border: Border(bottom: BorderSide(color: c.line.withValues(alpha: 0.8), width: 0.5)),
-                ),
-                child: const SizedBox.expand(),
-              ),
-            ),
-          ),
+        if (t > 0) Opacity(opacity: t, child: const TopFade()),
         Positioned(
           left: 12,
           right: 12,
@@ -329,7 +404,7 @@ Future<R?> showGlassSheet<R>(BuildContext context, {required Widget Function(Bui
       );
       return Padding(
         padding: EdgeInsets.fromLTRB(8, 0, 8, MediaQuery.paddingOf(context).bottom > 0 ? 6 : 8),
-        child: LiquidGlass(radius: 34, backdrop: true, blur: 30, opacity: context.colors.dark ? 0.72 : 0.78, child: body),
+        child: LiquidGlass(radius: 34, backdrop: true, native: true, blur: 30, opacity: context.colors.dark ? 0.58 : 0.62, child: body),
       );
     },
   );

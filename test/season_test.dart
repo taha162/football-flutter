@@ -8,6 +8,7 @@ import 'package:al_malab/core/theme.dart';
 import 'package:al_malab/features/admin/season_section.dart';
 import 'package:al_malab/features/season/season.dart';
 import 'package:al_malab/features/season/season_layer.dart';
+import 'package:al_malab/features/season/season_snow.dart';
 import 'package:al_malab/features/season/season_stage.dart';
 import 'package:al_malab/features/season/season_turn.dart';
 import 'package:al_malab/ui/glass_tab_bar.dart';
@@ -17,7 +18,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// An occasion's look over the app, as the admins set it (…0067).
+/// New Year's look over the app, as the admins set it (…0067, …0071).
 void main() {
   setUpAll(() => Texts.useForTests(jsonDecode(File('assets/texts/ar.json').readAsStringSync()) as Map<String, dynamic>));
   tearDown(() => Seasons.use(const []));
@@ -25,14 +26,14 @@ void main() {
   DateTime at(String iso) => DateTime.parse(iso);
   Map<String, Object?> row(String id, String starts, String ends, {String occasion = 'new_year', Object? effects = const ['fireworks'], bool active = true}) =>
       {'id': id, 'occasion': occasion, 'effects': effects, 'transition': true, 'starts_at': starts, 'ends_at': ends, 'active': active};
-  Season season(String id, String starts, String ends, {String occasion = 'new_year', bool active = true}) => readSeasons({
-    'items': [row(id, starts, ends, occasion: occasion, active: active)],
+  Season season(String id, String starts, String ends, {bool active = true}) => readSeasons({
+    'items': [row(id, starts, ends, active: active)],
   }).single;
 
   // The same cases as the site's (tests/unit/season.test.ts).
   group('which one shows', () {
     final now = at('2026-12-31T19:00:00Z');
-    final christmas = season('christmas', '2026-12-23T21:00:00Z', '2027-01-06T21:00:00Z', occasion: 'christmas');
+    final long = season('long', '2026-12-23T21:00:00Z', '2027-01-06T21:00:00Z');
     final eve = season('eve', '2026-12-30T21:00:00Z', '2027-01-01T21:00:00Z');
     final eveOff = season('eve', '2026-12-30T21:00:00Z', '2027-01-01T21:00:00Z', active: false);
 
@@ -42,6 +43,8 @@ void main() {
         'items': [
           whole,
           {...whole, 'occasion': 'eid'},
+          // What is left of the Christmas there was.
+          {...whole, 'occasion': 'christmas'},
           {...whole, 'starts_at': 'soon'},
           {...whole, 'ends_at': null},
           null,
@@ -49,7 +52,7 @@ void main() {
         ],
       });
       expect(read.single.effects, [SeasonEffect.fireworks, SeasonEffect.lights]);
-      expect((read.single.occasion, read.single.starts, read.single.ends), (Occasion.newYear, eve.starts, eve.ends));
+      expect((read.single.starts, read.single.ends), (eve.starts, eve.ends));
       for (final nothing in [
         null,
         const [],
@@ -69,41 +72,40 @@ void main() {
     });
 
     test('the last to have started, only on its days, and only while it is on', () {
-      expect(seasonAt([christmas, eve], now)?.id, 'eve');
-      expect(seasonAt([christmas, eveOff], now)?.id, 'christmas');
+      expect(seasonAt([long, eve], now)?.id, 'eve');
+      expect(seasonAt([long, eveOff], now)?.id, 'long');
       expect(seasonAt([eve], eve.starts.subtract(const Duration(milliseconds: 1))), isNull);
       expect(seasonAt([eve], eve.starts)?.id, 'eve');
       expect(seasonAt([eve], eve.ends), isNull);
     });
 
     test('when to look again', () {
-      expect(nextSeasonChange([christmas, eve], now), eve.ends);
-      expect(nextSeasonChange([christmas, eve], at('2026-12-24T00:00:00Z')), eve.starts);
+      expect(nextSeasonChange([long, eve], now), eve.ends);
+      expect(nextSeasonChange([long, eve], at('2026-12-24T00:00:00Z')), eve.starts);
       expect(nextSeasonChange([eveOff], now), isNull);
       expect(nextSeasonChange([eve], at('2027-02-01T00:00:00Z')), isNull);
     });
 
     test('where each stands', () {
-      final shown = seasonAt([christmas, eve], now);
+      final shown = seasonAt([long, eve], now);
       expect(seasonState(eve, shown, now), SeasonState.on);
-      expect(seasonState(christmas, shown, now), SeasonState.waiting);
+      expect(seasonState(long, shown, now), SeasonState.waiting);
       expect(seasonState(season('next', '2027-12-30T21:00:00Z', '2028-01-01T21:00:00Z'), shown, now), SeasonState.coming);
       expect(seasonState(eveOff, shown, now), SeasonState.off);
       expect(seasonState(eveOff, shown, at('2027-02-01T00:00:00Z')), SeasonState.ended);
     });
 
     test("this time's days until they are over, then next year's", () {
-      (String, String) days(Occasion o, String iso) {
-        final d = seasonDays(o, at(iso));
+      (String, String) days(String iso) {
+        final d = seasonDays(at(iso));
         return (d.from.toString().split(' ').first, d.to.toString().split(' ').first);
       }
 
-      expect(days(Occasion.newYear, '2026-12-31T19:00:00Z'), ('2026-12-31', '2027-01-01'));
+      expect(days('2026-12-31T19:00:00Z'), ('2026-12-31', '2027-01-01'));
+      expect(days('2026-11-01T00:00:00Z'), ('2026-12-31', '2027-01-01'));
       // Still New Year's Day in Baghdad, then not.
-      expect(days(Occasion.newYear, '2027-01-01T20:00:00Z'), ('2026-12-31', '2027-01-01'));
-      expect(days(Occasion.newYear, '2027-01-01T21:00:00Z'), ('2027-12-31', '2028-01-01'));
-      expect(days(Occasion.christmas, '2026-12-31T19:00:00Z'), ('2027-12-24', '2027-12-26'));
-      expect(days(Occasion.christmas, '2026-11-01T00:00:00Z'), ('2026-12-24', '2026-12-26'));
+      expect(days('2027-01-01T20:00:00Z'), ('2026-12-31', '2027-01-01'));
+      expect(days('2027-01-01T21:00:00Z'), ('2027-12-31', '2028-01-01'));
     });
 
     test('the new year starts at midnight in Baghdad', () {
@@ -126,9 +128,8 @@ void main() {
     });
   });
 
-  Season today(Occasion occasion, {List<SeasonEffect> effects = SeasonEffect.values, bool transition = true}) => Season(
+  Season today({List<SeasonEffect> effects = SeasonEffect.values, bool transition = true}) => Season(
     id: 'today',
-    occasion: occasion,
     effects: effects,
     transition: transition,
     starts: DateTime.now().subtract(const Duration(days: 1)),
@@ -145,84 +146,183 @@ void main() {
       }
     }
 
-    testWidgets("New Year's rockets, a football among them, and confetti, then nothing runs", (tester) async {
-      final stage = SeasonStage(
+    SeasonStage stage(WidgetTester tester, List<SeasonEffect> effects) {
+      final s = SeasonStage(
         vsync: tester,
-        look: const SeasonLook(occasion: Occasion.newYear, effects: [SeasonEffect.fireworks, SeasonEffect.confetti]),
+        look: SeasonLook(effects: effects),
         random: math.Random(1),
       )..size = const Size(390, 844);
-      addTearDown(stage.dispose);
-      expect(stage.running, isFalse);
-      stage.arrive();
-      await play(tester, stage, 2);
-      expect(stage.air.sparks, greaterThan(40));
-      await play(tester, stage, 1, dark: false);
-      expect(stage.air.papers, 68);
-      await play(tester, stage, 12);
-      expect(stage.air, (flakes: 0, sparks: 0, papers: 0, rockets: 0));
-      expect(stage.running, isFalse);
-    });
+      addTearDown(s.dispose);
+      return s;
+    }
 
-    testWidgets('snow settles on the tab bar, and the wind takes it', (tester) async {
-      const bar = Rect.fromLTWH(21, 740, 348, 62);
-      final stage = SeasonStage(
-        vsync: tester,
-        look: const SeasonLook(occasion: Occasion.christmas, effects: [SeasonEffect.snow]),
-        shelf: () => bar,
-        random: math.Random(1),
-      )..size = const Size(390, 844);
-      addTearDown(stage.dispose);
-      var drawn = 0;
-      stage.snowOnBar.addListener(() => drawn++);
-      stage.arrive();
-      // It was snowing already: flakes are in the air at once.
-      expect(stage.air.flakes, greaterThan(30));
-      await play(tester, stage, 6);
-      expect(drawn, greaterThan(60));
-      final calm = stage.air.flakes;
-      var progress = 0.0;
-      stage.turn(Offset.zero, () => progress);
-      expect(stage.air.flakes, greaterThan(calm + 5));
-      while (progress < 1) {
-        progress += 1 / 28;
-        await play(tester, stage, 1 / 60, every: 1);
+    testWidgets('opening the app: a light snow, no fireworks, then nothing runs', (tester) async {
+      final s = stage(tester, SeasonEffect.values);
+      expect(s.running, isFalse);
+      s.arrive();
+      // It was snowing already, and never more than a few.
+      expect(s.air.flakes, inInclusiveRange(10, 22));
+      var most = 0;
+      for (var i = 0; i < 14; i++) {
+        await play(tester, s, 1, dark: i.isEven);
+        most = math.max(most, s.air.flakes);
       }
-      await play(tester, stage, 60);
-      expect((stage.air.flakes, stage.running), (0, false));
+      expect(most, lessThanOrEqualTo(22));
+      expect((s.air.sparks, s.air.papers), (0, 0));
+      await play(tester, s, 6);
+      expect((s.air, s.running), ((flakes: 0, sparks: 0, papers: 0, rockets: 0), false));
     });
 
-    testWidgets('a quiet page: nothing new, what is in the air lands', (tester) async {
-      final stage = SeasonStage(
-        vsync: tester,
-        look: const SeasonLook(occasion: Occasion.newYear, effects: SeasonEffect.values),
-        random: math.Random(1),
-      )..size = const Size(390, 844);
-      addTearDown(stage.dispose);
-      stage.arrive();
-      await play(tester, stage, 1);
-      stage.linger(0);
-      await play(tester, stage, 5);
-      expect((stage.air.rockets, stage.air.sparks, stage.air.papers), (0, 0, 0));
-      await play(tester, stage, 30);
-      expect((stage.running, SeasonBulbs.light.value), (false, (1.0, 1.0)));
+    testWidgets('midnight: a few small fireworks, a football among them, and a little confetti', (tester) async {
+      final s = stage(tester, const [SeasonEffect.fireworks, SeasonEffect.confetti]);
+      s.arrive();
+      expect(s.running, isFalse);
+      s.midnight();
+      var sparks = 0, papers = 0;
+      for (var i = 0; i < 40; i++) {
+        await play(tester, s, .25, dark: i.isEven);
+        sparks = math.max(sparks, s.air.sparks);
+        papers = math.max(papers, s.air.papers);
+      }
+      expect(sparks, inInclusiveRange(40, 260));
+      expect(papers, 30);
+      await play(tester, s, 6);
+      expect((s.air, s.running), ((flakes: 0, sparks: 0, papers: 0, rockets: 0), false));
+    });
+
+    testWidgets('a quiet page: nothing new, what is in the air is gone soon', (tester) async {
+      final s = stage(tester, SeasonEffect.values)
+        ..arrive()
+        ..midnight();
+      await play(tester, s, 1);
+      s.quiet();
+      await play(tester, s, 6);
+      expect((s.air, s.running), ((flakes: 0, sparks: 0, papers: 0, rockets: 0), false));
     });
 
     testWidgets('a phone that falls behind gets less of it', (tester) async {
-      final stage = SeasonStage(
+      final s = SeasonStage(
         vsync: tester,
-        look: const SeasonLook(occasion: Occasion.christmas, effects: [SeasonEffect.snow]),
+        look: const SeasonLook(effects: [SeasonEffect.snow]),
       )..size = const Size(390, 844);
-      stage.arrive();
+      s.arrive();
       for (var i = 0; i < 46; i++) {
         await tester.pump(const Duration(milliseconds: 40));
       }
-      expect(stage.quality, .55);
+      expect(s.quality, .55);
       for (var i = 0; i < 200; i++) {
         await tester.pump(const Duration(milliseconds: 40));
       }
-      expect(stage.quality, greaterThan(.15));
-      expect(stage.quality, lessThan(.35));
-      stage.dispose();
+      expect(s.quality, inExclusiveRange(.15, .35));
+      s.dispose();
+    });
+  });
+
+  // Three bars and a dot, standing in for the letters.
+  final name = (
+    points: [
+      for (final x in const [0.0, 40.0, 80.0])
+        for (var i = 0; i < 80; i++) Offset(x + i % 4 * 2, (i ~/ 4) * 2),
+      const Offset(60, 42),
+    ],
+    size: const Size(90, 42),
+    step: 2.0,
+  );
+
+  group('the snow on the bar', () {
+    const middle = 348 / 2;
+    SeasonSnow snowOf(WidgetTester tester, {List<SnowFeel>? felt}) {
+      final snow = SeasonSnow(vsync: tester, random: math.Random(3), onFeel: felt?.add)
+        ..fit(const Size(348, 62))
+        ..write(name)
+        ..arrive();
+      return snow;
+    }
+
+    Future<void> run(WidgetTester tester, SeasonSnow snow, double seconds) async {
+      for (var i = 0; i < seconds * 60; i++) {
+        await tester.pump(const Duration(microseconds: 16667));
+        if (i % 10 == 0) snow.paint(Canvas(PictureRecorder()), dark: i.isEven, ground: const Color(0xFF0A0E0B));
+      }
+    }
+
+    Duration ms(int v) => Duration(milliseconds: v);
+
+    testWidgets('it falls into the name, moves on, then rests', (tester) async {
+      final snow = snowOf(tester);
+      expect(snow.count.home, 0);
+      await run(tester, snow, 7);
+      expect(snow.count, (home: 241, held: 0, astray: 0));
+      expect(snow.running, isTrue);
+      await run(tester, snow, 80);
+      expect(snow.running, isFalse);
+      snow.dispose();
+    });
+
+    testWidgets('its own touches only: the name and what lies on the bar, never the tabs', (tester) async {
+      final snow = snowOf(tester);
+      expect(snow.covers(const Offset(middle, 5)), isFalse);
+      expect(snow.covers(const Offset(middle, -5)), isTrue);
+      expect(snow.covers(const Offset(middle, -30)), isTrue);
+      expect(snow.covers(const Offset(60, -30)), isFalse);
+      snow.word = false;
+      expect(snow.covers(const Offset(middle, -30)), isFalse);
+      expect(snow.covers(const Offset(60, -5)), isTrue);
+      await run(tester, snow, 3);
+      snow.dispose();
+    });
+
+    testWidgets('a tap bursts it, and it writes itself again', (tester) async {
+      final felt = <SnowFeel>[], snow = snowOf(tester, felt: felt);
+      await run(tester, snow, 7);
+      snow
+        ..press(const Offset(middle, -20), ms(0))
+        ..release();
+      expect(felt, [SnowFeel.burst]);
+      expect(snow.count.astray, greaterThan(30));
+      await run(tester, snow, 7);
+      expect(snow.count, (home: 241, held: 0, astray: 0));
+      snow.dispose();
+    });
+
+    testWidgets('a slow finger rolls a ball, thrown when let go', (tester) async {
+      final felt = <SnowFeel>[], snow = snowOf(tester, felt: felt);
+      await run(tester, snow, 7);
+      snow.press(const Offset(middle + 45, -20), ms(0), lift: 26);
+      await run(tester, snow, .2);
+      for (var i = 0; i < 45; i++) {
+        snow.move(Offset(middle + 45 - i * 2, -20), ms(200 + i * 16));
+        await run(tester, snow, 1 / 60);
+      }
+      final held = snow.count.held;
+      expect(held, inInclusiveRange(150, 230));
+      for (var i = 0; i < 5; i++) {
+        snow.move(Offset(middle - 45 + i * 6, -20 - i * 9), ms(930 + i * 16));
+      }
+      snow.release();
+      expect(snow.count.held, held);
+      await run(tester, snow, 2);
+      expect(snow.count.held, 0);
+      expect(felt, [SnowFeel.grip, SnowFeel.land]);
+      await run(tester, snow, 8);
+      expect(snow.count, (home: 241, held: 0, astray: 0));
+      snow.dispose();
+    });
+
+    testWidgets('a quick swipe scatters it', (tester) async {
+      final snow = snowOf(tester);
+      await run(tester, snow, 7);
+      snow.press(const Offset(middle - 60, -20), ms(0));
+      for (var i = 1; i < 9; i++) {
+        snow.move(Offset(middle - 60 + i * 16, -20), ms(i * 16));
+        await run(tester, snow, 1 / 60);
+      }
+      snow.release();
+      expect(snow.count.held, 0);
+      expect(snow.count.astray, greaterThan(60));
+      await run(tester, snow, 8);
+      expect(snow.count.home, 241);
+      snow.dispose();
     });
   });
 
@@ -235,7 +335,7 @@ void main() {
       StatefulShellRoute(
         builder: (_, _, shell) => Scaffold(
           extendBody: true,
-          body: shell,
+          body: SeasonReach(child: shell),
           bottomNavigationBar: SeasonShelf(
             child: GlassTabBar(
               items: const [
@@ -286,6 +386,7 @@ void main() {
 
   Future<GoRouter> open(WidgetTester tester, {Season? on, bool still = false, TargetPlatform platform = TargetPlatform.iOS}) async {
     SharedPreferences.setMockInitialValues({});
+    SeasonShelf.name = name;
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -338,17 +439,18 @@ void main() {
     });
 
     testWidgets('New Year: the next page opens from the touch, and going back is the phone\'s own', (tester) async {
-      final r = await open(tester, on: today(Occasion.newYear));
+      final r = await open(tester, on: today());
       expect(find.byType(SeasonCanvas), findsOneWidget);
       expect(find.byType(SeasonLights), findsWidgets);
       expect(SeasonLayer.stage.value!.running, isTrue);
+      expect(SeasonShelf.snow.value, isNotNull);
       await tester.tapAt(const Offset(200, 500));
       r.push('/match/1');
       await tester.pump();
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
       final turn = turning(tester).single;
-      expect((turn.wind, turn.at), (false, const Offset(200, 500)));
+      expect(turn.at, const Offset(200, 500));
       // In its place from the start, under a clip that grows.
       expect(tester.getTopLeft(find.text('صفحة /match/:id')).dx, 0);
       expect(turn.moment, inExclusiveRange(0, 1));
@@ -369,12 +471,12 @@ void main() {
     });
 
     testWidgets('called back halfway: the page before it is there, whole', (tester) async {
-      final r = await open(tester, on: today(Occasion.christmas), platform: TargetPlatform.android);
+      final r = await open(tester, on: today(), platform: TargetPlatform.android);
       r.push('/match/1');
       await tester.pump();
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 160));
-      expect(turning(tester).single.wind, isTrue);
+      expect(turning(tester), hasLength(1));
       r.pop();
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
@@ -386,7 +488,7 @@ void main() {
     });
 
     testWidgets('tabs come in that way too, each kept as it was left', (tester) async {
-      await open(tester, on: today(Occasion.newYear));
+      await open(tester, on: today());
       await tester.enterText(find.byKey(const ValueKey('الأولى')), 'باقي');
       await tester.tap(find.text('ب').first);
       await tester.pump();
@@ -406,8 +508,8 @@ void main() {
     });
 
     testWidgets('a conversation has the screen to itself; the search keeps its own change', (tester) async {
-      final r = await open(tester, on: today(Occasion.christmas));
-      expect(SeasonLayer.stage.value!.air.flakes, greaterThan(20));
+      final r = await open(tester, on: today());
+      expect(SeasonLayer.stage.value!.air.flakes, greaterThan(8));
       r.push('/chat/1');
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
@@ -428,33 +530,48 @@ void main() {
     });
 
     testWidgets('under a sheet the show waits, then goes on', (tester) async {
-      await open(tester, on: today(Occasion.newYear, effects: const [SeasonEffect.fireworks]));
+      await open(tester, on: today());
       final stage = SeasonLayer.stage.value!;
       showDialog<void>(context: root.currentContext!, builder: (_) => const Text('سؤال'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       expect(tester.widget<SeasonCanvas>(find.byType(SeasonCanvas)).away, isTrue);
       final before = stage.air;
-      await tester.pump(const Duration(seconds: 20));
+      await tester.pump(const Duration(seconds: 30));
       expect(stage.air, before);
       root.currentState!.pop();
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       expect(tester.widget<SeasonCanvas>(find.byType(SeasonCanvas)).away, isFalse);
-      var most = 0;
-      for (var i = 0; i < 120; i++) {
-        await tester.pump(const Duration(milliseconds: 16));
-        most = math.max(most, stage.air.sparks);
-      }
-      expect(most, greaterThan(30));
+      expect(stage.running, isTrue);
       await close(tester);
     });
 
+    testWidgets('the name on the home page, a drift on the others, and a touch on it is its own', (tester) async {
+      await open(tester, on: today());
+      final snow = SeasonShelf.snow.value!, bar = SeasonShelf.onScreen()!;
+      expect(snow.word, isTrue);
+      for (var i = 0; i < 400; i++) {
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+      expect(snow.count.home, 241);
+      // High over the bar, where the page itself is: the snow bursts all the same.
+      await tester.tapAt(Offset(bar.center.dx, bar.top - 34));
+      expect(snow.count.astray, greaterThan(20));
+      await tester.tap(find.text('ب').first);
+      await tester.pump();
+      expect(SeasonPages.tab, 1);
+      expect(snow.word, isFalse);
+      await close(tester);
+      expect(SeasonShelf.snow.value, isNull);
+      expect(GlassTabBar.above, 0);
+    });
+
     testWidgets('reduced motion: the lights alone, still, and plain page changes', (tester) async {
-      final r = await open(tester, on: today(Occasion.christmas), still: true);
+      final r = await open(tester, on: today(), still: true);
       expect(find.byType(SeasonCanvas), findsNothing);
       expect(find.byType(SeasonLights), findsWidgets);
-      expect(SeasonBulbs.light.value, (1.0, 1.0));
+      expect(SeasonShelf.snow.value, isNull);
       r.push('/match/1');
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
@@ -464,7 +581,7 @@ void main() {
     });
 
     testWidgets('it ends while the app is open: everything is put away', (tester) async {
-      await open(tester, on: today(Occasion.christmas));
+      await open(tester, on: today());
       expect(find.byType(SeasonCanvas), findsOneWidget);
       Seasons.use(const []);
       await tester.pump();
@@ -476,7 +593,7 @@ void main() {
     });
 
     testWidgets('the snow lies on the very pill of the tab bar', (tester) async {
-      await open(tester, on: today(Occasion.christmas));
+      await open(tester, on: today());
       final pill = SeasonShelf.onScreen()!;
       expect((pill.left, pill.width, pill.height), (21, 348, 62));
       expect(pill.contains(tester.getCenter(find.text('أ').first)), isTrue);
@@ -486,7 +603,7 @@ void main() {
   });
 
   group('the admins', () {
-    testWidgets('the form: the occasion coming first with its days, and each brings its own', (tester) async {
+    testWidgets('the form: New Year with its days', (tester) async {
       tester.view.physicalSize = const Size(390, 1400);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -501,15 +618,9 @@ void main() {
       );
       Finder day(DateTime d) => find.textContaining('${d.year}/${d.month}/${d.day}');
       final now = DateTime.now();
-      final first = Occasion.values.reduce((a, b) => seasonDays(b, now).from.isBefore(seasonDays(a, now).from) ? b : a);
-      expect(day(seasonDays(first, now).from), findsOneWidget);
-      await tester.tap(find.text('الكرسمس'));
-      await tester.pump();
-      expect(day(seasonDays(Occasion.christmas, now).from), findsOneWidget);
-      expect(find.text('الهوا يجيب الصفحة وياه الثلج.'), findsOneWidget);
-      await tester.tap(find.text('رأس السنة'));
-      await tester.pump();
-      expect(day(seasonDays(Occasion.newYear, now).to), findsOneWidget);
+      expect(day(seasonDays(now).from), findsOneWidget);
+      expect(day(seasonDays(now).to), findsOneWidget);
+      expect(find.text('الكرسمس'), findsNothing);
       // Played over the page, then gone by itself.
       await tester.tap(find.text('شوفها هسه'));
       await tester.pump();
@@ -523,7 +634,6 @@ void main() {
 
     test('the words of each state', () {
       expect({for (final s in SeasonState.values) seasonStanding(s)}.length, SeasonState.values.length);
-      expect(occasionName(Occasion.newYear), 'رأس السنة');
     });
   });
 }

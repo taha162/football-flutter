@@ -218,6 +218,7 @@ class _Options extends StatelessWidget {
     return LiquidGlass(
       radius: 22,
       backdrop: true,
+      native: true,
       child: IntrinsicWidth(
         child: ConstrainedBox(
           constraints: const BoxConstraints(minWidth: 210, maxWidth: 300),

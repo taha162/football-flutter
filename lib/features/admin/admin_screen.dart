@@ -119,7 +119,7 @@ class _AdminScreenState extends ConsumerState<AdminScreen> {
     final allowed = sectionsFor(roles);
     if (allowed.isEmpty) {
       return Scaffold(
-        appBar: AppBar(title: Text(_a('title'))),
+        appBar: PageBar(title: _a('title')),
         body: EmptyState(icon: PhFill.lock, title: st('errors.forbidden')),
       );
     }
@@ -156,8 +156,8 @@ class _AdminScreenState extends ConsumerState<AdminScreen> {
           child: switch (section) {
             'reports' => _Reports(run: _run),
             'users' => _Users(run: _run, me: me),
-            'venues' => _Venues(run: _run),
-            'content' => _Content(run: _run),
+            'venues' => _Venues(run: _run, admin: roles.contains('admin')),
+            'content' => _Content(run: _run, admin: roles.contains('admin')),
             'bookings' => const _Bookings(),
             'promotions' => _Promotions(say: _say),
             'app' => AdminAppSection(say: _say),
@@ -836,17 +836,148 @@ class _DeleteMemberState extends State<_DeleteMember> {
   }
 }
 
-/// Venues by verification status: verify or reject with a note, hide or show.
+/// What deleting something for good takes with it, what stays, and why it
+/// can't go yet.
+typedef DeletionInfo = ({String intro, String goesTitle, List<String> goes, List<String> stays, String? blocked});
+
+/// Deleting a match or a venue for good: what goes and what stays, or what
+/// has to be done first; the admin types the word.
+class DeleteForever extends StatefulWidget {
+  const DeleteForever({super.key, required this.preview, required this.delete, this.onBlocked});
+
+  /// Null when the database can't delete yet (migration 0070).
+  final Future<DeletionInfo?> preview;
+  final Future<bool> Function(String confirm, String reason) delete;
+
+  /// Where to settle what stands in the way.
+  final ({String label, VoidCallback open})? onBlocked;
+
+  @override
+  State<DeleteForever> createState() => _DeleteForeverState();
+}
+
+class _DeleteForeverState extends State<DeleteForever> {
+  static const _word = 'حذف';
+  final _confirm = TextEditingController();
+  final _reason = TextEditingController();
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _confirm.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _confirm.dispose();
+    _reason.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: FutureBuilder<DeletionInfo?>(
+        future: widget.preview,
+        builder: (context, snap) {
+          if (snap.connectionState != ConnectionState.done) {
+            return const Padding(
+              padding: EdgeInsets.all(24),
+              child: Center(child: CircularProgressIndicator.adaptive()),
+            );
+          }
+          final p = snap.data;
+          if (p == null) return Notice(_a('deleteNotReady'), tone: Tone.info);
+          return _Stack(gap: 10, [
+            T(p.intro),
+            T(p.goesTitle, weight: FontWeight.w700, color: c.danger),
+            for (final x in p.goes) T('• $x', muted: true),
+            if (p.stays.isNotEmpty) ...[T(_a('deleteVenueStays'), weight: FontWeight.w700), for (final x in p.stays) T('• $x', muted: true)],
+            if (p.blocked != null) ...[
+              Notice(p.blocked!, tone: Tone.info),
+              if (widget.onBlocked != null)
+                PrimaryButton(
+                  label: widget.onBlocked!.label,
+                  onPressed: () {
+                    Navigator.of(context).pop();
+                    widget.onBlocked!.open();
+                  },
+                ),
+            ] else ...[
+              Field(label: _a('deleteReason'), controller: _reason, maxLength: 500),
+              Field(label: _a('deleteConfirm', {'word': _word}), controller: _confirm),
+              PrimaryButton(
+                label: _a('deleteSubmit'),
+                busy: _busy,
+                onPressed: _confirm.text.trim() != _word || _busy
+                    ? null
+                    : () async {
+                        setState(() => _busy = true);
+                        final ok = await widget.delete(_confirm.text.trim(), _reason.text);
+                        if (!context.mounted) return;
+                        setState(() => _busy = false);
+                        if (ok) Navigator.of(context).pop();
+                      },
+              ),
+            ],
+          ]);
+        },
+      ),
+    );
+  }
+}
+
+/// Venues by verification status: verify or reject with a note, hide or show,
+/// and (admins) delete for good.
 class _Venues extends StatefulWidget {
-  const _Venues({required this.run});
+  const _Venues({required this.run, required this.admin});
 
   final AdminRun run;
+  final bool admin;
 
   @override
   State<_Venues> createState() => _VenuesState();
 }
 
 class _VenuesState extends State<_Venues> {
+  Future<void> _delete(AdminVenue v) => showSheet<void>(
+    context,
+    title: _a('deleteVenueTitle'),
+    builder: (_) => DeleteForever(
+      preview: venueDeletion(v.id).then(
+        (p) => p == null
+            ? null
+            : (
+                intro: _a('deleteVenueIntro', {'name': p.name}),
+                goesTitle: _a('deleteGoes'),
+                goes: [
+                  _a('deleteVenueBookings', {'count': groupDigits(p.bookings)}),
+                  _a('deleteVenueReviews', {'count': groupDigits(p.reviews)}),
+                  _a('deleteVenueImages', {'count': groupDigits(p.images)}),
+                  _a('deleteVenueStaff', {'count': groupDigits(p.staff)}),
+                ],
+                stays: [
+                  _a('deleteVenueMatches', {'count': groupDigits(p.matches)}),
+                ],
+                blocked: p.upcoming > 0
+                    ? _a('deleteVenueBlockedBookings', {'count': groupDigits(p.upcoming)})
+                    : p.refunds > 0
+                    ? _a('deleteVenueBlockedRefunds', {'count': groupDigits(p.refunds)})
+                    : null,
+              ),
+      ),
+      onBlocked: (label: _a('deleteVenueManage'), open: () => context.push('/manage/venue/${v.id}')),
+      delete: (confirm, reason) async {
+        final ok = await widget.run('delete_venue', {'venue_id': v.id, 'confirm': confirm, 'reason': reason});
+        if (ok) await _load();
+        return ok;
+      },
+    ),
+  );
+
   String _status = 'pending';
   List<AdminVenue>? _rows;
   String? _error;
@@ -893,16 +1024,19 @@ class _VenuesState extends State<_Venues> {
         for (final (i, v) in rows.indexed)
           Rise(
             index: i,
-            child: AdminVenueCard(key: ValueKey('${v.id}${v.verification}${v.hidden}'), venue: v, act: _act),
+            child: AdminVenueCard(key: ValueKey('${v.id}${v.verification}${v.hidden}'), venue: v, act: _act, onDelete: widget.admin ? () => _delete(v) : null),
           ),
     ]);
   }
 }
 
 class AdminVenueCard extends StatefulWidget {
-  const AdminVenueCard({super.key, required this.venue, required this.act});
+  const AdminVenueCard({super.key, required this.venue, required this.act, this.onDelete});
 
   final AdminVenue venue;
+
+  /// Deleting it for good (admins only).
+  final VoidCallback? onDelete;
   final Future<void> Function(String op, Map<String, dynamic> input) act;
 
   @override
@@ -942,7 +1076,12 @@ class AdminVenueCardState extends State<AdminVenueCard> {
         PersonTap(
           id: v.ownerId,
           name: v.owner ?? '',
-          child: T([v.address ?? '-', v.phone ?? '-', '${_a('owner')}: ${v.owner ?? '-'}', formatDateTime(v.createdAt)].join(' · '), muted: true, size: 13),
+          child: Facts(size: 13, [
+            (PhRegular.user, '${_a('owner')}: ${v.owner ?? '-'}'),
+            if (v.phone != null) (PhRegular.phone, v.phone!),
+            if (v.address != null) (PhRegular.mapPin, v.address!),
+            (PhRegular.clock, formatDateTime(v.createdAt)),
+          ]),
         ),
         Select<String>(
           label: _a('verificationStatus'),
@@ -963,9 +1102,13 @@ class AdminVenueCardState extends State<AdminVenueCard> {
                 },
         ),
         T(_a('verificationChecklist'), muted: true, size: 12),
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: _HideButton(hidden: v.hidden, type: 'venue', id: v.id, act: widget.act),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            _HideButton(hidden: v.hidden, type: 'venue', id: v.id, act: widget.act),
+            if (widget.onDelete != null) SmallButton(icon: PhBold.trash, label: _a('deleteForever'), tone: ButtonTone.danger, onTap: widget.onDelete),
+          ],
         ),
       ],
     );
@@ -997,17 +1140,46 @@ class _HideButton extends StatelessWidget {
   );
 }
 
-/// Matches, teams and tournaments: search, hide or show, and cancel a match.
+/// Matches, teams and tournaments: search, hide or show, cancel a match, and
+/// (admins) delete the matches that are over, one or all the old ones.
 class _Content extends StatefulWidget {
-  const _Content({required this.run});
+  const _Content({required this.run, required this.admin});
 
   final AdminRun run;
+  final bool admin;
 
   @override
   State<_Content> createState() => _ContentState();
 }
 
 class _ContentState extends State<_Content> {
+  Future<void> _delete(ContentRow r) => showSheet<void>(
+    context,
+    title: _a('deleteMatchTitle'),
+    builder: (_) => DeleteForever(
+      preview: matchDeletion(r.id).then(
+        (p) => p == null
+            ? null
+            : (
+                intro: _a('deleteMatchIntro', {'name': p.title, 'date': formatDay(p.startsAt)}),
+                goesTitle: _a('deleteMatchGoes'),
+                goes: [
+                  _a('deleteMatchPlayers', {'count': groupDigits(p.players)}),
+                  _a('deleteMatchMessages', {'count': groupDigits(p.messages)}),
+                  _a('deleteMatchReviews', {'count': groupDigits(p.reviews)}),
+                ],
+                stays: const <String>[],
+                blocked: p.blocked ? _a('deleteMatchBlocked') : null,
+              ),
+      ),
+      delete: (confirm, reason) async {
+        final ok = await widget.run('delete_match', {'match_id': r.id, 'confirm': confirm, 'reason': reason});
+        if (ok) await _load();
+        return ok;
+      },
+    ),
+  );
+
   String _kind = 'match';
   final _q = TextEditingController();
   String _search = '';
@@ -1103,7 +1275,7 @@ class _ContentState extends State<_Content> {
                         child: T(r.name, weight: FontWeight.w700),
                       ),
                     ),
-                    if (r.status != null) ...[const SizedBox(width: 6), Tag(r.status!)],
+                    if (r.status != null) ...[const SizedBox(width: 6), Tag(_contentStatus(_kind, r.status!))],
                     if (r.hidden) ...[const SizedBox(width: 6), Tag(_a('hidden'), tone: c.danger)],
                   ],
                 ),
@@ -1123,12 +1295,102 @@ class _ContentState extends State<_Content> {
                           if (reason != null && reason.isNotEmpty) await _act('cancel_match', {'match_id': r.id, 'reason': reason});
                         },
                       ),
+                    if (widget.admin && _kind == 'match' && (r.over || r.status == 'cancelled' || r.status == 'completed'))
+                      SmallButton(icon: PhBold.trash, label: _a('deleteForever'), tone: ButtonTone.danger, onTap: () => _delete(r)),
                   ],
                 ),
               ],
             ),
           ),
+      if (widget.admin && _kind == 'match' && rows != null) OldMatchesCard(run: widget.run, onDone: _load),
     ]);
+  }
+}
+
+String _contentStatus(String kind, String status) {
+  for (final key in [if (kind == 'match') 'matchStatus.$status' else 'enums.tournamentStatus.$status', 'matchStatus.$status']) {
+    if (hasText(key)) return st(key);
+  }
+  return status;
+}
+
+/// Empties the database of matches long over: how old, how many there are,
+/// and the typed word.
+class OldMatchesCard extends StatefulWidget {
+  const OldMatchesCard({super.key, required this.run, required this.onDone, this.counts});
+
+  final AdminRun run;
+  final Future<void> Function() onDone;
+
+  /// How many matches there are per age, instead of asking (tests).
+  final Map<int, int>? counts;
+
+  @override
+  State<OldMatchesCard> createState() => _OldMatchesCardState();
+}
+
+class _OldMatchesCardState extends State<OldMatchesCard> {
+  static const _word = 'حذف';
+  late Map<int, int>? _counts = widget.counts;
+  int _days = oldMatchDays[2];
+  final _confirm = TextEditingController();
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _confirm.addListener(() => setState(() {}));
+    if (_counts == null) _load();
+  }
+
+  @override
+  void dispose() {
+    _confirm.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final counts = await oldMatchCounts();
+    if (mounted) setState(() => _counts = counts);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final counts = _counts;
+    // None to delete, or a database that can't yet: nothing to offer.
+    if (counts == null || counts.values.every((n) => n == 0)) return const SizedBox.shrink();
+    return Panel(
+      gap: 12,
+      children: [
+        T(_a('oldMatchesTitle'), weight: FontWeight.w700, size: 16),
+        T(_a('oldMatchesNote'), muted: true),
+        Select<int>(
+          label: _a('oldMatchesAge'),
+          options: [
+            for (final d in oldMatchDays) (d, _a('oldMatchesOption', {'days': '$d', 'count': groupDigits(counts[d] ?? 0)})),
+          ],
+          value: _days,
+          onChanged: (d) => setState(() => _days = d),
+        ),
+        Field(label: _a('deleteConfirm', {'word': _word}), controller: _confirm),
+        PrimaryButton(
+          label: _a('oldMatchesSubmit'),
+          busy: _busy,
+          onPressed: _confirm.text.trim() != _word || _busy || (counts[_days] ?? 0) == 0
+              ? null
+              : () async {
+                  setState(() => _busy = true);
+                  final ok = await widget.run('delete_old_matches', {'days': _days, 'confirm': _confirm.text.trim()});
+                  if (!mounted) return;
+                  setState(() => _busy = false);
+                  if (ok) {
+                    _confirm.clear();
+                    await Future.wait([_load(), widget.onDone()]);
+                  }
+                },
+        ),
+      ],
+    );
   }
 }
 

@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/calls.dart' show callProvider;
 import '../../core/errors.dart';
 import '../../core/format.dart';
+import '../../core/search_text.dart';
 import '../../core/session.dart';
 import '../../core/texts.dart';
 import '../../core/theme.dart';
@@ -22,6 +23,9 @@ import '../../ui/kit.dart';
 import '../../ui/icons.dart';
 import '../../ui/person.dart';
 import '../../ui/form.dart';
+import '../../ui/toast.dart';
+import '../people/people.dart' show FriendRow, directConversation, myFriends;
+import '../people/people_search.dart' show PersonResult, searchUsernames;
 
 /// What the last message was, in a line.
 String conversationPreview(Conversation r) {
@@ -65,6 +69,52 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
   Timer? _debounce, _poll;
   UnreadCounts? _counts;
 
+  // People the search finds besides the conversations: friends by their name,
+  // and anyone by their username.
+  List<FriendRow> _friends = const [];
+  List<PersonResult> _byUsername = const [];
+  Timer? _typing;
+  int _asked = 0;
+  String? _opening;
+
+  Future<void> _loadFriends() async {
+    try {
+      final all = await myFriends();
+      if (mounted) setState(() => _friends = all);
+    } catch (_) {
+      // The conversations are still searched.
+    }
+  }
+
+  void _search(String text) {
+    setState(() {
+      _query = text;
+      _byUsername = const [];
+    });
+    _typing?.cancel();
+    final turn = ++_asked;
+    final start = usernameStart(text);
+    if (start == null) return;
+    _typing = Timer(const Duration(milliseconds: 300), () async {
+      try {
+        final found = await searchUsernames(start, exclude: ref.read(authProvider).userId);
+        if (mounted && turn == _asked) setState(() => _byUsername = found);
+      } catch (_) {}
+    });
+  }
+
+  /// The chat with someone found, made if there wasn't one.
+  Future<void> _openWith(String id, String name) async {
+    if (_opening != null) return;
+    setState(() => _opening = id);
+    final r = await directConversation(id);
+    if (!mounted) return;
+    setState(() => _opening = null);
+    if (r.id == null) return showToast(context, errorText(r.error), tone: Tone.danger);
+    await context.push('/chat/${r.id}', extra: name);
+    _load();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -73,6 +123,7 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
       if (mounted) unawaited(ref.read(callProvider).prepare());
     });
     _load();
+    _loadFriends();
     // A new message anywhere the member can read (the database's rules decide
     // which reach them): the list is read again, once for a burst.
     _channel = Supabase.instance.client
@@ -109,6 +160,7 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
     _counts?.activity.removeListener(_soon);
     _poll?.cancel();
     _debounce?.cancel();
+    _typing?.cancel();
     final ch = _channel;
     if (ch != null) Supabase.instance.client.removeChannel(ch);
     super.dispose();
@@ -130,14 +182,24 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
     }
   }
 
+  Widget _people(String title, List<PersonResult> people) => SliverList.list(
+    children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(20, 14, 20, 4),
+        child: Semantics(header: true, child: T(title, size: 14, weight: FontWeight.w700, muted: true)),
+      ),
+      for (final p in people) _Person(key: ValueKey('person${p.id}'), person: p, busy: _opening == p.id, onTap: () => _openWith(p.id, p.name)),
+    ],
+  );
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final top = MediaQuery.of(context).padding.top;
     final data = _data;
-    final q = _query.trim();
+    final q = foldName(_query);
     final rows = data?.rows
-        .where((r) => q.isEmpty || conversationTitle(r, data.others[r.id]).contains(q))
+        .where((r) => q.isEmpty || foldName(conversationTitle(r, data.others[r.id])).contains(q))
         .where(
           (r) => switch (_filter) {
             'unread' => r.unread > 0,
@@ -147,6 +209,23 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
           },
         )
         .toList();
+    // Not twice: whoever's conversation is already in the list above.
+    final shown = {
+      for (final r in rows ?? const <Conversation>[])
+        if (r.kind == 'direct') ?data?.others[r.id]?.id,
+    };
+    final friends = [
+      if (q.isNotEmpty)
+        for (final f in _friends)
+          if (f.relation == 'friend' && foldName(f.name).contains(q) && shown.add(f.id))
+            PersonResult(id: f.id, name: f.name, username: f.username, avatar: f.avatar),
+    ];
+    final others = [
+      if (q.isNotEmpty)
+        for (final p in _byUsername)
+          if (shown.add(p.id)) p,
+    ];
+    final waiting = _friends.where((f) => f.relation == 'incoming').length;
 
     return Scaffold(
       body: RefreshIndicator.adaptive(
@@ -169,14 +248,32 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
                         Expanded(
                           child: Semantics(header: true, child: T(st('messages.title'), size: 30, weight: FontWeight.w700)),
                         ),
+                        Badge(
+                          isLabelVisible: waiting > 0,
+                          label: Text('$waiting'),
+                          backgroundColor: c.accent,
+                          textColor: c.accentInk,
+                          child: GlassIconButton(
+                            icon: PhBold.userPlus,
+                            label: 'إضافة صديق',
+                            size: GlassBack.size,
+                            onTap: () async {
+                              await context.push('/friends', extra: 'add');
+                              _loadFriends();
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 10),
                         GlassIconButton(icon: PhBold.usersThree, label: st('groups.create'), size: GlassBack.size, onTap: () => context.push('/group-new')),
                       ],
                     ),
                     const SizedBox(height: 12),
                     TextField(
-                      onChanged: (v) => setState(() => _query = v),
+                      onChanged: _search,
+                      autocorrect: false,
+                      textInputAction: TextInputAction.search,
                       decoration: InputDecoration(
-                        hint: const Hint('ابحث في المحادثات'),
+                        hint: const Hint('ابحث بالاسم أو @اسم المستخدم'),
                         prefixIcon: Icon(PhRegular.magnifyingGlass, color: c.muted),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(999),
@@ -228,6 +325,10 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
                   ),
                 ),
               )
+            else if (rows.isEmpty && (friends.isNotEmpty || others.isNotEmpty))
+              const SliverToBoxAdapter(child: SizedBox.shrink())
+            else if (rows.isEmpty && q.isNotEmpty)
+              const SliverEmptyState(icon: PhRegular.magnifyingGlass, title: 'لا نتائج')
             else if (rows.isEmpty)
               _filter == 'favorites' && q.isEmpty
                   ? SliverEmptyState(icon: PhFill.star, title: st('messages.emptyFavorites'))
@@ -270,7 +371,60 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
                   );
                 },
               ),
+            if (friends.isNotEmpty) _people('الأصدقاء', friends),
+            if (others.isNotEmpty) _people('اسم المستخدم', others),
             SliverToBoxAdapter(child: SizedBox(height: GlassTabBar.spaceOf(context))),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Someone the search found: a tap opens the chat, the picture their page.
+class _Person extends StatelessWidget {
+  const _Person({super.key, required this.person, required this.busy, required this.onTap});
+
+  final PersonResult person;
+  final bool busy;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = person;
+    return Tap(
+      onTap: onTap,
+      depth: 0.98,
+      label: p.name,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+        child: Row(
+          children: [
+            PersonTap(
+              id: p.id,
+              name: p.name,
+              child: Padding(
+                padding: const EdgeInsets.all(4),
+                child: Avatar(name: p.name, url: publicUrl('avatars', p.avatar), size: 48),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  T(p.name, size: 16, weight: FontWeight.w600, maxLines: 1),
+                  if (p.username != null)
+                    Text(
+                      '@${p.username}',
+                      textDirection: TextDirection.ltr,
+                      maxLines: 1,
+                      style: TextStyle(fontSize: 14, color: context.colors.muted),
+                    ),
+                ],
+              ),
+            ),
+            if (busy) const SizedBox.square(dimension: 20, child: CircularProgressIndicator.adaptive(strokeWidth: 2)),
           ],
         ),
       ),

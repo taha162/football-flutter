@@ -1,4 +1,4 @@
-// An occasion's look over the app (New Year, Christmas) as the admins set it,
+// New Year's look over the app as the admins set it,
 // on the site or here: migration …0067, the public setting `app.season`. The
 // same rules as the site's (src/lib/season.ts). The list is kept on the phone,
 // so an occasion starts and ends on its day without a connection too.
@@ -9,29 +9,19 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-enum Occasion {
-  newYear('new_year'),
-  christmas('christmas');
-
-  const Occasion(this.key);
-
-  /// As the database has it.
-  final String key;
-
-  static Occasion? of(Object? key) => values.where((o) => o.key == key).firstOrNull;
-}
+/// The one occasion there is, as the database has it (Christmas went with …0071).
+const newYear = 'new_year';
 
 /// In this order everywhere; the names are the database's.
 enum SeasonEffect { snow, fireworks, confetti, lights }
 
 @immutable
 class SeasonLook {
-  const SeasonLook({required this.occasion, required this.effects, this.transition = true});
+  const SeasonLook({required this.effects, this.transition = false});
 
-  final Occasion occasion;
   final List<SeasonEffect> effects;
 
-  /// Pages change in the occasion's own way.
+  /// The next page opens from where the screen was touched.
   final bool transition;
 
   bool has(SeasonEffect effect) => effects.contains(effect);
@@ -39,15 +29,7 @@ class SeasonLook {
 
 @immutable
 class Season extends SeasonLook {
-  const Season({
-    required this.id,
-    required super.occasion,
-    required super.effects,
-    required super.transition,
-    required this.starts,
-    required this.ends,
-    required this.active,
-  });
+  const Season({required this.id, required super.effects, required super.transition, required this.starts, required this.ends, required this.active});
 
   final String id;
   final DateTime starts, ends;
@@ -56,16 +38,15 @@ class Season extends SeasonLook {
   bool runsAt(DateTime now) => active && !now.isBefore(starts) && now.isBefore(ends);
 
   /// Two that show the same thing are the same one to the app.
-  String get sign => '$id ${occasion.key} ${effects.map((e) => e.name).join(',')} $transition';
+  String get sign => '$id ${effects.map((e) => e.name).join(',')} $transition';
 
   static Season? fromJson(Object? j) {
     if (j is! Map) return null;
-    final id = j['id'], occasion = Occasion.of(j['occasion']), effects = j['effects'];
+    final id = j['id'], effects = j['effects'];
     final starts = DateTime.tryParse('${j['starts_at']}'), ends = DateTime.tryParse('${j['ends_at']}');
-    if (id is! String || occasion == null || starts == null || ends == null) return null;
+    if (id is! String || j['occasion'] != newYear || starts == null || ends == null) return null;
     return Season(
       id: id,
-      occasion: occasion,
       effects: [
         for (final e in SeasonEffect.values)
           if (effects is List && effects.contains(e.name)) e,
@@ -78,11 +59,8 @@ class Season extends SeasonLook {
   }
 }
 
-/// What each occasion starts from in the admin's form: its effects, and its days.
-const seasonPresets = <Occasion, ({List<SeasonEffect> effects, int month, int day, int days})>{
-  Occasion.newYear: (effects: [SeasonEffect.fireworks, SeasonEffect.confetti, SeasonEffect.lights], month: 12, day: 31, days: 2),
-  Occasion.christmas: (effects: [SeasonEffect.snow, SeasonEffect.lights], month: 12, day: 24, days: 3),
-};
+/// What a new one starts from in the admin's form.
+const seasonPreset = [SeasonEffect.snow, SeasonEffect.fireworks, SeasonEffect.lights];
 
 /// The setting's list; anything in it that isn't whole is left out.
 List<Season> readSeasons(Object? value) => [
@@ -90,8 +68,7 @@ List<Season> readSeasons(Object? value) => [
     for (final i in value['items'] as List) ?Season.fromJson(i),
 ];
 
-/// The one showing at [now]: of those running, the last to have started (New
-/// Year's Eve inside a long Christmas).
+/// The one showing at [now]: of those running, the last to have started.
 Season? seasonAt(Iterable<Season> seasons, DateTime now) {
   Season? shown;
   for (final s in seasons.where((s) => s.runsAt(now))) {
@@ -127,16 +104,10 @@ DateTime _dayIn(DateTime at) {
   return DateTime.utc(b.year, b.month, b.day);
 }
 
-/// The occasion's days this time round, or next year's once they are over
-/// (first and last, in Baghdad).
-({DateTime from, DateTime to}) seasonDays(Occasion occasion, DateTime now) {
-  final p = seasonPresets[occasion]!;
-  final today = _dayIn(now);
-  // From last year's: New Year's Day is still in it.
-  for (var y = today.year - 1; ; y++) {
-    final to = DateTime.utc(y, p.month, p.day + p.days - 1);
-    if (!to.isBefore(today)) return (from: DateTime(y, p.month, p.day), to: DateTime(to.year, to.month, to.day));
-  }
+/// New Year's Eve and Day, this time's until they are over (in Baghdad).
+({DateTime from, DateTime to}) seasonDays(DateTime now) {
+  final today = _dayIn(now), day = today.month == 1 && today.day == 1 ? today.year : today.year + 1;
+  return (from: DateTime(day - 1, 12, 31), to: DateTime(day));
 }
 
 /// The midnight of New Year's Eve in Baghdad nearest ahead of [now].

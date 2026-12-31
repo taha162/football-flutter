@@ -249,7 +249,7 @@ class _TeamsScreenState extends ConsumerState<TeamsScreen> with LiveScreen<Teams
     final c = context.colors;
     final items = _items;
     return Scaffold(
-      appBar: AppBar(title: const Text('الفرق')),
+      appBar: const PageBar(title: 'الفرق'),
       body: NotificationListener<ScrollNotification>(
         onNotification: (n) {
           if (_more && !_loading && n.metrics.extentAfter < 500) _load(_page + 1);

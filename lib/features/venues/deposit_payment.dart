@@ -18,6 +18,7 @@ import '../../core/theme.dart';
 import '../../core/upload.dart';
 import '../../data/deposit.dart';
 import '../../data/repository.dart';
+import '../../ui/bits.dart' show PageBar;
 import '../../ui/form.dart';
 import '../../ui/glass.dart';
 import '../../ui/icons.dart';
@@ -157,10 +158,7 @@ class _DepositPaymentScreenState extends State<DepositPaymentScreen> {
   Widget build(BuildContext context) {
     final bottom = MediaQuery.paddingOf(context).bottom;
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('دفع العربون'),
-        leading: IconButton(tooltip: 'رجوع', icon: const Icon(PhBold.caretRight), onPressed: () => Navigator.of(context).maybePop()),
-      ),
+      appBar: const PageBar(title: 'دفع العربون'),
       body: _loading
           ? ListView(
               physics: const NeverScrollableScrollPhysics(),
