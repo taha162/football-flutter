@@ -52,6 +52,23 @@ Future<List<PersonResult>> searchPeople(String query, {String? exclude}) async {
   ];
 }
 
+/// Anyone, by the start of their username ([start]: see [usernameStart]).
+Future<List<PersonResult>> searchUsernames(String start, {String? exclude}) async {
+  // «_» is a username's own letter, and a wildcard to the database.
+  final pattern = start.replaceAll('_', r'\_');
+  final rows = await _db
+      .from('profiles')
+      .select('id, display_name, username, avatar_path, city:cities(name_ar)')
+      .eq('status', 'active')
+      .ilike('username', '$pattern%')
+      .order('username')
+      .limit(12);
+  return [
+    for (final r in rows)
+      if (r['id'] != exclude) PersonResult.fromJson(r),
+  ];
+}
+
 /// Find a player (home's shortcut): type a name or a username, see who
 /// matches, open their page. Results follow the typing (a short pause, and a
 /// late answer to an older text is dropped).
