@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/errors.dart';
+import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/repository.dart' show dbCode;
 import '../../ui/bits.dart';
@@ -14,7 +15,7 @@ import '../../ui/kit.dart';
 import '../../ui/toast.dart';
 import '../season/season.dart';
 import '../season/season_layer.dart';
-import 'opening_section.dart' show openingDay, openingDayStart, openingDayText;
+import 'opening_section.dart' show openingDay, openingDayStart;
 
 SupabaseClient get _db => Supabase.instance.client;
 
@@ -132,7 +133,7 @@ class _AdminSeasonsState extends State<AdminSeasons> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 T(_name, weight: FontWeight.w700),
-                T('من ${openingDayText(openingDay(s.starts))} إلى ${openingDayText(openingDay(s.ends, end: true))}', muted: true, size: 13),
+                T('من ${dayMonthYear(openingDay(s.starts))} إلى ${dayMonthYear(openingDay(s.ends, end: true))}', muted: true, size: 13),
                 T(
                   [
                     for (final (e, name) in _effects)
@@ -307,8 +308,8 @@ class _SeasonEditorState extends State<SeasonEditor> {
           spacing: 8,
           runSpacing: 8,
           children: [
-            SmallButton(icon: PhBold.calendar, label: 'من ${openingDayText(_from)}', onTap: () => _day(end: false)),
-            SmallButton(icon: PhBold.calendar, label: 'إلى ${openingDayText(_to)}', onTap: () => _day(end: true)),
+            SmallButton(icon: PhBold.calendar, label: 'من ${dayMonthYear(_from)}', onTap: () => _day(end: false)),
+            SmallButton(icon: PhBold.calendar, label: 'إلى ${dayMonthYear(_to)}', onTap: () => _day(end: true)),
           ],
         ),
         T('بتوقيت بغداد، واليوم الأخير كامل. أطول مدة 45 يوم.', muted: true, size: 13),

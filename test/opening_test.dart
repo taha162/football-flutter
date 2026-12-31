@@ -263,7 +263,7 @@ void main() {
       expect(openingDay(openingDayStart(day)), day);
       expect(openingDay(openingDayStart(day, end: true), end: true), day);
       final look = OpeningLook.fromJson(row('x', from: '2026-12-24T21:00:00Z', to: '2026-12-27T21:00:00Z'));
-      expect(openingDates(look), 'من 2026/12/25 إلى 2026/12/27');
+      expect(openingDates(look), 'من 25/12/2026 إلى 27/12/2026');
     });
 
     test('where each stands', () {

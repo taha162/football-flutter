@@ -431,7 +431,7 @@ class _BookingsTabState extends State<_BookingsTab> {
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              T(d.label.split(' ').first, size: 11, color: on ? c.bg : c.muted, maxLines: 1),
+                              T(d.weekday, size: 11, color: on ? c.bg : c.muted, maxLines: 1),
                               Text(
                                 '${int.parse(d.date.substring(8))}',
                                 style: TextStyle(
