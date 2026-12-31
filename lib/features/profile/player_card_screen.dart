@@ -93,23 +93,13 @@ class _SmallState extends State<_Small> {
   @override
   void initState() {
     super.initState();
-    if (CardFoil.program == null) {
-      CardFoil.load().then((_) {
-        if (mounted) setState(() {});
-      });
-    }
+    unawaited(CardFoil.load());
   }
 
   @override
   Widget build(BuildContext context) => RepaintBoundary(
     child: FittedBox(
-      child: PlayerCardFace(
-        // Painted anew once the foil is there.
-        key: ValueKey(CardFoil.program != null),
-        card: widget.card,
-        light: const AlwaysStoppedAnimation(Offset(0.2, -0.25)),
-        pixel: 1.6,
-      ),
+      child: PlayerCardFace(card: widget.card, light: const AlwaysStoppedAnimation(Offset(0.2, -0.25)), pixel: 1.6),
     ),
   );
 }
@@ -204,7 +194,8 @@ class _PlayerCardViewState extends State<PlayerCardView> with TickerProviderStat
 
   Future<void> _open() async {
     final reached = await _reached();
-    await CardFoil.load();
+    // The foil is waited for a moment only: late, it comes to a card already in front of the player.
+    await CardFoil.load().timeout(const Duration(milliseconds: 350), onTimeout: () {});
     if (!mounted) return;
     setState(() {
       _was = reached;

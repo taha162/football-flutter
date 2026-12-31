@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' show FragmentProgram;
 import 'dart:ui' as ui;
 
 import 'package:al_malab/core/texts.dart';
@@ -99,6 +100,35 @@ void main() {
       ),
     );
     expect(tester.getCenter(find.text('شباك نظيفة')).dx, greaterThan(tester.getCenter(find.text('الأهداف')).dx));
+  });
+
+  // Before every test that reads the foil: here it has not come yet.
+  testWidgets('the card is in front of the player before its foil, which joins it when it comes', (tester) async {
+    addTearDown(tester.view.reset);
+    tester.view.physicalSize = const Size(780, 1688);
+    tester.view.devicePixelRatio = 2;
+    const tilt = EventChannel('malaab/tilt');
+    tester.binding.defaultBinaryMessenger.setMockStreamHandler(tilt, MockStreamHandler.inline(onListen: (_, _) {}));
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockStreamHandler(tilt, null));
+    // A foil that takes its time.
+    final read = CardFoil.read, foil = Completer<FragmentProgram>();
+    CardFoil.read = () => foil.future;
+    addTearDown(() => CardFoil.read = read);
+    await tester.pumpWidget(_app(PlayerCardView(card: _card(61), mine: false)));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 800));
+    expect(find.text('كرار حيدر'), findsOneWidget);
+    expect(tester.widget<Opacity>(find.ancestor(of: find.byType(PlayerCardFace), matching: find.byType(Opacity)).first).opacity, 1);
+    expect(CardFoil.program, isNull, reason: 'the card did not wait for it');
+    foil.complete(await tester.runAsync(read));
+    for (var i = 0; i < 100 && CardFoil.program == null; i++) {
+      await tester.pump();
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump();
+    }
+    expect(CardFoil.program, isNotNull);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('its page fits every screen, flips at a tap, and only its owner shares it', (tester) async {

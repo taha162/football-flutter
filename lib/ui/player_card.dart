@@ -3,7 +3,7 @@ import 'dart:math';
 import 'dart:ui' as ui;
 
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/foundation.dart' show ValueListenable, visibleForTesting;
 import 'package:material_ui/material_ui.dart';
 
 import '../core/texts.dart';
@@ -13,20 +13,41 @@ import 'icons.dart';
 import 'logo.dart';
 
 /// The foil (shaders/player_card.frag), read once. Until it is there, or on a
-/// phone that can't run it, the card is painted in plain colours.
+/// phone that can't run it, the card is painted in plain colours; it shines
+/// from the moment the foil arrives.
 abstract final class CardFoil {
-  static ui.FragmentProgram? program;
+  static final _program = ValueNotifier<ui.FragmentProgram?>(null);
   static Future<void>? _reading;
+
+  @visibleForTesting
+  static Future<ui.FragmentProgram> Function() read = () => ui.FragmentProgram.fromAsset('shaders/player_card.frag');
+
+  static ui.FragmentProgram? get program => _program.value;
+  static Listenable get arrives => _program;
 
   static Future<void> load() => program != null
       ? Future.value()
       : _reading ??= () async {
           try {
-            program = await ui.FragmentProgram.fromAsset('shaders/player_card.frag');
+            final foil = await read();
+            await _warm(foil);
+            _program.value = foil;
           } catch (e) {
             debugPrint('card foil: $e');
           }
         }();
+
+  /// The phone prepares a shader the first time it is drawn, and holds the
+  /// screen meanwhile: that first time is one dot nobody sees.
+  static Future<void> _warm(ui.FragmentProgram foil) async {
+    final recorder = ui.PictureRecorder();
+    final shader = foil.fragmentShader();
+    Canvas(recorder).drawRect(const Rect.fromLTWH(0, 0, 1, 1), Paint()..shader = shader);
+    final picture = recorder.endRecording();
+    (await picture.toImage(1, 1)).dispose();
+    picture.dispose();
+    shader.dispose();
+  }
 }
 
 /// The player's card, always drawn at [size] and scaled to where it is put,
@@ -416,7 +437,7 @@ class _Ring extends CustomPainter {
 }
 
 class _FoilPainter extends CustomPainter {
-  _FoilPainter(this.level, this.light, this.sweep, this.pixel, {this.back = false}) : super(repaint: Listenable.merge([light, sweep]));
+  _FoilPainter(this.level, this.light, this.sweep, this.pixel, {this.back = false}) : super(repaint: Listenable.merge([light, sweep, CardFoil.arrives]));
 
   final CardLevel level;
   final ValueListenable<Offset> light;

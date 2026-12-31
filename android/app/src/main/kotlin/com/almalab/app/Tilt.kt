@@ -20,7 +20,7 @@ class Tilt(context: Context) : EventChannel.StreamHandler, SensorEventListener {
   override fun onListen(arguments: Any?, sink: EventChannel.EventSink?) {
     val sensor = sensors?.getDefaultSensor(Sensor.TYPE_GRAVITY) ?: sensors?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) ?: return
     events = sink
-    sensors.registerListener(this, sensor, SensorManager.SENSOR_DELAY_GAME)
+    sensors?.registerListener(this, sensor, SensorManager.SENSOR_DELAY_GAME)
   }
 
   override fun onCancel(arguments: Any?) {
