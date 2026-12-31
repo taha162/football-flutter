@@ -171,6 +171,19 @@ Future<String?> saveToPhotos(String url, {required bool video}) async {
   }
 }
 
+/// Saves a picture made in the app to the phone's photos. Null when saved, else why not, as [saveToPhotos].
+Future<String?> savePictureToPhotos(String path) async {
+  try {
+    if (!await Gal.hasPermission() && !await Gal.requestPermission()) return 'photos_denied';
+    await Gal.putImage(path);
+    return null;
+  } on GalException catch (e) {
+    return e.type == GalExceptionType.permissionDenied ? 'photos_denied' : 'save_failed';
+  } catch (_) {
+    return 'save_failed';
+  }
+}
+
 /// A video from the gallery or the camera. Null when cancelled; an error
 /// code when the site won't take it (its kind, its size).
 Future<({PickedVideo? video, String? error})> pickVideo(ImageSource source) async {

@@ -14,3 +14,20 @@ Future<void> shareLink(BuildContext context, {required String path, required Str
     );
   } catch (_) {}
 }
+
+/// Hands a picture made in the app to the phone's share sheet (Instagram puts
+/// it in a story from there). Null when shown, else why not.
+Future<String?> sharePicture(BuildContext context, String path) async {
+  final box = context.findRenderObject() as RenderBox?;
+  try {
+    await SharePlus.instance.share(
+      ShareParams(
+        files: [XFile(path, mimeType: 'image/png')],
+        sharePositionOrigin: box == null || !box.hasSize ? null : box.localToGlobal(Offset.zero) & box.size,
+      ),
+    );
+    return null;
+  } catch (_) {
+    return 'save_failed';
+  }
+}

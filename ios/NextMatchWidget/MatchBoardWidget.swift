@@ -61,6 +61,8 @@ private struct BoardClock: View {
   let state: BoardState
   let phase: Phase
   var size: CGFloat = 17
+  /// The clock takes all the width it is given: which end its figures keep to.
+  var side: TextAlignment = .center
 
   var body: some View {
     Group {
@@ -77,7 +79,7 @@ private struct BoardClock: View {
     .foregroundColor(lime)
     .lineLimit(1)
     .minimumScaleFactor(0.6)
-    .multilineTextAlignment(.center)
+    .multilineTextAlignment(side)
     // The same figures as the rest of the app.
     .environment(\.locale, Locale(identifier: "en_US_POSIX"))
     .environment(\.layoutDirection, .leftToRight)
@@ -199,8 +201,8 @@ private struct BoardView: View {
             Text(phase == .before ? "تبدأ بعد" : phase == .over ? "انتهت المباراة" : "المباراة الآن")
               .font(.caption.weight(.semibold)).foregroundColor(pale)
             if phase != .over {
-              BoardClock(state: state, phase: phase, size: 42)
-                .multilineTextAlignment(.leading)
+              // Its figures run left to right, so the page's start is their end.
+              BoardClock(state: state, phase: phase, size: 42, side: .trailing)
                 .frame(maxWidth: 170, alignment: .leading)
             }
           }

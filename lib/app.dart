@@ -33,6 +33,7 @@ import 'features/messages/messages_screen.dart';
 import 'features/notifications/notifications_screen.dart';
 import 'features/people/people.dart';
 import 'features/people/people_search.dart';
+import 'features/profile/player_card_screen.dart';
 import 'features/profile/profile_screen.dart';
 import 'features/teams/opponents.dart';
 import 'features/tournaments/tournament_manage.dart';
@@ -185,6 +186,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/player/:id',
         builder: (_, s) => Readable(child: PlayerScreen(id: s.pathParameters['id']!)),
+      ),
+      GoRoute(
+        path: '/card/:id',
+        builder: (_, s) => PlayerCardScreen(id: s.pathParameters['id']!),
       ),
       GoRoute(
         path: '/teams',
