@@ -471,6 +471,24 @@ class PageBar extends StatelessWidget implements PreferredSizeWidget {
   }
 }
 
+/// A row that scrolls sideways runs out to the screen's edges, over the
+/// page's own margin ([by]), instead of being cut short beside it. The row
+/// keeps that margin as its padding.
+class Bleed extends StatelessWidget {
+  const Bleed({super.key, this.by = 20, required this.child});
+
+  final double by;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final width = box.maxWidth + 2 * by;
+      return OverflowBox(minWidth: width, maxWidth: width, child: child);
+    },
+  );
+}
+
 /// A page's sections (or a list's filters): pills that scroll sideways on
 /// a small phone; the chosen one dark. They run out to the screen's edges
 /// ([bleed]: the page's own margin), never cut short beside it, and the
@@ -517,12 +535,7 @@ class _PillTabsState<V> extends State<PillTabs<V>> {
     final tabs = widget.tabs;
     return SizedBox(
       height: 44,
-      child: LayoutBuilder(
-        builder: (context, box) {
-          final width = box.maxWidth + 2 * widget.bleed;
-          return OverflowBox(minWidth: width, maxWidth: width, child: _row(context, tabs));
-        },
-      ),
+      child: Bleed(by: widget.bleed, child: _row(context, tabs)),
     );
   }
 

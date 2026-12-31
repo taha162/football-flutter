@@ -400,46 +400,55 @@ class _BookingsTabState extends State<_BookingsTab> {
           children: [
             SizedBox(
               height: 66,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: 14,
-                separatorBuilder: (_, _) => const SizedBox(width: 8),
-                itemBuilder: (context, i) {
-                  final d = _days[i];
-                  final on = d.date == _date;
-                  return Semantics(
-                    selected: on,
-                    button: true,
-                    label: d.label,
-                    excludeSemantics: true,
-                    child: Tap(
-                      onTap: () {
-                        HapticFeedback.selectionClick();
-                        setState(() => _date = d.date);
-                        _load();
-                      },
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 160),
-                        width: 62,
-                        decoration: BoxDecoration(
-                          color: on ? c.ink : c.surface,
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(color: on ? c.ink : c.line),
-                        ),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            T(d.label.split(' ').first, size: 11, color: on ? c.bg : c.muted, maxLines: 1),
-                            Text(
-                              '${int.parse(d.date.substring(8))}',
-                              style: TextStyle(fontFamily: Fonts.score, fontFeatures: Fonts.tabular, fontSize: 22, height: 1.1, color: on ? c.accent : c.ink),
-                            ),
-                          ],
+              child: Bleed(
+                child: ListView.separated(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  scrollDirection: Axis.horizontal,
+                  itemCount: 14,
+                  separatorBuilder: (_, _) => const SizedBox(width: 8),
+                  itemBuilder: (context, i) {
+                    final d = _days[i];
+                    final on = d.date == _date;
+                    return Semantics(
+                      selected: on,
+                      button: true,
+                      label: d.label,
+                      excludeSemantics: true,
+                      child: Tap(
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          setState(() => _date = d.date);
+                          _load();
+                        },
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 160),
+                          width: 62,
+                          decoration: BoxDecoration(
+                            color: on ? c.ink : c.surface,
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(color: on ? c.ink : c.line),
+                          ),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              T(d.label.split(' ').first, size: 11, color: on ? c.bg : c.muted, maxLines: 1),
+                              Text(
+                                '${int.parse(d.date.substring(8))}',
+                                style: TextStyle(
+                                  fontFamily: Fonts.score,
+                                  fontFeatures: Fonts.tabular,
+                                  fontSize: 22,
+                                  height: 1.1,
+                                  color: on ? (c.dark ? c.bg : c.accent) : c.ink,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
-                    ),
-                  );
-                },
+                    );
+                  },
+                ),
               ),
             ),
             for (final f in courts)
