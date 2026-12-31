@@ -24,6 +24,7 @@ abstract final class PhRegular {
   static const caretLeft = IconData(0xe138, fontFamily: 'Phosphor');
   static const caretUpDown = IconData(0xe140, fontFamily: 'Phosphor');
   static const chatsCircle = IconData(0xe17e, fontFamily: 'Phosphor');
+  static const chatCircleText = IconData(0xe16e, fontFamily: 'Phosphor');
   static const clock = IconData(0xe19a, fontFamily: 'Phosphor');
   static const copy = IconData(0xe1ca, fontFamily: 'Phosphor');
   static const envelope = IconData(0xe214, fontFamily: 'Phosphor');

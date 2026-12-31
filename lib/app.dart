@@ -24,6 +24,7 @@ import 'features/manage/venue_dashboard.dart';
 import 'features/match/match_form.dart';
 import 'features/match/match_screen.dart';
 import 'features/match/my_matches.dart';
+import 'features/match/rate_prompt.dart';
 import 'features/matches/matches_screen.dart';
 import 'features/messages/chat_screen.dart';
 import 'features/messages/messages_screen.dart';
@@ -149,8 +150,9 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, s) => Readable(child: EditMatchScreen(id: s.pathParameters['id']!)),
       ),
       GoRoute(
+        // Rating is on the match's own page now.
         path: '/match-review/:id',
-        builder: (_, s) => Readable(child: ReviewMatchScreen(id: s.pathParameters['id']!)),
+        redirect: (_, s) => '/match/${s.pathParameters['id']}',
       ),
       GoRoute(
         path: '/my-matches',
@@ -358,6 +360,23 @@ class _MalaabAppState extends ConsumerState<MalaabApp> {
       ..openings.addListener(_openingsChanged);
   }
 
+  /// Where a window may come by itself: over one of the app's first pages,
+  /// with nothing open on it.
+  BuildContext? _quiet() {
+    if (!mounted) return null;
+    final router = ref.read(routerProvider);
+    final nav = router.routerDelegate.navigatorKey.currentState;
+    const first = {'/', '/matches', '/venues', '/messages', '/profile'};
+    if (nav == null || nav.canPop() || !first.contains(router.routerDelegate.currentConfiguration.uri.path)) return null;
+    return nav.context;
+  }
+
+  /// After a match: rating it.
+  void _askToRate() {
+    final me = mounted ? ref.read(authProvider).userId : null;
+    if (me != null) unawaited(askToRate(me, _quiet));
+  }
+
   /// The admins changed the opening: brought onto the phone now, for the next one.
   void _openingsChanged() => unawaited(Opening.refresh(now: true));
 
@@ -389,6 +408,7 @@ class _MalaabAppState extends ConsumerState<MalaabApp> {
       onResume: () {
         unawaited(Opening.refresh());
         if (ref.read(authProvider).userId != null) unawaited(refreshPushRegistration());
+        _askToRate();
       },
     );
     // The member's live topics (account, roles, banners, settings…) for as long as they are signed in.
@@ -399,11 +419,12 @@ class _MalaabAppState extends ConsumerState<MalaabApp> {
     // What the next opening shows; and a new version from the admins: both
     // asked once this opening is over and the first page is up.
     unawaited(Opening.over.then((_) => Opening.refresh()));
-    Opening.over.then((_) => Future<void>.delayed(const Duration(milliseconds: 1500))).then((_) {
+    Opening.over.then((_) => Future<void>.delayed(const Duration(milliseconds: 1500))).then((_) async {
       if (!mounted) return;
       final key = ref.read(routerProvider).routerDelegate.navigatorKey;
       if (key.currentContext == null) return;
-      unawaited(checkAppUpdate(() => key.currentContext!));
+      await checkAppUpdate(() => key.currentContext!);
+      _askToRate();
     });
   }
 
@@ -419,7 +440,10 @@ class _MalaabAppState extends ConsumerState<MalaabApp> {
   @override
   Widget build(BuildContext context) {
     ref.listen(authProvider.select((a) => a.userId), (before, now) {
-      if (now != null && now != before) registerForPush();
+      if (now != null && now != before) {
+        registerForPush();
+        Future<void>.delayed(const Duration(seconds: 2), _askToRate);
+      }
     });
     return MaterialApp.router(
       title: 'الملعب',

@@ -1,5 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'models.dart' show isOver;
+
 SupabaseClient get _db => Supabase.instance.client;
 
 num _num(dynamic v) => v is num ? v : num.tryParse('$v') ?? 0;
@@ -100,6 +102,10 @@ class MatchDetail {
   bool get active => status != 'completed' && status != 'cancelled';
   bool started([DateTime? now]) => !DateTime.parse(startsAt).isAfter(now ?? DateTime.now());
 
+  /// Played out: marked completed, or its time has passed (nobody may have
+  /// marked it yet). A cancelled match, or a draft, never is.
+  bool over([DateTime? now]) => isOver(status, endsAt, now);
+
   /// After this, leaving counts as a late withdrawal.
   DateTime get leaveDeadline => DateTime.parse(startsAt).subtract(Duration(hours: leaveDeadlineHours));
   int get minutes => DateTime.parse(endsAt).difference(DateTime.parse(startsAt)).inMinutes;
@@ -142,7 +148,8 @@ class MatchPage {
     required this.waitlistPosition,
     required this.invitationId,
     required this.conversationId,
-    required this.reviewed,
+    this.rated = const {},
+    this.runsVenue = false,
   });
 
   final MatchDetail match;
@@ -155,7 +162,12 @@ class MatchPage {
   final ({String id, String status, String? position})? myParticipant;
   final int? waitlistPosition;
   final String? invitationId, conversationId;
-  final bool reviewed;
+
+  /// Whom this member has rated after it (the venue by its own id).
+  final Set<String> rated;
+
+  /// On the venue's staff: they don't rate it.
+  final bool runsVenue;
 }
 
 const _detail =
@@ -217,7 +229,8 @@ Future<MatchPage?> loadMatchPage(String id, String userId) async {
     _db.from('match_waitlist').select('id, seq').eq('match_id', id).eq('user_id', userId).eq('status', 'waiting').maybeSingle(),
     _db.from('match_invitations').select('id').eq('match_id', id).eq('invitee_id', userId).eq('status', 'pending').maybeSingle(),
     _db.rpc('entity_conversation_id', params: {'p_kind': 'match', 'p_entity_id': id}),
-    _db.from('reviews').count(CountOption.exact).eq('match_id', id).eq('reviewer_id', userId),
+    _db.from('reviews').select('subject_user_id, venue_id').eq('match_id', id).eq('reviewer_id', userId),
+    m.venueId == null ? none() : _db.from('venue_staff').select('venue_id').eq('venue_id', m.venueId!).eq('user_id', userId),
   ]);
 
   int? waitlistPosition;
@@ -242,7 +255,8 @@ Future<MatchPage?> loadMatchPage(String id, String userId) async {
     waitlistPosition: waitlistPosition,
     invitationId: _map(r[6])?['id'] as String?,
     conversationId: r[7] as String?,
-    reviewed: (r[8] as int) > 0,
+    rated: {for (final x in _rows(r[8])) ?(x['subject_user_id'] ?? x['venue_id']) as String?},
+    runsVenue: _rows(r[9]).isNotEmpty,
   );
 }
 
@@ -274,6 +288,18 @@ abstract final class MatchActions {
       _db.rpc('respond_match_invitation', params: {'p_invitation_id': invitationId, 'p_accept': accept, 'p_position': ?position});
   static Future<dynamic> reportResult(String id, int home, int away) =>
       _db.rpc('report_match_result', params: {'p_match_id': id, 'p_home_score': home, 'p_away_score': away});
+
+  /// A player's rating after the match (the site's submitPlayerReviewAction): [stars] by part.
+  static Future<dynamic> ratePlayer(String id, String userId, Map<String, int> stars, String comment) => _db.rpc(
+    'submit_player_review',
+    params: {'p_match_id': id, 'p_subject_user_id': userId, for (final e in stars.entries) 'p_${e.key}': e.value, if (comment.isNotEmpty) 'p_comment': comment},
+  );
+
+  /// A venue's, after a match there or a booking.
+  static Future<dynamic> rateVenue(String venueId, int stars, {String? matchId, String? bookingId, String comment = ''}) => _db.rpc(
+    'submit_venue_review',
+    params: {'p_venue_id': venueId, 'p_rating': stars, 'p_match_id': ?matchId, 'p_booking_id': ?bookingId, if (comment.isNotEmpty) 'p_comment': comment},
+  );
   static Future<dynamic> respondResult(String id, bool confirm, [String? reason]) =>
       _db.rpc('respond_match_result', params: {'p_match_id': id, 'p_confirm': confirm, if (reason != null && reason.isNotEmpty) 'p_reason': reason});
 }

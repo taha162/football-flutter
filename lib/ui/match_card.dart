@@ -16,8 +16,9 @@ const night = [Color(0xFF06120B), Color(0xFF0B2415), Color(0xFF0F3A1F)];
 ({String text, Color color, int taken}) matchState(MatchCard m, Palette c) {
   final taken = m.confirmedCount.clamp(0, m.seats);
   final left = m.openSpots;
-  final open = m.status == 'open' && left > 0;
-  if (!open) return (text: hasText('matchStatus.${m.status}') ? st('matchStatus.${m.status}') : m.status, color: c.muted, taken: taken);
+  final status = m.over() ? 'completed' : m.status;
+  final open = status == 'open' && left > 0;
+  if (!open) return (text: hasText('matchStatus.$status') ? st('matchStatus.$status') : status, color: c.muted, taken: taken);
   if (left <= 2) return (text: 'آخر ${left == 1 ? 'مكان' : 'مكانين'}!', color: c.warning, taken: taken);
   return (text: '$left أماكن متاحة', color: c.accentText, taken: taken);
 }
@@ -49,7 +50,7 @@ class Faces extends StatelessWidget {
 
     showSheet<void>(
       context,
-      title: 'اللاعبون',
+      title: st('match.facesTitle'),
       builder: (sheet) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -71,7 +72,7 @@ class Faces extends StatelessWidget {
               ),
             ),
           if (matchId != null && count > named.length)
-            SheetOption(icon: PhFill.usersThree, label: 'كل اللاعبين بصفحة المباراة', onTap: () => go(sheet, '/match/$matchId')),
+            SheetOption(icon: PhFill.usersThree, label: st('match.facesAll'), onTap: () => go(sheet, '/match/$matchId')),
         ],
       ),
     );
@@ -82,7 +83,7 @@ class Faces extends StatelessWidget {
     if (faces.isEmpty) return const SizedBox.shrink();
     final stack = _stack();
     if (!faces.any((f) => f.name.isNotEmpty)) return stack;
-    return Tap(onTap: () => _open(context), depth: 0.94, label: 'اللاعبون', child: stack);
+    return Tap(onTap: () => _open(context), depth: 0.94, label: st('match.facesTitle'), child: stack);
   }
 
   Widget _stack() {

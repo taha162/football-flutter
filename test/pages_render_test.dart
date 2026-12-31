@@ -167,7 +167,6 @@ void main() {
       waitlistPosition: null,
       invitationId: null,
       conversationId: 'conv',
-      reviewed: false,
     );
     await show(tester, const MatchScreen(id: 'm1'), matchPageProvider('m1').overrideWith((ref) async => page));
   });
@@ -202,7 +201,6 @@ void main() {
       waitlistPosition: null,
       invitationId: null,
       conversationId: null,
-      reviewed: false,
     );
     await show(tester, const MatchScreen(id: 'm2'), matchPageProvider('m2').overrideWith((ref) async => page));
     final bar = tester.getRect(find.text(st('matchDetail.join')));

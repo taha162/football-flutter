@@ -14,6 +14,7 @@ import '../../core/session.dart';
 import '../../core/texts.dart';
 import '../../core/theme.dart';
 import '../../data/match_detail.dart';
+import '../../data/rating.dart';
 import '../../data/repository.dart' show dbCode, publicUrl;
 import '../../ui/bits.dart';
 import '../../ui/celebration.dart';
@@ -24,6 +25,7 @@ import '../../ui/kit.dart';
 import '../../ui/person.dart';
 import '../../ui/score.dart';
 import '../../ui/match_card.dart' show night;
+import 'rate_match.dart';
 
 const positions = ['goalkeeper', 'defender', 'midfielder', 'forward'];
 
@@ -65,7 +67,8 @@ MainAction? mainActionFor(MatchPage page, {required String me, required bool onb
   if (page.waitlistPosition != null) return ActionButton('leaveWaitlist', st('matchDetail.leaveWaitlist'), ghost: true);
   if (page.invitationId != null && joinable) return ActionButton('accept', st('matchDetail.acceptInvitation'));
   if (!joinable) {
-    return m.active || m.status == 'completed' ? ActionNote(st('matchDetail.notJoinable', {'status': st('matchDetail.statusLabel.${m.status}')})) : null;
+    final status = m.over(now) ? 'completed' : m.status;
+    return m.active || status == 'completed' ? ActionNote(st('matchDetail.notJoinable', {'status': st('matchDetail.statusLabel.$status')})) : null;
   }
   if (!onboarded) return ActionButton('onboarding', st('matchDetail.completeProfile'));
   if (m.joinPolicy == 'invite_only' && m.matchType != 'team_vs_team') return ActionNote(st('matchDetail.inviteOnly'));
@@ -353,7 +356,8 @@ class _Page extends ConsumerWidget {
     final place = [m.area, m.city].whereType<String>().join('، ');
     final homeLabel = m.homeTeamName ?? st('result.home');
     final awayLabel = m.awayTeamName ?? st('result.away');
-    final canReview = m.status == 'completed' && (isIn || me == m.organizerId) && !page.reviewed;
+    // Played out: whoever was in it rates it here (the sheet that comes after a match leads to the same).
+    final rating = ratingOf(page, me: me);
 
     ({IconData icon, String title, String? body, Color tone})? myState;
     if (isIn) {
@@ -377,6 +381,7 @@ class _Page extends ConsumerWidget {
       if (m.status == 'cancelled') Notice('${st('matchDetail.cancelledTitle')}: ${m.cancelledReason ?? st('matchDetail.cancelledNoReason')}'),
       if (m.isHidden) Notice('${st('matchDetail.hiddenTitle')}: ${m.hiddenReason ?? ''}'),
       if (m.status == 'draft') Notice('${st('matchDetail.draftTitle')}: ${st('matchDetail.draftBody')}', tone: Tone.info),
+      if (rating != null && rating.left() > 0) RateSection(key: const ValueKey('rate'), rating: rating),
 
       // Where the member stands.
       if (myState != null)
@@ -650,15 +655,6 @@ class _Page extends ConsumerWidget {
           label: st('matchDetail.chat'),
           onTap: () => context.push('/chat/${page.conversationId}', extra: m.title),
         ),
-      if (canReview)
-        WideButton(
-          icon: PhFill.star,
-          label: st('matchDetail.review'),
-          onTap: () {
-            final scope = ProviderScope.containerOf(context, listen: false);
-            context.push('/match-review/${m.id}').then((_) => scope.invalidate(matchPageProvider(m.id)));
-          },
-        ),
 
       if (page.isOrganizer) _OrganizerTools(page: page, busy: busy, onAct: onAct),
     ];
@@ -712,7 +708,7 @@ class _Hero extends StatelessWidget {
             spacing: 6,
             runSpacing: 6,
             children: [
-              Tag(st('matchStatus.${m.status}'), tone: m.status == 'cancelled' ? c.danger : c.accent),
+              Tag(st('matchStatus.${m.over() ? 'completed' : m.status}'), tone: m.status == 'cancelled' ? c.danger : c.accent),
               if (hasText('match.type.${m.matchType}')) Tag(st('match.type.${m.matchType}'), onDark: true),
               Tag(m.skillLevel != null ? st('enums.skill.${m.skillLevel}') : st('matchDetail.allLevels'), onDark: true),
               if (m.joinPolicy != 'open') Tag(st('matchDetail.policy.${m.joinPolicy}'), tone: c.warning),

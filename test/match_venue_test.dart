@@ -56,7 +56,6 @@ MatchPage _page(
   waitlistPosition: waitlist,
   invitationId: invitation,
   conversationId: chat,
-  reviewed: false,
 );
 
 String? _kind(MainAction? a) => switch (a) {

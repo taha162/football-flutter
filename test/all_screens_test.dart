@@ -63,7 +63,6 @@ final _screens = <(String, Widget Function())>[
   ('notifications', () => const NotificationsScreen()),
   ('new-match', () => const NewMatchScreen()),
   ('edit-match', () => const EditMatchScreen(id: '7c9e6679-7425-40de-944b-e07fc1f90ae7')),
-  ('review-match', () => const ReviewMatchScreen(id: '7c9e6679-7425-40de-944b-e07fc1f90ae7')),
   ('my-matches', () => const MyMatchesScreen()),
   ('book', () => const BookScreen(venueId: '7c9e6679-7425-40de-944b-e07fc1f90ae7')),
   ('bookings', () => const BookingsScreen()),

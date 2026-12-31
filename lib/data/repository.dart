@@ -369,8 +369,12 @@ Future<Map<String, String>> profileNames(List<String> ids) async {
 String dbCode(Object error) {
   if (error is SiteError) return error.code;
   if (error is PostgrestException) {
-    if (error.code == '42501') return 'forbidden';
+    // Refused by the tables' own rules, unless a function named its reason (as the site reads them).
+    if (error.message.contains('permission denied') || error.message.contains('row-level security')) return 'forbidden';
+    // A function from a database update that hasn't been run yet.
+    if (error.code == 'PGRST202') return 'feature_not_ready';
     if (RegExp(r'^[a-z][a-z0-9_]{2,60}$').hasMatch(error.message)) return error.message;
+    if (error.code == '42501') return 'forbidden';
   }
   return 'generic';
 }
