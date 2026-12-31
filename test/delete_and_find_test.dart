@@ -256,7 +256,7 @@ void main() {
     await _leave(tester);
   });
 
-  testWidgets('a notification is deleted by its cross or a swipe, and all of them after a yes; back if it could not be', (tester) async {
+  testWidgets('a notification is swiped away or deleted with the button behind it, and all of them after a yes; back if it could not be', (tester) async {
     _news = [
       for (var i = 1; i <= 3; i++)
         {
@@ -271,8 +271,13 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     expect(find.textContaining('خبر'), findsNWidgets(3));
 
-    await tester.tap(find.byIcon(PhBold.x).first);
-    await tester.pump(const Duration(seconds: 1));
+    // No crosses: a short pull holds the button open, and a tap on it deletes.
+    expect(find.byIcon(PhBold.x), findsNothing);
+    await tester.drag(find.text('خبر 1'), const Offset(-90, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('خبر 1'), findsOneWidget);
+    await tester.tap(find.byIcon(PhFill.trash));
+    await tester.pumpAndSettle();
     expect(find.text('خبر 1'), findsNothing);
     expect(_asked['delete_notifications']!.single, {
       'p_ids': ['n1'],
@@ -285,8 +290,10 @@ void main() {
     });
 
     _refused.add('delete_notifications');
-    await tester.tap(find.byIcon(PhBold.x).first);
-    await tester.pump(const Duration(seconds: 1));
+    await tester.drag(find.text('خبر 3'), const Offset(-700, 0));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
     expect(find.text('خبر 3'), findsOneWidget, reason: 'it could not be deleted');
     _refused.clear();
     await tester.pump(const Duration(seconds: 6));
