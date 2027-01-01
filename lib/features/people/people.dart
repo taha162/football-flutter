@@ -19,6 +19,7 @@ import '../../ui/media_player.dart';
 import '../../ui/icons.dart';
 import '../../ui/kit.dart';
 import '../../ui/layout.dart';
+import '../profile/player_card_screen.dart' show PlayerCardEntry;
 import '../../ui/report.dart';
 
 SupabaseClient get _db => Supabase.instance.client;
@@ -565,6 +566,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                       if (stats == null)
                         T(st('player.statsHidden'), muted: true)
                       else ...[
+                        PlayerCardEntry(id: widget.id, mine: self),
+                        const SizedBox(height: 10),
                         LayoutBuilder(
                           builder: (context, box) {
                             final w = (box.maxWidth - 10) / 2;

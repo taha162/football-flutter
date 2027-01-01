@@ -27,6 +27,8 @@ import flutter_callkit_incoming
     registry.delegate = self
     registry.desiredPushTypes = [.voIP]
     voip = registry
+    // The match on the lock screen: its boards' addresses, also when the system wakes the app for one.
+    MalaabBoard.watch()
     return launched
   }
 
@@ -135,6 +137,12 @@ import flutter_callkit_incoming
     }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "MalaabOpening") {
       MalaabOpening.register(with: registrar)
+    }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "MalaabBoard") {
+      MalaabBoard.register(with: registrar)
+    }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "MalaabTilt") {
+      MalaabTilt.register(with: registrar)
     }
   }
 }

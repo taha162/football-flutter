@@ -83,7 +83,7 @@ final _built = [
     r'^/(matches|venues|messages|profile|notifications|settings|security|my-matches|bookings|new-match|friends|teams|team-new|recruitment|group-new|opponents|tournaments|tournament-new|manage|manage/venue-new|onboarding|delete-account)$',
   ),
   RegExp(r'^/admin(/(overview|reports|users|venues|content|bookings|promotions|audit|settings))?$'),
-  RegExp(r'^/(chat|match|venue|player|team|team-manage|group|tournament|tournament-manage|manage/venue)/[0-9a-f-]{36}$'),
+  RegExp(r'^/(chat|match|venue|player|card|team|team-manage|group|tournament|tournament-manage|manage/venue)/[0-9a-f-]{36}$'),
 ];
 
 bool screenBuilt(String route) => _built.any((r) => r.hasMatch(route));

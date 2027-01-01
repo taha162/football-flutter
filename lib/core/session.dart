@@ -9,6 +9,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../features/opening/opening_look.dart';
 import 'home_widget_sync.dart';
+import 'match_board.dart';
 import 'push.dart';
 import 'site_api.dart';
 
@@ -174,7 +175,7 @@ class AuthState extends ChangeNotifier {
     unawaited(syncHomeWidget(null));
     // This phone stops receiving their notifications, if the token still may say so.
     try {
-      await unregisterPush().timeout(const Duration(seconds: 3));
+      await Future.wait([unregisterPush(), MatchBoards.signOut()]).timeout(const Duration(seconds: 3));
     } catch (_) {}
     try {
       await _db.auth.signOut(scope: SignOutScope.local);
@@ -259,7 +260,7 @@ class AuthState extends ChangeNotifier {
     // The next match of whoever signed out leaves the home screen with them.
     unawaited(syncHomeWidget(null));
     // This phone stops receiving their notifications (while the session can still say so).
-    await unregisterPush();
+    await Future.wait([unregisterPush(), MatchBoards.signOut()]);
     try {
       await _db.auth.signOut();
     } catch (_) {

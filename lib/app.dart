@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'core/calls.dart';
 import 'core/home_widget_sync.dart';
+import 'core/match_board.dart';
 import 'core/live_hub.dart';
 import 'core/push.dart';
 import 'core/session.dart';
@@ -32,6 +33,7 @@ import 'features/messages/messages_screen.dart';
 import 'features/notifications/notifications_screen.dart';
 import 'features/people/people.dart';
 import 'features/people/people_search.dart';
+import 'features/profile/player_card_screen.dart';
 import 'features/profile/profile_screen.dart';
 import 'features/teams/opponents.dart';
 import 'features/tournaments/tournament_manage.dart';
@@ -184,6 +186,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/player/:id',
         builder: (_, s) => Readable(child: PlayerScreen(id: s.pathParameters['id']!)),
+      ),
+      GoRoute(
+        path: '/card/:id',
+        builder: (_, s) => PlayerCardScreen(id: s.pathParameters['id']!),
       ),
       GoRoute(
         path: '/teams',
@@ -453,7 +459,10 @@ class _MalaabAppState extends ConsumerState<MalaabApp> {
     _hubSub = ref.listenManual<LiveHub?>(liveHubProvider, (_, hub) => _follow(hub), fireImmediately: true);
     // Signed in (now, or already when the app opens): this phone gets the
     // member's notifications.
-    if (ref.read(authProvider).userId != null) registerForPush();
+    if (ref.read(authProvider).userId != null) {
+      registerForPush();
+      MatchBoards.register();
+    }
     // What the next opening shows, the occasion's look, and a new version from
     // the admins: asked once this opening is over and the first page is up.
     unawaited(Opening.over.then((_) => Future.wait([Opening.refresh(), Seasons.refresh()])));
@@ -480,6 +489,7 @@ class _MalaabAppState extends ConsumerState<MalaabApp> {
     ref.listen(authProvider.select((a) => a.userId), (before, now) {
       if (now != null && now != before) {
         registerForPush();
+        MatchBoards.register();
         Future<void>.delayed(const Duration(seconds: 2), _askToRate);
       }
     });

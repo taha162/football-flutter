@@ -24,6 +24,7 @@ import com.google.firebase.messaging.FirebaseMessaging
 import io.flutter.FlutterInjector
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import java.io.FileOutputStream
@@ -96,6 +97,8 @@ class MainActivity : FlutterActivity() {
       }
       result.success(null)
     }
+    // How the phone is held, while the player's card is on the screen.
+    EventChannel(flutterEngine.dartExecutor.binaryMessenger, "malaab/tilt").setStreamHandler(Tilt(applicationContext))
     // A video picked to send: a still of its first half second (the video stays as it is).
     MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "malaab/video").setMethodCallHandler { call, result ->
       val path = call.argument<String>("path")

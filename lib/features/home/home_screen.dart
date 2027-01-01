@@ -24,6 +24,7 @@ import '../../ui/glass.dart';
 import '../../ui/icons.dart';
 import '../../ui/motion_icons.dart';
 import '../../core/home_widget_sync.dart';
+import '../../core/match_board.dart';
 import '../season/season_layer.dart' show SeasonTop;
 import 'banners.dart';
 
@@ -34,6 +35,8 @@ final homeProvider = FutureProvider.autoDispose<HomeData>((ref) {
   return loadHome(id, auth.profile?.cityId).then((data) {
     // The home-screen widget shows the same next match as the scoreboard.
     unawaited(syncHomeWidget(data.upcoming.isEmpty ? null : data.upcoming.first));
+    // And the iPhone's lock screen, once it is near.
+    unawaited(MatchBoards.follow(data.upcoming));
     return data;
   });
 });

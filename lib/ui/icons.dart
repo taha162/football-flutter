@@ -128,6 +128,9 @@ abstract final class PhFill {
 }
 
 abstract final class PhBold {
+  static const arrowCounterClockwise = IconData(0xe038, fontFamily: 'PhosphorBold');
+  static const flagCheckered = IconData(0xea38, fontFamily: 'PhosphorBold');
+
   /// The iPhone's share symbol (a box with an arrow out of it).
   static const export = IconData(0xeaf0, fontFamily: 'PhosphorBold');
   static const downloadSimple = IconData(0xe20c, fontFamily: 'PhosphorBold');

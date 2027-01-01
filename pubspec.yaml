@@ -50,6 +50,9 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  # The foil of the player's card.
+  shaders:
+    - shaders/player_card.frag
   assets:
     - assets/texts/ar.json
     - assets/sounds/kick.wav
