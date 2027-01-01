@@ -359,12 +359,15 @@ class _PlayerCardViewState extends State<PlayerCardView> with TickerProviderStat
             builder: (context, box) {
               const ratio = 484 / 340;
               final buttons = widget.mine ? 54.0 + 12 + 52 : 0.0;
-              final room = box.maxHeight - safe.top - 56 - safe.bottom - 24 - buttons - 70;
+              final tall = box.maxHeight - safe.top - safe.bottom - 24 - buttons - 70;
+              // Air over the card, which a short phone gives to the card and its buttons.
+              final air = (tall - 300 * ratio).clamp(0.0, 56.0);
+              final top = safe.top + air, room = tall - air;
               final width = min(min(box.maxWidth - 48, 420.0), max(room / ratio, 220.0));
               return SingleChildScrollView(
-                padding: EdgeInsets.fromLTRB(24, safe.top + 56, 24, safe.bottom + 24),
+                padding: EdgeInsets.fromLTRB(24, top, 24, safe.bottom + 24),
                 child: ConstrainedBox(
-                  constraints: BoxConstraints(minHeight: box.maxHeight - safe.top - 56 - safe.bottom - 24),
+                  constraints: BoxConstraints(minHeight: box.maxHeight - top - safe.bottom - 24),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                     children: [

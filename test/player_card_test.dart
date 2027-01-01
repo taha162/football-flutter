@@ -182,6 +182,35 @@ void main() {
     expect(find.byType(PlayerCardFace), findsOneWidget);
   });
 
+  testWidgets('both of its buttons are seen on a short phone without scrolling', (tester) async {
+    addTearDown(tester.view.reset);
+    tester.view.devicePixelRatio = 1;
+    for (final (size, top, bottom) in [
+      (const Size(384, 592), 24.0, 0.0),
+      (const Size(360, 640), 24.0, 48.0),
+      (const Size(375, 667), 20.0, 0.0),
+      (const Size(393, 852), 59.0, 34.0),
+    ]) {
+      tester.view.physicalSize = size;
+      tester.view.padding = tester.view.viewPadding = FakeViewPadding(top: top, bottom: bottom);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildTheme(Palette.darkPalette),
+          home: Scaffold(
+            extendBodyBehindAppBar: true,
+            appBar: AppBar(backgroundColor: Colors.transparent),
+            body: PlayerCardView(key: ValueKey(size), card: _card(22), mine: true),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      expect(tester.getRect(find.text('حفظ في الصور')).bottom, lessThan(size.height - bottom - 24), reason: '$size');
+      expect(tester.getRect(find.byType(PlayerCardFace).first).top, greaterThanOrEqualTo(top + kToolbarHeight), reason: '$size');
+      expect(tester.takeException(), isNull);
+    }
+  });
+
   testWidgets('a new level arrives over the last one seen, once', (tester) async {
     SharedPreferences.setMockInitialValues({'malaab.cardLevel.me': CardLevel.starter.index});
     await tester.pumpWidget(_app(PlayerCardView(key: const ValueKey(1), card: _card(15), mine: true)));

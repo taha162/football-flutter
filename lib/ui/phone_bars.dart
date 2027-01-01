@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
@@ -24,3 +25,10 @@ SystemUiOverlayStyle phoneBars(BuildContext context, {bool? lightIcons, bool nig
     systemNavigationBarIconBrightness: under && !dark ? Brightness.dark : Brightness.light,
   );
 }
+
+/// How high Android's three buttons reach where they lie over the app
+/// (Android 10 and later): what floats at the bottom stands above them. The
+/// line of the gestures, like the iPhone's, is thin enough to float over, so
+/// it counts for nothing here; and a keyboard covers either.
+double buttonsUnder(BuildContext context) =>
+    defaultTargetPlatform == TargetPlatform.android && MediaQuery.viewPaddingOf(context).bottom > 32 ? MediaQuery.paddingOf(context).bottom : 0;
