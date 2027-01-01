@@ -32,6 +32,20 @@ String? versionOfBuild(int build) {
 
 const _snoozeKey = 'update.snoozed';
 
+/// The app's own pages on the two stores.
+const _stores = {
+  TargetPlatform.iOS: ('apps.apple.com', 'https://apps.apple.com/app/id6852158965'),
+  TargetPlatform.android: ('play.google.com', 'https://play.google.com/store/apps/details?id=com.almalab.app'),
+};
+
+/// Where the app is on its store: the admins' link, or its own page when they
+/// gave none, or one that isn't on that store (as the site does, lib/stores.ts).
+String storeLink(TargetPlatform platform, Object? given) {
+  final (host, page) = _stores[platform == TargetPlatform.iOS ? platform : TargetPlatform.android]!;
+  final url = Uri.tryParse(given is String ? given.trim() : '');
+  return url != null && url.scheme == 'https' && url.host == host ? '$url' : page;
+}
+
 /// The admins' notice that a new version is out (the site's `app.update`
 /// setting, …0058): shown when the app opens to anyone whose build is older,
 /// with "update" (to the link for this phone) and "remind me later" (not
@@ -45,9 +59,7 @@ Future<void> checkAppUpdate(BuildContext Function() contextOf, {DateTime? now}) 
     if (v is! Map || v['active'] != true) return;
     final build = (v['build'] as num?)?.toInt() ?? 0;
     if (build <= appBuild) return;
-    final url = (defaultTargetPlatform == TargetPlatform.iOS ? v['ios_url'] : v['android_url']) as String? ?? '';
-    final link = Uri.tryParse(url);
-    if (link == null || link.scheme != 'https') return;
+    final link = Uri.parse(storeLink(defaultTargetPlatform, defaultTargetPlatform == TargetPlatform.iOS ? v['ios_url'] : v['android_url']));
     final prefs = await SharedPreferences.getInstance();
     final today = (now ?? DateTime.now()).toIso8601String().substring(0, 10);
     if (prefs.getString(_snoozeKey) == '$today|$build') return;

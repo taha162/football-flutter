@@ -6,7 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../core/app_update.dart' show buildOfVersion, versionOfBuild;
+import '../../core/app_update.dart' show buildOfVersion, storeLink, versionOfBuild;
 import '../../core/errors.dart';
 import '../../core/format.dart' show formatListTime;
 import '../../core/upload.dart';
@@ -82,8 +82,8 @@ class _AdminAppSectionState extends State<AdminAppSection> {
           _build.text = versionOfBuild(b) ?? (b == 0 ? '' : '$b');
           _title.text = '${v['title'] ?? ''}';
           _body.text = '${v['body'] ?? ''}';
-          _android.text = '${v['android_url'] ?? ''}';
-          _ios.text = '${v['ios_url'] ?? ''}';
+          _android.text = storeLink(TargetPlatform.android, v['android_url']);
+          _ios.text = storeLink(TargetPlatform.iOS, v['ios_url']);
         }
       });
     } catch (_) {
