@@ -18,6 +18,7 @@ import 'package:al_malab/features/season/season.dart';
 import 'package:al_malab/features/season/season_layer.dart';
 import 'package:al_malab/ui/glass.dart';
 import 'package:al_malab/ui/keyboard.dart';
+import 'package:al_malab/ui/phone_bars.dart';
 import 'package:al_malab/ui/player_card.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -61,7 +62,9 @@ Future<http.Response> answer(http.Request r) async {
   var found = answers[key] as List?;
   if (found == null) {
     final like = answers.entries.where((e) => e.key.startsWith('${r.method} ${r.url.path}?') && e.key.contains(' one ') == one);
-    if (r.method == 'POST' && like.isNotEmpty) found = like.last.value as List;
+    if (like.isNotEmpty && (r.method == 'POST' || r.url.path.endsWith('/venues') && !one)) {
+      found = like.map((e) => e.value as List).reduce((a, b) => '${b[3]}'.length > '${a[3]}'.length ? b : a);
+    }
     missed.add('${r.method} ${r.url.path}');
   }
   // As long as a good connection takes.
@@ -226,6 +229,12 @@ Future<void> tour(GoRouter router) async {
   await shot('profile-light');
   router.go('/');
   await shot('home-light', 1200);
+  for (final (name, page) in [('settings', '/settings'), ('chat', '/chat/${ids['chat']}'), ('match', '/match/${ids['coming']}')]) {
+    unawaited(router.push(page));
+    await shot('$name-light', 1500);
+    router.pop();
+    await wait(600);
+  }
   Look.mode.value = ThemeMode.dark;
   // The player's card, from its button.
   await swipe(const Offset(.5, .3), const Offset(.5, .85));
@@ -345,18 +354,21 @@ class Look extends ConsumerWidget {
         child: BackdropGroup(
           child: MediaQuery(
             data: MediaQuery.of(context).copyWith(platformBrightness: Theme.of(context).brightness, disableAnimations: false),
-            child: Material(
-              type: MaterialType.transparency,
-              child: DefaultTextStyle.merge(
-                style: const TextStyle(fontFamily: Fonts.text),
-                child: KeyboardHelper(
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      OpeningHost(child: child!),
-                      const SeasonLayer(),
-                      const CallOverlay(),
-                    ],
+            child: AnnotatedRegion<SystemUiOverlayStyle>(
+              value: phoneBars(context),
+              child: Material(
+                type: MaterialType.transparency,
+                child: DefaultTextStyle.merge(
+                  style: const TextStyle(fontFamily: Fonts.text),
+                  child: KeyboardHelper(
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        OpeningHost(child: child!),
+                        const SeasonLayer(),
+                        const CallOverlay(),
+                      ],
+                    ),
                   ),
                 ),
               ),

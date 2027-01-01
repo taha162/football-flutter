@@ -6,6 +6,9 @@ adb install -r -g look.apk
 adb shell settings put secure show_ime_with_hard_keyboard 1
 adb reverse tcp:8123 tcp:8123
 adb shell getprop ro.build.version.release; adb shell wm size; adb shell wm density
+[ "$LOOK_NAV" = buttons ] && adb shell cmd overlay enable com.android.internal.systemui.navbar.threebutton
+[ "$LOOK_NAV" = gestures ] && adb shell cmd overlay enable com.android.internal.systemui.navbar.gestural
+sleep 3
 adb logcat -c
 timeout 90 adb shell am start -W -n com.almalab.app/.MainActivity
 for i in $(seq 420); do [ -f "$OUT/done" ] && break; sleep 1; done

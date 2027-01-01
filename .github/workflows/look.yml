@@ -58,6 +58,8 @@ jobs:
         include:
           - { api: 35, target: google_apis, profile: pixel_6, apk: skia, part: all }
           - { api: 35, target: google_apis, profile: Nexus 4, apk: impeller, part: pictures }
+          - { api: 34, target: google_apis, profile: pixel_6, apk: skia, part: all, nav: gestures }
+          - { api: 33, target: google_apis, profile: pixel_6, apk: skia, part: all, nav: buttons }
           - { api: 28, target: default, profile: Nexus 4, apk: impeller, part: all }
           - { api: 24, target: default, profile: Nexus 5X, apk: impeller, part: all }
     steps:
@@ -82,7 +84,7 @@ jobs:
           ram-size: 3072M
           emulator-options: ${{ matrix.api == 35 && '-vsync-rate 120 ' || '' }}-no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           disable-animations: false
-          script: LOOK_PART=${{ matrix.part }} bash tool/look/run.sh
+          script: LOOK_NAV=${{ matrix.nav }} LOOK_PART=${{ matrix.part }} bash tool/look/run.sh
       - name: The pictures
         if: always()
         run: |
