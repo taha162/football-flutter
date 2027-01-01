@@ -11,7 +11,7 @@ permissions:
 
 concurrency:
   group: look-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -31,11 +31,21 @@ jobs:
           flutter-version: 3.50.1
           cache: true
       - run: flutter pub get
-      - run: flutter build apk --profile --target-platform android-x64 -t tool/look/android_look.dart
+      - run: |
+          flutter build apk --profile --target-platform android-x64 -t tool/look/android_look.dart
+          mv build/app/outputs/flutter-apk/app-profile.apk impeller.apk
+          # The newer renderer needs a graphics card: without one a frame takes a second.
+          python3 - <<'E'
+          p = 'android/app/src/main/AndroidManifest.xml'; s = open(p).read()
+          s = s.replace('        <!-- The logo beside a notification', '        <meta-data android:name="io.flutter.embedding.android.EnableImpeller" android:value="false" />\n        <!-- The logo beside a notification', 1)
+          open(p, 'w').write(s)
+          E
+          flutter build apk --profile --target-platform android-x64 -t tool/look/android_look.dart
+          mv build/app/outputs/flutter-apk/app-profile.apk skia.apk
       - uses: actions/upload-artifact@v7
         with:
           name: look-apk
-          path: build/app/outputs/flutter-apk/app-profile.apk
+          path: "*.apk"
           retention-days: 2
 
   look:
@@ -46,15 +56,16 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { api: 35, target: google_apis, profile: pixel_6 }
-          - { api: 28, target: default, profile: Nexus 4 }
-          - { api: 24, target: default, profile: Nexus 5X }
+          - { api: 35, target: google_apis, profile: pixel_6, apk: skia, part: all }
+          - { api: 35, target: google_apis, profile: Nexus 4, apk: impeller, part: pictures }
+          - { api: 28, target: default, profile: Nexus 4, apk: impeller, part: all }
+          - { api: 24, target: default, profile: Nexus 5X, apk: impeller, part: all }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
           name: look-apk
-      - run: mv app-profile.apk look.apk && pip3 install --quiet --break-system-packages pillow
+      - run: mv ${{ matrix.apk }}.apk look.apk && pip3 install --quiet --break-system-packages pillow
       - name: Hardware acceleration for the emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -71,7 +82,7 @@ jobs:
           ram-size: 3072M
           emulator-options: ${{ matrix.api == 35 && '-vsync-rate 120 ' || '' }}-no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           disable-animations: false
-          script: bash tool/look/run.sh
+          script: LOOK_PART=${{ matrix.part }} bash tool/look/run.sh
       - name: The pictures
         if: always()
         run: |

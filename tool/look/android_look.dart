@@ -98,15 +98,20 @@ Future<String> ask(String path) async {
 }
 
 Future<void> wait(int ms) => Future<void>.delayed(Duration(milliseconds: ms));
+Future<void> settle(int ms) => wait(slow ? ms * 3 : ms);
 Future<void> shot(String name, [int after = 900]) async {
-  await wait(after);
+  await settle(after);
   await ask('/shot/$name');
 }
 
 Future<void> say(String line) => ask('/say?${Uri.encodeQueryComponent(line)}');
 
 final _frames = <ui.FrameTiming>[];
+
+/// Without a graphics card the newer renderer takes a second for a frame: its pictures only.
+late final bool slow;
 Future<void> measure(String name, Future<void> Function() run) async {
+  if (slow && name.contains(RegExp('scrolling|tabs|still|turning|swiped|touched'))) return;
   await wait(450);
   _frames.clear();
   final t = Stopwatch()..start();
@@ -164,6 +169,7 @@ Future<void> main() async {
     problems.add('$e\n${s.toString().split('\n').take(6).join('\n')}');
     return true;
   };
+  slow = await ask('/part') == 'pictures';
   final all = jsonDecode(await ask('/answers')) as Map<String, dynamic>;
   me = all['me'] as String;
   ids = all['ids'] as Map<String, dynamic>;
@@ -190,7 +196,7 @@ Future<void> main() async {
     'screen ${screen.width.round()}x${screen.height.round()} ratio ${view.devicePixelRatio} bar ${view.viewPadding.bottom / view.devicePixelRatio} top ${view.viewPadding.top / view.devicePixelRatio} font ${PhoneFont.family} ${PhoneFont.fallback} rate ${view.display.refreshRate}',
   );
   try {
-    await tour(scope.read(routerProvider)).timeout(const Duration(seconds: 200));
+    await tour(scope.read(routerProvider)).timeout(const Duration(seconds: 380));
   } catch (e, s) {
     await say('stopped: $e\n$s');
   }
@@ -238,16 +244,16 @@ Future<void> tour(GoRouter router) async {
   });
   for (var i = 0; i < 2; i++) {
     await look.tap(find.text('حفظ في الصور'));
-    await wait(3200);
+    await settle(3200);
     if (i == 0) await ask('/shot/card-saved');
   }
   await say('photos at ${DateTime.now().millisecondsSinceEpoch}:\n${await ask('/photos')}');
   await look.tap(find.text('مشاركة في ستوري'));
   await shot('card-share', 3500);
   await ask('/key/BACK');
-  await wait(1200);
+  await settle(1200);
   await ask('/key/BACK');
-  await wait(1200);
+  await settle(1200);
   await say('after back: ${router.routerDelegate.currentConfiguration.last.matchedLocation}');
   await shot('after-back', 300);
   // A chat, its keyboard, and the match as it is played.
@@ -259,7 +265,7 @@ Future<void> tour(GoRouter router) async {
   });
   await shot('chat-keyboard', 600);
   await ask('/key/BACK');
-  await wait(900);
+  await settle(900);
   router.pop();
   await wait(700);
   unawaited(router.push('/match/${ids['live']}'));
@@ -289,7 +295,7 @@ Future<void> tour(GoRouter router) async {
   });
   await shot('sheet', 300);
   await ask('/key/BACK');
-  await wait(900);
+  await settle(900);
   await say('the sheet went with Back: ${find.text('تثبيت').evaluate().isEmpty}');
   // The snow.
   Seasons.use([

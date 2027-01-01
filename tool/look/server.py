@@ -20,6 +20,8 @@ class Look(http.server.BaseHTTPRequestHandler):
             print("SAY", urllib.parse.unquote_plus(path.query), flush=True)
         elif part[0] == "answers":
             body = open(f"{HERE}/answers.json", "rb").read()
+        elif part[0] == "part":
+            body = os.environ.get("LOOK_PART", "all").encode()
         elif part[0] == "done":
             open(f"{OUT}/done", "w").close()
         self.send_response(200)
