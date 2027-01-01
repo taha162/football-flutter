@@ -8,6 +8,7 @@ import android.media.AudioAttributes
 import android.media.MediaMetadataRetriever
 import android.media.SoundPool
 import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.telecom.CallAudioState
@@ -38,6 +39,29 @@ import java.util.UUID
 class MainActivity : FlutterActivity() {
   private var channel: MethodChannel? = null
   private var pendingToken: MethodChannel.Result? = null
+
+  override fun onCreate(savedInstanceState: Bundle?) {
+    super.onCreate(savedInstanceState)
+    askForSmoothScreen()
+  }
+
+  /**
+   * As smooth as the screen can be (90 or 120 Hz, where it has them): many
+   * phones keep an app that says nothing at 60. The phone still decides, as
+   * in its battery saver.
+   */
+  private fun askForSmoothScreen() {
+    try {
+      @Suppress("DEPRECATION") val display = windowManager.defaultDisplay
+      val now = display.mode
+      val best = display.supportedModes
+          .filter { it.physicalWidth == now.physicalWidth && it.physicalHeight == now.physicalHeight && it.refreshRate < 121f }
+          .maxOfOrNull { it.refreshRate } ?: return
+      if (best > 61f) window.attributes = window.attributes.apply { preferredRefreshRate = best }
+    } catch (_: Exception) {
+      // The phone's own rate.
+    }
+  }
 
   override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
     super.configureFlutterEngine(flutterEngine)
