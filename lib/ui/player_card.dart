@@ -506,6 +506,58 @@ class _FoilPainter extends CustomPainter {
   bool shouldRepaint(_FoilPainter old) => old.level != level || old.light != light || old.sweep != sweep || old.pixel != pixel || old.back != back;
 }
 
+/// The card as an icon, drawn as the others beside it are: its own outline
+/// (an arc out of each corner), leaning a little, with the player in it.
+class CardGlyph extends StatelessWidget {
+  const CardGlyph({super.key, this.size = 22, this.color});
+
+  final double size;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(size: Size.square(size), painter: _GlyphPainter(color ?? context.colors.ink));
+}
+
+class _GlyphPainter extends CustomPainter {
+  const _GlyphPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // In the icon font's own measure: a square of 256, its lines 16 wide.
+    canvas.translate(size.width / 2, size.height / 2);
+    canvas.scale(size.width / 256);
+    canvas.rotate(-0.14);
+    final line = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 16
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..color = color;
+    const w = 74.0, h = 102.0, r = Radius.circular(24);
+    canvas.drawPath(
+      Path()
+        ..moveTo(-w + 24, -h)
+        ..lineTo(w - 24, -h)
+        ..arcToPoint(const Offset(w, -h + 24), radius: r, clockwise: false)
+        ..lineTo(w, h - 24)
+        ..arcToPoint(const Offset(w - 24, h), radius: r, clockwise: false)
+        ..lineTo(-w + 24, h)
+        ..arcToPoint(const Offset(-w, h - 24), radius: r, clockwise: false)
+        ..lineTo(-w, -h + 24)
+        ..arcToPoint(const Offset(-w + 24, -h), radius: r, clockwise: false)
+        ..close(),
+      line,
+    );
+    canvas.drawCircle(const Offset(0, -26), 30, line);
+    canvas.drawLine(const Offset(-30, 52), const Offset(30, 52), line);
+  }
+
+  @override
+  bool shouldRepaint(_GlyphPainter old) => old.color != color;
+}
+
 /// The card as an Instagram story, 1080 × 1920: on the pitch at night, over
 /// the owner's logo with its slogan. All of it is inside what a story leaves
 /// free of its own buttons.
@@ -549,43 +601,60 @@ class PlayerCardStory extends StatelessWidget {
   }
 }
 
-/// The night around the card: the mown pitch running away under it to the
-/// far stand, and the floodlights over that.
+/// The night around the card: the pitch from the near end to the far one,
+/// whole to the picture's edges, its mown stripes running to where they meet;
+/// the centre circle around the logo; and the floodlights over all of it.
 class _StadiumPainter extends CustomPainter {
   const _StadiumPainter(this.level);
 
   final CardLevel level;
 
-  static const _night = Color(0xFF0A0E0B), _dark = Color(0xFF0F3019), _light = Color(0xFF17452A);
+  static const _night = Color(0xFF0A0E0B), _dark = Color(0xFF12351F), _light = Color(0xFF184528);
+
+  /// Around the logo ([PlayerCardStory]'s, under the card).
+  static const _circle = Rect.fromLTRB(28, 450, 332, 568);
 
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width, h = size.height, all = Offset.zero & size;
     canvas.drawRect(all, Paint()..color = _night);
-    // The far touchline, and the pitch in front of it: stripes that widen as they come near.
-    final far = h * 0.4;
-    double y(double t) => far + (h - far) * t * t;
-    const stripes = 9;
-    for (var i = 0; i < stripes; i++) {
-      canvas.drawRect(Rect.fromLTRB(0, y(i / stripes), w, y((i + 1) / stripes) + 0.5), Paint()..color = i.isEven ? _dark : _light);
+    final far = h * 0.36, pitch = Rect.fromLTRB(0, far, w, h);
+    canvas.save();
+    canvas.clipRect(pitch);
+    canvas.drawRect(pitch, Paint()..color = _dark);
+    // Every other stripe, from the near edge to the point they all run to.
+    final meet = Offset(w / 2, far - h * 0.12);
+    const wide = 92.0;
+    for (var i = -7; i <= 7; i += 2) {
+      canvas.drawPath(
+        Path()
+          ..moveTo(meet.dx, meet.dy)
+          ..lineTo(w / 2 + (i - 0.5) * wide, h)
+          ..lineTo(w / 2 + (i + 0.5) * wide, h)
+          ..close(),
+        Paint()..color = _light,
+      );
     }
+    final line = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6
+      ..color = Colors.white.withValues(alpha: 0.26);
+    canvas.drawOval(_circle, line);
+    // The halfway line, to the circle and no further: the logo is inside it.
+    canvas.drawLine(Offset(0, _circle.center.dy), _circle.centerLeft, line);
+    canvas.drawLine(_circle.centerRight, Offset(w, _circle.center.dy), line);
+    canvas.restore();
+    // The far end is lost in the night; the near one dims a little.
     canvas.drawRect(
-      Rect.fromLTRB(0, far - 1, w, h),
+      pitch,
       Paint()
         ..shader = const LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [_night, Color(0x660A0E0B), Color(0x220A0E0B), Color(0xE60A0E0B)],
-          stops: [0, 0.3, 0.55, 1],
-        ).createShader(Rect.fromLTRB(0, far, w, h)),
+          colors: [_night, Color(0xB30A0E0B), Color(0x330A0E0B), Color(0x1A0A0E0B), Color(0x800A0E0B)],
+          stops: [0, 0.2, 0.48, 0.72, 1],
+        ).createShader(pitch),
     );
-    final line = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.6
-      ..color = Colors.white.withValues(alpha: 0.2);
-    final middle = h * 0.755;
-    canvas.drawLine(Offset(0, middle), Offset(w, middle), line);
-    canvas.drawOval(Rect.fromCenter(center: Offset(w / 2, middle), width: w * 1.2, height: h * 0.2), line);
     // The floodlights: two heads of lamps, and their light.
     for (final side in const [-1, 1]) {
       final head = Offset(w / 2 + side * w * 0.37, 34);

@@ -4,19 +4,36 @@ import 'dart:io';
 import 'dart:ui' show FragmentProgram;
 import 'dart:ui' as ui;
 
+import 'package:al_malab/core/session.dart';
 import 'package:al_malab/core/texts.dart';
 import 'package:al_malab/core/theme.dart';
 import 'package:al_malab/core/tilt.dart';
 import 'package:al_malab/data/player_card.dart';
+import 'package:al_malab/features/home/home_screen.dart';
 import 'package:al_malab/features/profile/player_card_screen.dart';
+import 'package:al_malab/features/profile/profile_screen.dart';
 import 'package:al_malab/ui/player_card.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' hide AuthState;
 
 PlayerCardData _card(int matches, {List<String> positions = const ['forward'], double? rating = 4.7}) =>
     PlayerCardData(id: 'me', name: 'كرار حيدر', positions: positions, city: 'الموصل', matches: matches, goals: 23, assists: 11, cleanSheets: 4, rating: rating);
+
+class _SignedIn extends AuthState {
+  _SignedIn() {
+    profile = const Profile(id: 'me', displayName: 'عبدالرحمن عبدالقادر الجبوري');
+  }
+
+  @override
+  String? get userId => 'me';
+  @override
+  bool get signedIn => true;
+}
 
 Widget _app(Widget child, {bool still = false, double text = 1}) => MaterialApp(
   theme: buildTheme(Palette.darkPalette),
@@ -165,6 +182,35 @@ void main() {
     expect(find.byType(PlayerCardFace), findsOneWidget);
   });
 
+  testWidgets('both of its buttons are seen on a short phone without scrolling', (tester) async {
+    addTearDown(tester.view.reset);
+    tester.view.devicePixelRatio = 1;
+    for (final (size, top, bottom) in [
+      (const Size(384, 592), 24.0, 0.0),
+      (const Size(360, 640), 24.0, 48.0),
+      (const Size(375, 667), 20.0, 0.0),
+      (const Size(393, 852), 59.0, 34.0),
+    ]) {
+      tester.view.physicalSize = size;
+      tester.view.padding = tester.view.viewPadding = FakeViewPadding(top: top, bottom: bottom);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildTheme(Palette.darkPalette),
+          home: Scaffold(
+            extendBodyBehindAppBar: true,
+            appBar: AppBar(backgroundColor: Colors.transparent),
+            body: PlayerCardView(key: ValueKey(size), card: _card(22), mine: true),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      expect(tester.getRect(find.text('حفظ في الصور')).bottom, lessThan(size.height - bottom - 24), reason: '$size');
+      expect(tester.getRect(find.byType(PlayerCardFace).first).top, greaterThanOrEqualTo(top + kToolbarHeight), reason: '$size');
+      expect(tester.takeException(), isNull);
+    }
+  });
+
   testWidgets('a new level arrives over the last one seen, once', (tester) async {
     SharedPreferences.setMockInitialValues({'malaab.cardLevel.me': CardLevel.starter.index});
     await tester.pumpWidget(_app(PlayerCardView(key: const ValueKey(1), card: _card(15), mine: true)));
@@ -212,6 +258,65 @@ void main() {
     // The picture's own page is gone again.
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(PlayerCardStory), findsNothing);
+  });
+
+  test('each picture is a new file, dated as it is made, and the last one goes', () async {
+    final dir = Directory.systemTemp.createTempSync('card');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final other = File('${dir.path}/poster-1.jpg')..writeAsStringSync('x');
+    File('${dir.path}/almalab-card.png').writeAsStringSync('from an older version');
+    final first = await writeCardPicture(dir, const [1], now: DateTime(2027, 1, 1, 7, 59));
+    final second = await writeCardPicture(dir, const [2], now: DateTime(2027, 1, 1, 15, 20));
+    expect(second.path, isNot(first.path));
+    expect({for (final f in dir.listSync()) f.path}, {other.path, second.path});
+  });
+
+  testWidgets('a button beside the bell opens it, and the account page has none', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.runAsync(() => Supabase.initialize(url: 'http://localhost:1', publishableKey: 'test'));
+    addTearDown(tester.view.reset);
+    tester.view.devicePixelRatio = 2;
+    for (final size in const [Size(280, 653), Size(390, 844)]) {
+      tester.view.physicalSize = size * 2;
+      final router = GoRouter(
+        routes: [
+          GoRoute(path: '/', builder: (_, _) => const HomeScreen()),
+          GoRoute(path: '/profile', builder: (_, _) => const ProfileScreen()),
+          GoRoute(path: '/card/:id', builder: (_, s) => Text('card of ${s.pathParameters['id']}')),
+        ],
+      );
+      await tester.pumpWidget(
+        ProviderScope(
+          key: ValueKey(size),
+          overrides: [authProvider.overrideWith((ref) => _SignedIn())],
+          child: MaterialApp.router(
+            theme: buildTheme(Palette.darkPalette),
+            locale: const Locale('ar'),
+            supportedLocales: const [Locale('ar')],
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+            routerConfig: router,
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 500));
+      final card = find.bySemanticsLabel('كارت اللاعب الخاص بك'), bell = find.bySemanticsLabel('الإشعارات');
+      // Right of the bell, as large, and level with it.
+      expect(tester.getSize(card), tester.getSize(bell));
+      expect(tester.getCenter(card).dy, tester.getCenter(bell).dy);
+      expect(tester.getTopLeft(card).dx, greaterThan(tester.getTopRight(bell).dx));
+      await tester.tap(card);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('card of me'), findsOneWidget);
+      router.go('/profile');
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(ProfileScreen), findsOneWidget);
+      expect(find.byType(PlayerCardEntry), findsNothing);
+      expect(tester.takeException(), isNull);
+    }
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 60));
   });
 
   testWidgets('the light follows the phone from the way it is held, and rests with reduced motion', (tester) async {

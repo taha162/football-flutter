@@ -24,6 +24,7 @@ import '../../data/repository.dart' show dbCode;
 import '../../ui/bits.dart';
 import '../../ui/icons.dart';
 import '../../ui/kit.dart';
+import '../../ui/phone_bars.dart';
 import '../../ui/player_card.dart';
 import '../../ui/toast.dart';
 
@@ -120,7 +121,7 @@ class PlayerCardScreen extends ConsumerWidget {
     return Theme(
       data: buildTheme(Palette.darkPalette).copyWith(platform: Theme.of(context).platform),
       child: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: SystemUiOverlayStyle.light,
+        value: phoneBars(context, night: true),
         child: Scaffold(
           backgroundColor: Palette.darkPalette.bg,
           extendBodyBehindAppBar: true,
@@ -140,6 +141,16 @@ class PlayerCardScreen extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Each picture is a new file: Photos dates a picture by the day its file was
+/// first made, so one written over the last would sit among that day's. The
+/// ones before it go.
+Future<File> writeCardPicture(Directory dir, List<int> png, {DateTime? now}) async {
+  await for (final old in dir.list()) {
+    if (old is File && old.uri.pathSegments.last.startsWith('almalab-card')) await old.delete().catchError((_) => old);
+  }
+  return File('${dir.path}/almalab-card-${(now ?? DateTime.now()).millisecondsSinceEpoch}.png').writeAsBytes(png, flush: true);
 }
 
 class PlayerCardView extends StatefulWidget {
@@ -293,8 +304,7 @@ class _PlayerCardViewState extends State<PlayerCardView> with TickerProviderStat
       final png = await image.toByteData(format: ui.ImageByteFormat.png);
       image.dispose();
       if (png == null) return null;
-      final file = File('${(await getTemporaryDirectory()).path}/almalab-card.png');
-      return await file.writeAsBytes(png.buffer.asUint8List(), flush: true);
+      return await writeCardPicture(await getTemporaryDirectory(), png.buffer.asUint8List());
     } catch (e) {
       debugPrint('player card: $e');
       return null;
@@ -349,12 +359,15 @@ class _PlayerCardViewState extends State<PlayerCardView> with TickerProviderStat
             builder: (context, box) {
               const ratio = 484 / 340;
               final buttons = widget.mine ? 54.0 + 12 + 52 : 0.0;
-              final room = box.maxHeight - safe.top - 56 - safe.bottom - 24 - buttons - 70;
+              final tall = box.maxHeight - safe.top - safe.bottom - 24 - buttons - 70;
+              // Air over the card, which a short phone gives to the card and its buttons.
+              final air = (tall - 300 * ratio).clamp(0.0, 56.0);
+              final top = safe.top + air, room = tall - air;
               final width = min(min(box.maxWidth - 48, 420.0), max(room / ratio, 220.0));
               return SingleChildScrollView(
-                padding: EdgeInsets.fromLTRB(24, safe.top + 56, 24, safe.bottom + 24),
+                padding: EdgeInsets.fromLTRB(24, top, 24, safe.bottom + 24),
                 child: ConstrainedBox(
-                  constraints: BoxConstraints(minHeight: box.maxHeight - safe.top - 56 - safe.bottom - 24),
+                  constraints: BoxConstraints(minHeight: box.maxHeight - top - safe.bottom - 24),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                     children: [

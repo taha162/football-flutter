@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/theme.dart';
 import '../../ui/icons.dart';
 import '../../ui/kit.dart';
+import '../../ui/phone_bars.dart';
 
 class StepPage extends StatelessWidget {
   const StepPage({
@@ -49,7 +50,7 @@ class StepPage extends StatelessWidget {
     final c = context.colors;
     final pad = MediaQuery.paddingOf(context);
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: c.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+      value: phoneBars(context),
       child: Scaffold(
         backgroundColor: c.bg,
         body: GestureDetector(

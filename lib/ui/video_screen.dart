@@ -12,6 +12,7 @@ import '../core/theme.dart';
 import 'glass.dart';
 import 'icons.dart';
 import 'kit.dart';
+import 'phone_bars.dart';
 
 /// What the player shows: where it is, how long, playing or not.
 @immutable
@@ -338,7 +339,7 @@ class _VideoScreenState extends State<VideoScreen> {
     }
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
+      value: phoneBars(context, night: true),
       child: Scaffold(
         backgroundColor: Colors.black,
         body: GestureDetector(

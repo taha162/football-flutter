@@ -19,6 +19,7 @@ import '../../ui/media_player.dart';
 import '../../ui/icons.dart';
 import '../../ui/kit.dart';
 import '../../ui/layout.dart';
+import '../../ui/phone_bars.dart';
 import '../profile/player_card_screen.dart' show PlayerCardEntry;
 import '../../ui/report.dart';
 
@@ -704,7 +705,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
         leadingWidth: GlassBack.width,
         leading: GlassBack(onTap: () => Navigator.of(context).maybePop()),
       ),
-      body: AnnotatedRegion<SystemUiOverlayStyle>(value: SystemUiOverlayStyle.light, child: body),
+      body: AnnotatedRegion<SystemUiOverlayStyle>(value: phoneBars(context, lightIcons: true), child: body),
     );
   }
 }

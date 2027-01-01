@@ -27,8 +27,10 @@ void showToast(BuildContext context, String text, {Tone tone = Tone.info, Durati
       text: text,
       tone: tone,
       onGone: () {
-        if (_shown == entry) _shown = null;
-        if (entry.mounted) entry.remove();
+        // A newer one already took it away as it was leaving.
+        if (_shown != entry) return;
+        _shown = null;
+        entry.remove();
       },
     ),
   );

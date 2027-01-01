@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../ui/logo.dart';
+import '../../ui/phone_bars.dart';
 import 'opening_look.dart';
 import 'opening_scenes.dart';
 
@@ -186,7 +187,7 @@ class _OpeningScreenState extends State<OpeningScreen> with SingleTickerProvider
   Widget build(BuildContext context) {
     final light = _look.background.computeLuminance() > .4;
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: light ? SystemUiOverlayStyle.dark : SystemUiOverlayStyle.light,
+      value: phoneBars(context, lightIcons: !light, night: !light),
       child: BlockSemantics(
         child: Semantics(
           label: 'الملعب',

@@ -23,6 +23,7 @@ import '../../ui/venue_card.dart';
 import '../../ui/glass.dart';
 import '../../ui/icons.dart';
 import '../../ui/motion_icons.dart';
+import '../../ui/player_card.dart' show CardFoil, CardGlyph;
 import '../../core/home_widget_sync.dart';
 import '../../core/match_board.dart';
 import '../season/season_layer.dart' show SeasonTop;
@@ -142,6 +143,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with LiveScreen<HomeScr
                   ],
                 ),
               ),
+              if (auth.userId case final me?) ...[
+                _RoundButton(
+                  glyph: const CardGlyph(),
+                  label: 'كارت اللاعب الخاص بك',
+                  onTap: () {
+                    // The foil is readied while the page comes in.
+                    unawaited(CardFoil.load());
+                    context.push('/card/$me');
+                  },
+                ),
+                const SizedBox(width: 10),
+              ],
               _RoundButton(
                 icon: PhRegular.bell,
                 label: 'الإشعارات',
@@ -676,9 +689,11 @@ class _Stat extends StatelessWidget {
 }
 
 class _RoundButton extends StatelessWidget {
-  const _RoundButton({required this.icon, required this.label, required this.onTap, this.count = 0});
+  const _RoundButton({this.icon, this.glyph, required this.label, required this.onTap, this.count = 0});
 
-  final IconData icon;
+  /// The bell, or [glyph] in its place.
+  final IconData? icon;
+  final Widget? glyph;
   final String label;
   final VoidCallback onTap;
 
@@ -689,10 +704,12 @@ class _RoundButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     // The bell rings each time a new notification comes in.
-    final bell = RingIcon(
-      count: count,
-      child: Icon(count > 0 ? PhFill.bell : icon, size: 22, color: c.ink),
-    );
+    final inside =
+        glyph ??
+        RingIcon(
+          count: count,
+          child: Icon(count > 0 ? PhFill.bell : icon, size: 22, color: c.ink),
+        );
     return Tap(
       onTap: onTap,
       label: count > 0 ? '$label، $count جديدة' : label,
@@ -702,14 +719,14 @@ class _RoundButton extends StatelessWidget {
           SizedBox.square(
             dimension: 44,
             child: useGlass(context)
-                ? LiquidGlass(radius: null, child: Center(child: bell))
+                ? LiquidGlass(radius: null, child: Center(child: inside))
                 : DecoratedBox(
                     decoration: BoxDecoration(
                       color: c.surface,
                       shape: BoxShape.circle,
                       border: Border.all(color: c.line),
                     ),
-                    child: Center(child: bell),
+                    child: Center(child: inside),
                   ),
           ),
           if (count > 0)

@@ -20,6 +20,7 @@ import '../../core/site_api.dart';
 import '../../core/texts.dart';
 import '../../core/theme.dart';
 import '../../core/unread.dart';
+import '../../ui/phone_bars.dart';
 import '../calls/group_call_bar.dart';
 import 'conversation_options.dart';
 import 'message_menu.dart';
@@ -1741,7 +1742,7 @@ class _ChatHeader extends StatelessWidget implements PreferredSizeWidget {
     // On a folded phone the name gets the room the gaps would take.
     final tight = MediaQuery.sizeOf(context).width < 340;
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: c.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+      value: phoneBars(context),
       child: Stack(
         clipBehavior: Clip.none,
         children: [

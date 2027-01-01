@@ -11,6 +11,7 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as lg;
 import '../core/theme.dart';
 import 'icons.dart';
 import 'kit.dart';
+import 'phone_bars.dart';
 
 /// iPhone and iPad (and the Mac): the places that get Apple's look.
 bool isApple(BuildContext context) => switch (Theme.of(context).platform) {
@@ -25,6 +26,24 @@ final bool nativeGlass = () {
   final major = RegExp(r'\d+').firstMatch(Platform.operatingSystemVersion)?.group(0);
   return (int.tryParse(major ?? '') ?? 0) >= 26;
 }();
+
+/// The glass on Android: frosted (blur, tint, rim) with no refraction shader,
+/// which costs a frame's budget on most Android phones. The same shapes as the
+/// iPhone's. Apple's glass turns light or dark by what is under it; this one
+/// can't, so it is the page's own colour nearly whole, and the words on it are
+/// read over anything.
+const androidGlass = lg.GlassThemeData(
+  light: lg.GlassThemeVariant(
+    settings: lg.GlassThemeSettings(thickness: 10, blur: 12, glassColor: Color(0xD6F8F8F8)),
+    quality: lg.GlassQuality.minimal,
+    glowColors: lg.GlassGlowColors.fallback,
+  ),
+  dark: lg.GlassThemeVariant(
+    settings: lg.GlassThemeSettings(thickness: 10, blur: 12, glassColor: Color(0xD6222A25)),
+    quality: lg.GlassQuality.minimal,
+    glowColors: lg.GlassGlowColors.fallback,
+  ),
+);
 
 /// Liquid Glass on every phone: iPhone's own look, imitated on Android.
 bool useGlass(BuildContext context) => true;
@@ -413,6 +432,8 @@ Future<R?> showGlassSheet<R>(BuildContext context, {required Widget Function(Bui
     elevation: 0,
     barrierColor: Colors.black.withValues(alpha: context.colors.dark ? 0.48 : 0.22),
     builder: (context) {
+      // Above Android's three buttons, where the phone has them on the screen.
+      final under = buttonsUnder(context);
       final body = Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -428,11 +449,18 @@ Future<R?> showGlassSheet<R>(BuildContext context, {required Widget Function(Bui
               ),
             ),
           ),
-          Flexible(child: builder(context)),
+          Flexible(
+            // The room kept for the buttons is under the glass: not in it again.
+            child: MediaQuery.removePadding(
+              context: context,
+              removeBottom: under > 0,
+              child: Builder(builder: builder),
+            ),
+          ),
         ],
       );
       return Padding(
-        padding: EdgeInsets.fromLTRB(8, 0, 8, MediaQuery.paddingOf(context).bottom > 0 ? 6 : 8),
+        padding: EdgeInsets.fromLTRB(8, 0, 8, under > 0 ? under + 6 : (MediaQuery.paddingOf(context).bottom > 0 ? 6 : 8)),
         child: LiquidGlass(radius: 34, backdrop: true, native: true, blur: 30, opacity: context.colors.dark ? 0.58 : 0.62, child: body),
       );
     },

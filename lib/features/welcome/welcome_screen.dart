@@ -15,6 +15,7 @@ import '../../core/theme.dart';
 import '../../ui/icons.dart';
 import '../../ui/kit.dart';
 import '../../ui/logo.dart';
+import '../../ui/phone_bars.dart';
 import '../auth/step_page.dart';
 import 'intro_pages.dart';
 
@@ -133,7 +134,7 @@ class _WelcomeState extends State<_Welcome> with SingleTickerProviderStateMixin 
       ],
     };
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: c.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+      value: phoneBars(context),
       child: Scaffold(
         backgroundColor: c.bg,
         body: Stack(
