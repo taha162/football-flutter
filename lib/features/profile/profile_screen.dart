@@ -12,7 +12,6 @@ import '../../core/session.dart';
 import '../../core/texts.dart';
 import '../../core/theme.dart';
 import '../../core/upload.dart';
-import '../../data/player_card.dart' show playerCardProvider;
 import '../../data/repository.dart';
 import '../../data/venues.dart' show cities;
 import '../../ui/bits.dart';
@@ -26,7 +25,6 @@ import '../../ui/soon.dart';
 import '../../core/unread.dart';
 import '../../ui/layout.dart';
 import '../season/season_layer.dart' show SeasonTop;
-import 'player_card_screen.dart' show PlayerCardEntry;
 
 SupabaseClient get _db => Supabase.instance.client;
 
@@ -172,7 +170,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         edgeOffset: top,
         onRefresh: () async {
           ref.invalidate(_numbersProvider);
-          if (p != null) ref.invalidate(playerCardProvider(p.id));
           refreshUnread(ref);
           await ref.read(authProvider).refreshProfile();
         },
@@ -183,14 +180,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               child: _PlayerCard(profile: p, uploading: _uploading, onPicture: _changePicture, onNumber: _go),
             ),
             if (_error != null) ...[const SizedBox(height: 12), Notice(_error!)],
-            if (p != null)
-              Rise(
-                index: 1,
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: PlayerCardEntry(id: p.id, mine: true),
-                ),
-              ),
             for (var g = 0; g < groups.length; g++) ...[
               const SizedBox(height: 22),
               Rise(

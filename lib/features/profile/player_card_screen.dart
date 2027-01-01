@@ -142,6 +142,16 @@ class PlayerCardScreen extends ConsumerWidget {
   }
 }
 
+/// Each picture is a new file: Photos dates a picture by the day its file was
+/// first made, so one written over the last would sit among that day's. The
+/// ones before it go.
+Future<File> writeCardPicture(Directory dir, List<int> png, {DateTime? now}) async {
+  await for (final old in dir.list()) {
+    if (old is File && old.uri.pathSegments.last.startsWith('almalab-card')) await old.delete().catchError((_) => old);
+  }
+  return File('${dir.path}/almalab-card-${(now ?? DateTime.now()).millisecondsSinceEpoch}.png').writeAsBytes(png, flush: true);
+}
+
 class PlayerCardView extends StatefulWidget {
   const PlayerCardView({super.key, required this.card, required this.mine});
 
@@ -293,8 +303,7 @@ class _PlayerCardViewState extends State<PlayerCardView> with TickerProviderStat
       final png = await image.toByteData(format: ui.ImageByteFormat.png);
       image.dispose();
       if (png == null) return null;
-      final file = File('${(await getTemporaryDirectory()).path}/almalab-card.png');
-      return await file.writeAsBytes(png.buffer.asUint8List(), flush: true);
+      return await writeCardPicture(await getTemporaryDirectory(), png.buffer.asUint8List());
     } catch (e) {
       debugPrint('player card: $e');
       return null;
