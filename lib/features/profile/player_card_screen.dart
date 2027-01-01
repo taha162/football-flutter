@@ -24,6 +24,7 @@ import '../../data/repository.dart' show dbCode;
 import '../../ui/bits.dart';
 import '../../ui/icons.dart';
 import '../../ui/kit.dart';
+import '../../ui/phone_bars.dart';
 import '../../ui/player_card.dart';
 import '../../ui/toast.dart';
 
@@ -120,7 +121,7 @@ class PlayerCardScreen extends ConsumerWidget {
     return Theme(
       data: buildTheme(Palette.darkPalette).copyWith(platform: Theme.of(context).platform),
       child: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: SystemUiOverlayStyle.light,
+        value: phoneBars(context, night: true),
         child: Scaffold(
           backgroundColor: Palette.darkPalette.bg,
           extendBodyBehindAppBar: true,

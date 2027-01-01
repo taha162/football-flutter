@@ -1,10 +1,10 @@
 import 'package:flutter/scheduler.dart';
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/theme.dart';
 import 'bits.dart';
 import 'glass.dart';
+import 'phone_bars.dart';
 
 /// Over the photo the bar is clear (the back button floats on it); once the
 /// page scrolls past the photo the page melts away under the venue's name,
@@ -63,7 +63,7 @@ class FadingHeaderScaffoldScaffoldState extends State<FadingHeaderScaffold> {
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         foregroundColor: solid ? c.ink : Colors.white,
-        systemOverlayStyle: solid && !c.dark ? SystemUiOverlayStyle.dark : SystemUiOverlayStyle.light,
+        systemOverlayStyle: phoneBars(context, lightIcons: !solid || c.dark),
         leadingWidth: GlassBack.width,
         leading: GlassBack(onTap: () => Navigator.of(context).maybePop(), onDark: onDark),
         actions: [

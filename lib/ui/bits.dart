@@ -11,6 +11,7 @@ import 'glass.dart';
 import 'icons.dart';
 import 'kit.dart';
 import 'layout.dart';
+import 'phone_bars.dart';
 
 /// A maps app that can show a place, or the way to it.
 class MapApp {
@@ -462,6 +463,8 @@ class PageBar extends StatelessWidget implements PreferredSizeWidget {
       title: Text(title),
       backgroundColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
+      // A see-through bar says nothing of the page under it.
+      systemOverlayStyle: phoneBars(context),
       automaticallyImplyLeading: false,
       leadingWidth: GlassBack.width,
       leading: back ? GlassBack(onTap: () => Navigator.of(context).maybePop(), onDark: c.dark) : null,

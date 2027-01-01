@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:boosthis_flutter/boosthis_flutter.dart';
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -55,6 +56,7 @@ import 'core/app_update.dart';
 import 'ui/keyboard.dart';
 import 'ui/icons.dart';
 import 'ui/layout.dart';
+import 'ui/phone_bars.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
   final auth = ref.read(authProvider);
@@ -523,21 +525,24 @@ class _MalaabAppState extends ConsumerState<MalaabApp> {
               // A see-through Material under everything drawn above the pages (the
               // keyboard's «تم», the call pill, the in-app notices): text outside one
               // gets Flutter's yellow double underline.
-              child: Material(
-                type: MaterialType.transparency,
-                child: DefaultTextStyle.merge(
-                  style: const TextStyle(fontFamily: Fonts.text),
-                  // The call screen over every page (a call carries on as the member moves).
-                  child: KeyboardHelper(
-                    // The opening is over the pages, then an occasion's snow
-                    // or fireworks, all under a call.
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        OpeningHost(child: child!),
-                        const SeasonLayer(),
-                        const CallOverlay(),
-                      ],
+              child: AnnotatedRegion<SystemUiOverlayStyle>(
+                value: phoneBars(context),
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: DefaultTextStyle.merge(
+                    style: const TextStyle(fontFamily: Fonts.text),
+                    // The call screen over every page (a call carries on as the member moves).
+                    child: KeyboardHelper(
+                      // The opening is over the pages, then an occasion's snow
+                      // or fireworks, all under a call.
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          OpeningHost(child: child!),
+                          const SeasonLayer(),
+                          const CallOverlay(),
+                        ],
+                      ),
                     ),
                   ),
                 ),

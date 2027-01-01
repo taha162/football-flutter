@@ -26,6 +26,7 @@ import '../../ui/icons.dart';
 import '../../ui/kit.dart';
 import '../../ui/layout.dart';
 import '../../ui/person.dart';
+import '../../ui/phone_bars.dart';
 import '../../ui/report.dart';
 import '../../ui/score.dart';
 import '../../ui/soon.dart';
@@ -725,7 +726,7 @@ class _TeamScreenState extends ConsumerState<TeamScreen> with LiveScreen<TeamScr
         leadingWidth: GlassBack.width,
         leading: GlassBack(onTap: () => Navigator.of(context).maybePop()),
       ),
-      body: AnnotatedRegion<SystemUiOverlayStyle>(value: SystemUiOverlayStyle.light, child: body),
+      body: AnnotatedRegion<SystemUiOverlayStyle>(value: phoneBars(context, lightIcons: true), child: body),
     );
   }
 }

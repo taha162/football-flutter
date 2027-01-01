@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../ui/phone_bars.dart';
 import 'deposit_payment.dart';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -322,7 +323,7 @@ class _BookScreenState extends ConsumerState<BookScreen> {
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         foregroundColor: Colors.white,
-        systemOverlayStyle: SystemUiOverlayStyle.light,
+        systemOverlayStyle: phoneBars(context, lightIcons: true),
         leadingWidth: GlassBack.width,
         leading: GlassBack(onTap: () => Navigator.of(context).maybePop()),
       ),

@@ -21,6 +21,7 @@ import '../../ui/glass.dart';
 import '../../ui/icons.dart';
 import '../../ui/kit.dart';
 import '../../ui/layout.dart';
+import '../../ui/phone_bars.dart';
 import '../../ui/report.dart';
 import '../../ui/score.dart';
 import '../teams/teams.dart' show TeamLogo;
@@ -1080,7 +1081,7 @@ class _TournamentScreenState extends ConsumerState<TournamentScreen> with LiveSc
           const SizedBox(width: GlassBack.inset),
         ],
       ),
-      body: AnnotatedRegion<SystemUiOverlayStyle>(value: SystemUiOverlayStyle.light, child: body),
+      body: AnnotatedRegion<SystemUiOverlayStyle>(value: phoneBars(context, lightIcons: true), child: body),
     );
   }
 }

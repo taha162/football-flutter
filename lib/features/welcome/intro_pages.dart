@@ -12,6 +12,7 @@ import '../../core/theme.dart';
 import '../../ui/icons.dart';
 import '../../ui/kit.dart';
 import '../../ui/logo.dart';
+import '../../ui/phone_bars.dart';
 
 class IntroPages extends StatefulWidget {
   const IntroPages({super.key, required this.onDone});
@@ -61,7 +62,7 @@ class _IntroPagesState extends State<IntroPages> with SingleTickerProviderStateM
     final pad = MediaQuery.paddingOf(context);
     final still = MediaQuery.of(context).disableAnimations;
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: c.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+      value: phoneBars(context),
       child: Scaffold(
         backgroundColor: c.bg,
         body: Stack(
