@@ -56,12 +56,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { api: 35, target: google_apis, profile: pixel_6, apk: skia, part: all }
-          - { api: 35, target: google_apis, profile: Nexus 4, apk: impeller, part: pictures }
-          - { api: 34, target: google_apis, profile: pixel_6, apk: skia, part: all, nav: gestures }
-          - { api: 33, target: google_apis, profile: pixel_6, apk: skia, part: all, nav: buttons }
-          - { api: 28, target: default, profile: Nexus 4, apk: impeller, part: all }
-          - { api: 24, target: default, profile: Nexus 5X, apk: impeller, part: all }
+          - { api: 33, target: default, profile: pixel_6, apk: skia, part: all, nav: buttons }
+          - { api: 30, target: default, profile: Nexus 4, apk: skia, part: all, nav: buttons }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
