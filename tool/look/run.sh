@@ -10,6 +10,8 @@ adb logcat -c
 adb shell am start -W -n com.almalab.app/.MainActivity
 for i in $(seq 260); do [ -f "$OUT/done" ] && break; sleep 1; done
 [ -f "$OUT/done" ] || { echo "it did not finish"; adb exec-out screencap -p > "$OUT/stuck.png"; }
+adb shell dumpsys display | grep -oE "mActiveModeId=[0-9]+|fps=[0-9.]+|refreshRate=?[ 0-9.]+" | sort | uniq -c | head -n 8
+adb shell dumpsys window windows | grep -oE "preferredRefreshRate=[0-9.]+" | sort | uniq -c
 adb shell dumpsys meminfo com.almalab.app | grep -E "TOTAL|Graphics|Native Heap" | head -n 5
 cat "$OUT/said.txt"
 adb logcat -d -v brief | grep -iE "impeller|flutter |AndroidRuntime|FATAL|vulkan|gles" | grep -v "D/EGL" | head -n 90

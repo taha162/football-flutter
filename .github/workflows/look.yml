@@ -11,7 +11,7 @@ permissions:
 
 concurrency:
   group: look-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -69,7 +69,7 @@ jobs:
           arch: x86_64
           cores: 4
           ram-size: 3072M
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          emulator-options: ${{ matrix.api == 35 && '-vsync-rate 120 ' || '' }}-no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           disable-animations: false
           script: bash tool/look/run.sh
       - name: The pictures
