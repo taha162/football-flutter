@@ -305,6 +305,19 @@ Future<void> tour(GoRouter router) async {
   await shot('sheet', 300);
   await ask('/key/BACK');
   await settle(900);
+  for (final (name, page) in [
+    ('new-match', '/new-match'),
+    ('book', '/book/${ids['venue']}'),
+    ('team', '/team/${ids['team']}'),
+    ('cup', '/tournament/${ids['cup']}'),
+    ('bookings', '/bookings'),
+    ('group', '/group-new'),
+  ]) {
+    unawaited(router.push(page));
+    await shot(name, 1700);
+    router.pop();
+    await wait(500);
+  }
   await say('the sheet went with Back: ${find.text('تثبيت').evaluate().isEmpty}');
   // The snow.
   Seasons.use([
