@@ -15,7 +15,7 @@ class Look(http.server.BaseHTTPRequestHandler):
         elif part[0] == "key":
             subprocess.run(["adb", "shell", "input", "keyevent", part[1]], capture_output=True)
         elif part[0] == "photos":
-            body = subprocess.run(["adb", "shell", "content", "query", "--uri", "content://media/external/images/media", "--projection", "_display_name:datetaken:date_added:date_modified:mime_type"], capture_output=True).stdout
+            body = subprocess.run(["adb", "shell", "content", "query", "--uri", "content://media/external/images/media", "--projection", "_display_name:datetaken:date_added:date_modified:mime_type"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT).stdout
         elif part[0] == "say":
             print("SAY", urllib.parse.unquote_plus(path.query), flush=True)
         elif part[0] == "answers":

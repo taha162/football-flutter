@@ -177,7 +177,7 @@ Future<void> main() async {
   runApp(
     lg.LiquidGlassWidgets.wrap(
       brightnessResolver: Theme.maybeBrightnessOf,
-      theme: const lg.GlassThemeData.minimal(),
+      theme: androidGlass,
       adaptiveQuality: true,
       adaptiveConfig: const lg.GlassAdaptiveScopeConfig(maxQuality: lg.GlassQuality.minimal, initialQuality: lg.GlassQuality.minimal, allowStepUp: false),
       child: UncontrolledProviderScope(container: scope, child: const Look()),
@@ -222,6 +222,8 @@ Future<void> tour(GoRouter router) async {
   await shot('home-light', 1200);
   Look.mode.value = ThemeMode.dark;
   // The player's card, from its button.
+  await swipe(const Offset(.5, .3), const Offset(.5, .85));
+  await wait(900);
   await measure('card, opening', () async {
     await look.tap(find.byType(CardGlyph));
     await wait(1200);
