@@ -15,6 +15,7 @@ import 'core/config.dart';
 import 'core/phone_font.dart';
 import 'core/texts.dart';
 import 'core/net.dart';
+import 'ui/glass.dart' show androidGlass;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -57,10 +58,8 @@ Future<void> _start() async {
   BoosthisFlutter.runApp(
     lg.LiquidGlassWidgets.wrap(
       brightnessResolver: Theme.maybeBrightnessOf,
-      // Android: frosted glass (blur, tint, rim) with no refraction shader,
-      // which costs a frame's budget on most Android phones. Same shapes and
-      // colours; iPhone keeps Apple's refraction.
-      theme: _android ? const lg.GlassThemeData.minimal() : null,
+      // Android's frosted glass, without shaders; iPhone keeps Apple's refraction.
+      theme: _android ? androidGlass : null,
       adaptiveQuality: _android,
       adaptiveConfig: _android
           ? const lg.GlassAdaptiveScopeConfig(maxQuality: lg.GlassQuality.minimal, initialQuality: lg.GlassQuality.minimal, allowStepUp: false)

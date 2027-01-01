@@ -26,6 +26,24 @@ final bool nativeGlass = () {
   return (int.tryParse(major ?? '') ?? 0) >= 26;
 }();
 
+/// The glass on Android: frosted (blur, tint, rim) with no refraction shader,
+/// which costs a frame's budget on most Android phones. The same shapes as the
+/// iPhone's. Apple's glass turns light or dark by what is under it; this one
+/// can't, so it is the page's own colour nearly whole, and the words on it are
+/// read over anything.
+const androidGlass = lg.GlassThemeData(
+  light: lg.GlassThemeVariant(
+    settings: lg.GlassThemeSettings(thickness: 10, blur: 12, glassColor: Color(0xD6F8F8F8)),
+    quality: lg.GlassQuality.minimal,
+    glowColors: lg.GlassGlowColors.fallback,
+  ),
+  dark: lg.GlassThemeVariant(
+    settings: lg.GlassThemeSettings(thickness: 10, blur: 12, glassColor: Color(0xD6222A25)),
+    quality: lg.GlassQuality.minimal,
+    glowColors: lg.GlassGlowColors.fallback,
+  ),
+);
+
 /// Liquid Glass on every phone: iPhone's own look, imitated on Android.
 bool useGlass(BuildContext context) => true;
 
