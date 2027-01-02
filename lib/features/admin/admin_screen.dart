@@ -845,8 +845,9 @@ typedef DeletionInfo = ({String intro, String goesTitle, List<String> goes, List
 class DeleteForever extends StatefulWidget {
   const DeleteForever({super.key, required this.preview, required this.delete, this.onBlocked});
 
-  /// Null when the database can't delete yet (migration 0070).
-  final Future<DeletionInfo?> preview;
+  /// Asked once, as the sheet opens: a sheet is built again with every step of
+  /// the keyboard. Null when the database can't delete yet (migration 0070).
+  final Future<DeletionInfo?> Function() preview;
   final Future<bool> Function(String confirm, String reason) delete;
 
   /// Where to settle what stands in the way.
@@ -858,6 +859,7 @@ class DeleteForever extends StatefulWidget {
 
 class _DeleteForeverState extends State<DeleteForever> {
   static const _word = 'حذف';
+  late final Future<DeletionInfo?> _preview = widget.preview();
   final _confirm = TextEditingController();
   final _reason = TextEditingController();
   bool _busy = false;
@@ -881,7 +883,7 @@ class _DeleteForeverState extends State<DeleteForever> {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: FutureBuilder<DeletionInfo?>(
-        future: widget.preview,
+        future: _preview,
         builder: (context, snap) {
           if (snap.connectionState != ConnectionState.done) {
             return const Padding(
@@ -947,7 +949,7 @@ class _VenuesState extends State<_Venues> {
     context,
     title: _a('deleteVenueTitle'),
     builder: (_) => DeleteForever(
-      preview: venueDeletion(v.id).then(
+      preview: () => venueDeletion(v.id).then(
         (p) => p == null
             ? null
             : (
@@ -1157,7 +1159,7 @@ class _ContentState extends State<_Content> {
     context,
     title: _a('deleteMatchTitle'),
     builder: (_) => DeleteForever(
-      preview: matchDeletion(r.id).then(
+      preview: () => matchDeletion(r.id).then(
         (p) => p == null
             ? null
             : (
@@ -1332,7 +1334,10 @@ class OldMatchesCard extends StatefulWidget {
 class _OldMatchesCardState extends State<OldMatchesCard> {
   static const _word = 'حذف';
   late Map<int, int>? _counts = widget.counts;
-  int _days = oldMatchDays[2];
+  int? _picked;
+
+  /// The oldest there are, until the admin picks.
+  int get _days => _picked ?? oldMatchDays.lastWhere((d) => (_counts?[d] ?? 0) > 0, orElse: () => 0);
   final _confirm = TextEditingController();
   bool _busy = false;
 
@@ -1370,7 +1375,7 @@ class _OldMatchesCardState extends State<OldMatchesCard> {
             for (final d in oldMatchDays) (d, _a('oldMatchesOption', {'days': '$d', 'count': groupDigits(counts[d] ?? 0)})),
           ],
           value: _days,
-          onChanged: (d) => setState(() => _days = d),
+          onChanged: (d) => setState(() => _picked = d),
         ),
         Field(label: _a('deleteConfirm', {'word': _word}), controller: _confirm),
         PrimaryButton(
@@ -1385,6 +1390,7 @@ class _OldMatchesCardState extends State<OldMatchesCard> {
                   setState(() => _busy = false);
                   if (ok) {
                     _confirm.clear();
+                    _picked = null;
                     await Future.wait([_load(), widget.onDone()]);
                   }
                 },

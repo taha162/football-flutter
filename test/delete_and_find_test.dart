@@ -190,7 +190,7 @@ void main() {
         body: SingleChildScrollView(
           child: DeleteForever(
             key: ValueKey(info),
-            preview: Future.value(info),
+            preview: () => Future.value(info),
             delete: (word, reason) async {
               sent.add('$word $reason');
               return false;
@@ -224,6 +224,58 @@ void main() {
     await _leave(tester);
   });
 
+  testWidgets('the keyboard coming up keeps the sheet as it is, and the word can be typed', (tester) async {
+    addTearDown(tester.view.reset);
+    var asked = 0;
+    final sent = <String>[];
+    await tester.pumpWidget(
+      _app(
+        Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () => showSheet<void>(
+                context,
+                title: 'حذف المباراة',
+                builder: (_) => DeleteForever(
+                  preview: () async {
+                    asked++;
+                    await Future<void>.delayed(const Duration(milliseconds: 50));
+                    return (intro: 'تُحذف', goesTitle: 'يُحذف معها', goes: ['قائمة اللاعبين'], stays: const <String>[], blocked: null);
+                  },
+                  delete: (word, reason) async {
+                    sent.add(word);
+                    return true;
+                  },
+                ),
+              ),
+              child: const Text('افتح'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('افتح'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(TextField).last);
+    // As the phone raises it: a little more with every frame.
+    for (final h in [90.0, 300.0, 600.0, 840.0]) {
+      tester.view.viewInsets = FakeViewPadding(bottom: h);
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(find.byType(TextField), findsNWidgets(2), reason: 'keyboard at $h');
+    }
+    expect(asked, 1);
+    expect(tester.widget<EditableText>(find.byType(EditableText).last).focusNode.hasFocus, isTrue);
+    await tester.enterText(find.byType(TextField).last, 'حذف');
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text(st('admin.deleteSubmit')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(st('admin.deleteSubmit')));
+    await tester.pumpAndSettle();
+    expect(sent, ['حذف']);
+    expect(find.byType(DeleteForever), findsNothing);
+    await _leave(tester);
+  });
+
   testWidgets('old matches: nothing to delete, no card; else the age, the word, then they go', (tester) async {
     final runs = <(String, Map<String, dynamic>)>[];
     Widget card(Map<int, int> counts) => _app(
@@ -241,9 +293,9 @@ void main() {
         ),
       ),
     );
-    await tester.pumpWidget(card(const {30: 0, 90: 0, 180: 0, 365: 0}));
+    await tester.pumpWidget(card(const {0: 0, 7: 0, 30: 0, 90: 0, 180: 0, 365: 0}));
     expect(find.text(st('admin.oldMatchesTitle')), findsNothing);
-    await tester.pumpWidget(card(const {30: 9, 90: 7, 180: 3, 365: 0}));
+    await tester.pumpWidget(card(const {0: 12, 7: 10, 30: 9, 90: 7, 180: 3, 365: 0}));
     await tester.tap(find.text(st('admin.oldMatchesSubmit')), warnIfMissed: false);
     await tester.pump();
     expect(runs, isEmpty);
