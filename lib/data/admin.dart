@@ -278,16 +278,20 @@ Future<MatchDeletion?> matchDeletion(String id) async {
   }
 }
 
-/// How long ago a match ended, to be cleared with the old ones.
-const oldMatchDays = [30, 90, 180, 365];
+/// How long ago a match ended, to be cleared with the old ones. 0 is every
+/// match that is over, or was called off.
+const oldMatchDays = [0, 7, 30, 90, 180, 365];
 
 /// How many matches there are of each age; null when the database can't tell yet.
 Future<Map<int, int>?> oldMatchCounts() async {
   try {
-    final all = await Future.wait([
-      for (final d in oldMatchDays) _db.rpc('admin_old_matches', params: {'p_days': d}),
-    ]);
-    return {for (final (i, r) in all.indexed) oldMatchDays[i]: _num((r as Map)['matches']).toInt()};
+    Future<int> count(int days) async {
+      if (days > 0) return _num((await _db.rpc('admin_old_matches', params: {'p_days': days}) as Map)['matches']).toInt();
+      return _db.from('matches').count().or('status.in.(completed,cancelled),ends_at.lte.${DateTime.now().toUtc().toIso8601String()}');
+    }
+
+    final all = await Future.wait([for (final d in oldMatchDays) count(d)]);
+    return {for (final (i, n) in all.indexed) oldMatchDays[i]: n};
   } catch (_) {
     return null;
   }
